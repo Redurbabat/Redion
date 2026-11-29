@@ -1109,6 +1109,26 @@ const Einstellungen = (() => {
     select.replaceChildren(option);
   };
 
+  // Zeitabläufe nur lokal anzeigen. Keine automatische Serverabfrage oder Verlängerung.
+  const homeExpiryLabel = (expiresAt: number|undefined, now: number): string => {
+    if(expiresAt===undefined)return 'keine Freigabe';
+    if(expiresAt<=now)return 'Freigabe abgelaufen';
+    return 'Freigabe laut Abruf bis '+new Date(expiresAt).toLocaleTimeString('de-CH');
+  };
+  const updateHomeGrantOptions = (select: HTMLSelectElement, grants: Map<string,number>, now: number): void => {
+    for(const option of Array.from(select.options)){
+      if(!option.value)continue;
+      const label='RED Bit · '+option.value.slice(-8)+' · '+homeExpiryLabel(grants.get(option.value),now);
+      if(option.textContent!==label)option.textContent=label;
+    }
+  };
+  const watchHomeControls = (ziel: HTMLElement, anchor: HTMLElement, update: ()=>void): void => {
+    const timer=window.setInterval(()=>{
+      if(!anchor.isConnected||!ziel.contains(anchor)){window.clearInterval(timer);return;}
+      update();
+    },1000);
+  };
+
   const bindeRedBitJobs = (ziel: HTMLElement): void => {
     const select=ziel.querySelector<HTMLSelectElement>('[data-bit-session]');
     const refresh=ziel.querySelector<HTMLButtonElement>('[data-bit-refresh]');
@@ -1122,11 +1142,15 @@ const Einstellungen = (() => {
     let job:{id:string;sessionId:string;expiresAt:number}|null=null;
     const sessions=new Set<string>(), grants=new Map<string,number>();
     const controls=()=>{
-      const valid=!!identity&&sameHomeIdentity(identity)&&sessions.has(select.value);
+      if(identity&&!sameHomeIdentity(identity)){clear();status.textContent='Anmeldung geändert. Neu laden.';}
+      const now=Date.now(),valid=!!identity&&sessions.has(select.value);
+      updateHomeGrantOptions(select,grants,now);
       refresh.disabled=busy;select.disabled=busy||!identity||!sessions.size;
       grant.disabled=busy||!valid;revoke.disabled=busy||!valid||!grants.has(select.value);
-      create.disabled=busy||!valid||(grants.get(select.value)??0)<=Date.now()||!!(job&&job.expiresAt>Date.now());
+      create.disabled=busy||!valid||(grants.get(select.value)??0)<=now||!!job;
       result.disabled=busy||!valid||!job||job.sessionId!==select.value;
+      const resultLabel=job&&job.sessionId===select.value&&job.expiresAt<=now?'Auftrag abgelaufen · prüfen':'Ergebnis abrufen';
+      if(result.textContent!==resultLabel)result.textContent=resultLabel;
     };
     const clear=()=>{identity=null;job=null;sessions.clear();grants.clear();resetHomeSelect(select,'RED-Bit-Sitzung auswählen');};
     const run=async(fn:()=>Promise<void>)=>{
@@ -1172,18 +1196,18 @@ const Einstellungen = (() => {
     create.addEventListener('click',()=>{
       if(busy||!window.confirm('Einmaligen Musikstatus dieser Sitzung anfordern? In RED Bit ist eine zusätzliche Bestätigung nötig.'))return;
       void run(async()=>{
-        const c=current();if((grants.get(c.sessionId)??0)<=Date.now()||(job&&job.expiresAt>Date.now()))throw Error('Freigabe oder Auftrag prüfen');
+        const c=current();if((grants.get(c.sessionId)??0)<=Date.now()||job)throw Error('Freigabe oder Auftrag prüfen');
         const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
         const issuedAt=Date.now();job={id,sessionId:c.sessionId,expiresAt:issuedAt+45000};
         const data=await homeRequest(c.identity,'/home/red-bit/read-request',{sessionId:c.sessionId,id,issuedAt,confirm:true});
-        if(data?.version!==1||data.id!==id||data.tool!=='redbit_read_status'||!Number.isSafeInteger(data.expiresAt)||data.expiresAt>issuedAt+45000)throw Error('Ungültiger Auftrag');
+        if(data?.version!==1||data.id!==id||data.tool!=='redbit_read_status'||!Number.isSafeInteger(data.expiresAt)||data.expiresAt>issuedAt+45000||data.expiresAt<=issuedAt)throw Error('Ungültiger Auftrag');
         job.expiresAt=data.expiresAt;
         status.textContent='Auftrag erstellt. In RED Bit bestätigen und anschliessend Ergebnis abrufen.';
       });
     });
     result.addEventListener('click',()=>void run(async()=>{
       const c=current();if(!job||job.sessionId!==c.sessionId)throw Error('Kein Auftrag');
-      if(job.expiresAt<=Date.now()){job=null;status.textContent='Auftrag abgelaufen.';return;}
+      if(job.expiresAt<=Date.now()){job=null;status.textContent='Auftrag abgelaufen. Kein bestätigter Musikstatus verfügbar.';return;}
       const data=await homeRequest(c.identity,'/home/red-bit/read-result',{sessionId:c.sessionId,id:job.id});
       if(data?.version!==1||!['pending','claimed','completed'].includes(data.state))throw Error('Ungültige Antwort');
       if(data.state!=='completed'){status.textContent=data.state==='pending'?'Wartet auf Bestätigung in RED Bit.':'Auftrag abgeholt, Antwort ausstehend.';return;}
@@ -1195,6 +1219,7 @@ const Einstellungen = (() => {
       job=null;
     }));
     controls();
+    watchHomeControls(ziel,select,()=>{if(!busy)controls();});
   };
 
   const bindeRedBitTransport = (ziel: HTMLElement): void => {
@@ -1214,11 +1239,14 @@ const Einstellungen = (() => {
     const clear=()=>{identity=null;sessions.clear();grants.clear();jobs.clear();resetHomeSelect(select,'RED-Bit-Sitzung auswählen');};
     const controls=()=>{
       if(identity&&!sameHomeIdentity(identity)){clear();status.textContent='Anmeldung geändert. Neu laden.';}
-      const valid=!!identity&&sessions.has(select.value), job=jobs.get(select.value);
-      const allowed=valid&&(grants.get(select.value)??0)>Date.now();
+      const now=Date.now(),valid=!!identity&&sessions.has(select.value),job=jobs.get(select.value);
+      updateHomeGrantOptions(select,grants,now);
+      const allowed=valid&&(grants.get(select.value)??0)>now;
       refresh.disabled=busy;select.disabled=busy||!identity||!sessions.size;grant.disabled=busy||!valid;revoke.disabled=busy||!valid||!grants.has(select.value);
       result.disabled=busy||!valid||!job;
-      for(const button of buttons)button.disabled=busy||!allowed||!!(job&&job.expiresAt>Date.now());
+      const resultLabel=job&&job.expiresAt<=now?'Auftrag abgelaufen · prüfen':'Auftragsergebnis abrufen';
+      if(result.textContent!==resultLabel)result.textContent=resultLabel;
+      for(const button of buttons)button.disabled=busy||!allowed||!!job;
     };
     const run=async(fn:()=>Promise<void>)=>{
       if(busy||!ziel.isConnected)return;
@@ -1274,7 +1302,7 @@ const Einstellungen = (() => {
       try{chosen=current();}catch{controls();return;}
       if(!window.confirm(labels[command]+' für RED Bit · '+chosen.sessionId.slice(-8)+' anfordern? Auf dem Zielgerät muss dieser Befehl nochmals bestätigt werden.'))return;
       void run(async()=>{
-        const c=current();if(c.sessionId!==chosen.sessionId||!sameHomeIdentity(chosen.identity)||(grants.get(c.sessionId)??0)<=Date.now()||(jobs.get(c.sessionId)?.expiresAt??0)>Date.now())throw Error('Freigabe oder Auftrag prüfen');
+        const c=current();if(c.sessionId!==chosen.sessionId||!sameHomeIdentity(chosen.identity)||(grants.get(c.sessionId)??0)<=Date.now()||jobs.has(c.sessionId))throw Error('Freigabe oder Auftrag prüfen');
         const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''),issuedAt=Date.now();
         const job:Job={id,command,expiresAt:issuedAt+30000};jobs.set(c.sessionId,job);
         const data=await homeRequest(c.identity,'/home/red-bit/transport-request',{sessionId:c.sessionId,id,command,issuedAt,confirm:true});
@@ -1296,6 +1324,7 @@ const Einstellungen = (() => {
       jobs.delete(c.sessionId);
     }));
     controls();
+    watchHomeControls(ziel,select,()=>{if(!busy)controls();});
   };
 
   const bindeRedBitMcp = (ziel: HTMLElement): void => {
@@ -1311,7 +1340,7 @@ const Einstellungen = (() => {
     type Mode='status'|'transport';
     const validMode=(v:unknown):v is Mode=>v==='status'||v==='transport';
     const labels={status:'Status lesen',transport:'Musiksteuerung'};
-    const clients=new Map<string,string>(),devices=new Set<string>(),delegations=new Map<string,number>();
+    const clients=new Map<string,string>(),devices=new Set<string>(),delegations=new Map<string,{expiresAt:number;label:string;item:HTMLLIElement}>();
     const key=(g:string,s:string,m:Mode)=>JSON.stringify([g,s,m]);
     let identity:HomeIdentity|null=null,busy=false;
     const clear=()=>{identity=null;clients.clear();devices.clear();delegations.clear();resetHomeSelect(client,'KI-Verbindung auswählen');resetHomeSelect(device,'RED-Bit-Sitzung auswählen');list.replaceChildren();};
@@ -1320,6 +1349,11 @@ const Einstellungen = (() => {
       const m=mode.value,valid=!!identity&&clients.has(client.value)&&devices.has(device.value)&&validMode(m);
       refresh.disabled=busy;client.disabled=busy||!identity||!clients.size;device.disabled=busy||!identity||!devices.size;mode.disabled=busy||!identity;
       grant.disabled=busy||!valid;revoke.disabled=busy||!valid;
+      const now=Date.now();
+      for(const entry of delegations.values()){
+        const label=entry.label+' · '+homeExpiryLabel(entry.expiresAt,now);
+        if(entry.item.textContent!==label)entry.item.textContent=label;
+      }
     };
     const run=async(fn:()=>Promise<void>)=>{
       if(busy||!ziel.isConnected)return;
@@ -1349,9 +1383,10 @@ const Einstellungen = (() => {
         const grantMode:unknown=entry?.mode;
         if(!entry||typeof entry.grantId!=='string'||!/^grant:[a-f0-9]{64}$/.test(entry.grantId)||typeof entry.sessionId!=='string'||!/^session_[a-f0-9]{64}$/.test(entry.sessionId)||!validMode(grantMode)||!Number.isSafeInteger(entry.expiresAt))throw Error('Ungültige Delegation');
         if(entry.expiresAt<=Date.now())continue;
-        delegations.set(key(entry.grantId,entry.sessionId,grantMode),entry.expiresAt);
         const li=document.createElement('li');
-        li.textContent=(clients.get(entry.grantId)??('KI-Verbindung · '+entry.grantId.slice(-8)))+' → RED Bit · '+entry.sessionId.slice(-8)+' · '+labels[grantMode]+' · bis '+new Date(entry.expiresAt).toLocaleTimeString('de-CH');
+        const label=(clients.get(entry.grantId)??('KI-Verbindung · '+entry.grantId.slice(-8)))+' → RED Bit · '+entry.sessionId.slice(-8)+' · '+labels[grantMode];
+        delegations.set(key(entry.grantId,entry.sessionId,grantMode),{expiresAt:entry.expiresAt,label,item:li});
+        li.textContent=label+' · '+homeExpiryLabel(entry.expiresAt,Date.now());
         list.append(li);
       }
       identity=owner;
@@ -1382,6 +1417,7 @@ const Einstellungen = (() => {
     revoke.addEventListener('click',()=>change(false));
     for(const select of [client,device,mode])select.addEventListener('change',controls);
     controls();
+    watchHomeControls(ziel,client,()=>{if(!busy)controls();});
   };
 
   const bindeHomeServer = (ziel: HTMLElement): void => {
