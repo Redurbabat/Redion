@@ -577,3 +577,63 @@ test('MCP transport rate limit is per session and rejected requests leave no job
   assert.equal(otherJob.state,'pending');
  },true,true,true,true);
 });
+
+
+test('MCP delegation routes require job feature flags and trusted origins, not just CORS preflight',async()=>{
+ const routes=[
+  {path:'/home/red-bit/mcp-grants',method:'GET'},
+  {path:'/home/red-bit/mcp-grant',method:'POST'},
+  {path:'/home/red-bit/mcp-revoke',method:'POST'},
+ ];
+ for(const config of [
+  {read:true,readJobs:true,transport:true,transportJobs:true,mcp:false,active:false},
+  {read:true,readJobs:false,transport:true,transportJobs:false,mcp:true,active:false},
+  {read:false,readJobs:true,transport:false,transportJobs:true,mcp:true,active:false},
+  {read:true,readJobs:true,transport:false,transportJobs:false,mcp:true,active:true},
+  {read:false,readJobs:false,transport:true,transportJobs:true,mcp:true,active:true},
+ ]){
+  await fixture(config.read,async({send,get,post,token,pair,service})=>{
+   for(const {path,method} of routes){
+    for(const source of [origin,'redion-local://app','capacitor://localhost']){
+     const preflight=await send(path,{method:'OPTIONS',headers:{Origin:source,'Access-Control-Request-Method':method,'Access-Control-Request-Headers':'authorization,content-type'}});
+     assert.equal(preflight.status,config.active?204:404,path);
+     if(config.active){
+      assert.equal(preflight.headers.get('Access-Control-Allow-Origin'),source);
+      assert.match(preflight.headers.get('Access-Control-Allow-Methods')??'',new RegExp(method));
+      assert.match(preflight.headers.get('Access-Control-Allow-Headers')??'',/authorization/i);
+      assert.equal(preflight.headers.get('Cache-Control'),'no-store');
+      assert.equal(await preflight.text(),'');
+      const denied=await send(path,{method,headers:{Origin:source,'Content-Type':'application/json'},...(method==='POST'?{body:'{}'}:{})});
+      assert.equal(denied.status,401,path);
+     }
+    }
+    for(const source of ['https://evil.example.test','null']){
+     for(const verb of ['OPTIONS',method]){
+      const denied=await send(path,{method:verb,headers:{Origin:source,Authorization:'Bearer '+token,'Content-Type':'application/json'},...(verb==='POST'?{body:'{}'}:{})});
+      assert.equal(denied.status,403,path);
+      assert.equal(denied.headers.get('Access-Control-Allow-Origin'),null);
+     }
+    }
+   }
+   if(!config.active){
+    assert.equal((await get('/home/red-bit/mcp-grants',token)).status,404);
+    return;
+   }
+   const bit=await pair('red-bit'),db=service.store.sqlite;
+   const owner=String(db.prepare('SELECT owner FROM home_red_session WHERE id=?').get(bit.sessionId).owner);
+   const grantId='grant:'+'7'.repeat(64),clientId='mode-fixture';
+   const oauth={userId:owner,clientId,epoch:'mode-epoch',active:true,remember:false,scopes:['redion:read'],workspaceIds:[]};
+   db.prepare("INSERT INTO mcp_state(key,kind,data,expires,revision) VALUES(?,'grant',?,?,1)").run(grantId,JSON.stringify(oauth),Date.now()+600000);
+   const base={sessionId:bit.sessionId,confirm:true};
+   const availableMode=config.readJobs?'status':'transport';
+   const disabledMode=config.readJobs?'transport':'status';
+   assert.equal((await post(config.readJobs?grant:transportGrant,base,token)).status,201);
+   assert.equal((await post('/home/red-bit/mcp-grant',{...base,grantId,mode:disabledMode},token)).status,404);
+   assert.equal((await post('/home/red-bit/mcp-grant',{...base,grantId,mode:availableMode},token)).status,201);
+   const inventory=await (await get('/home/red-bit/mcp-grants',token)).json() as any;
+   assert.deepEqual(inventory.grants.map((g:{mode:string})=>g.mode),[availableMode]);
+   assert.equal((await send('/home/red-bit/mcp-grants',{method:'POST',headers:{Authorization:'Bearer '+token}})).status,405);
+   assert.equal((await get('/home/red-bit/mcp-grant',token)).status,405);
+  },config.readJobs,config.transport,config.transportJobs,config.mcp);
+ }
+});
