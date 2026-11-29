@@ -1102,6 +1102,13 @@ const Einstellungen = (() => {
     clear.addEventListener('click',()=>{if(active)return;prompt.value='';output.textContent='';status.textContent='Eingabe und Ausgabe entfernt.';});
   };
 
+  // Keine automatische Geräteauswahl für bestätigungspflichtige Aktionen.
+  const resetHomeSelect = (select: HTMLSelectElement, label: string): void => {
+    const option=document.createElement('option');
+    option.value='';option.textContent=label;option.selected=true;
+    select.replaceChildren(option);
+  };
+
   const bindeRedBitJobs = (ziel: HTMLElement): void => {
     const select=ziel.querySelector<HTMLSelectElement>('[data-bit-session]');
     const refresh=ziel.querySelector<HTMLButtonElement>('[data-bit-refresh]');
@@ -1116,20 +1123,20 @@ const Einstellungen = (() => {
     const sessions=new Set<string>(), grants=new Map<string,number>();
     const controls=()=>{
       const valid=!!identity&&sameHomeIdentity(identity)&&sessions.has(select.value);
-      refresh.disabled=busy;select.disabled=busy;
+      refresh.disabled=busy;select.disabled=busy||!identity||!sessions.size;
       grant.disabled=busy||!valid;revoke.disabled=busy||!valid||!grants.has(select.value);
       create.disabled=busy||!valid||(grants.get(select.value)??0)<=Date.now()||!!(job&&job.expiresAt>Date.now());
       result.disabled=busy||!valid||!job||job.sessionId!==select.value;
     };
-    const clear=()=>{identity=null;job=null;sessions.clear();grants.clear();select.replaceChildren();};
+    const clear=()=>{identity=null;job=null;sessions.clear();grants.clear();resetHomeSelect(select,'RED-Bit-Sitzung auswählen');};
     const run=async(fn:()=>Promise<void>)=>{
-      if(busy)return;busy=true;controls();status.textContent='Anfrage läuft …';
+      if(busy||!ziel.isConnected)return;busy=true;controls();status.textContent='Anfrage läuft …';
       try{await fn();}
       catch{status.textContent='Anfrage fehlgeschlagen. Anmeldung, Pilotflags und Ablauf prüfen. Keine automatische Wiederholung.';}
       finally{busy=false;if(identity&&!sameHomeIdentity(identity)){clear();status.textContent='Anmeldung geändert. Neu laden.';}controls();}
     };
     const current=()=>{
-      if(!identity||!sameHomeIdentity(identity)||!sessions.has(select.value))throw Error('Sitzung neu laden');
+      if(!identity||!sameHomeIdentity(identity)||!sessions.has(select.value)||!ziel.isConnected)throw Error('Sitzung neu laden');
       return {identity,sessionId:select.value};
     };
     const load=async()=>{
@@ -1138,7 +1145,7 @@ const Einstellungen = (() => {
       clear();const owner=homeIdentity();
       const data=await homeRequest(owner,'/red-id/v2/sessions');
       const permissions=await homeRequest(owner,'/home/red-bit/grants');
-      if(data?.version!==1||!Array.isArray(data.sessions)||data.sessions.length>512||permissions?.version!==1||permissions.scope!=='music:status:read'||permissions.remoteAvailable!==false||!Array.isArray(permissions.grants)||permissions.grants.length>128)throw Error('Ungültige Antwort');
+      if(!ziel.isConnected||!sameHomeIdentity(owner)||data?.version!==1||!Array.isArray(data.sessions)||data.sessions.length>512||permissions?.version!==1||permissions.scope!=='music:status:read'||permissions.remoteAvailable!==false||!Array.isArray(permissions.grants)||permissions.grants.length>128)throw Error('Ungültige Antwort');
       for(const entry of permissions.grants){
         if(!entry||typeof entry.sessionId!=='string'||!/^session_[a-f0-9]{64}$/.test(entry.sessionId)||!Number.isSafeInteger(entry.expiresAt))throw Error('Ungültige Freigabe');
         grants.set(entry.sessionId,entry.expiresAt);
@@ -1150,7 +1157,7 @@ const Einstellungen = (() => {
       }
       identity=owner;if(sessions.has(previous))select.value=previous;
       if(previousJob&&sessions.has(previousJob.sessionId))job=previousJob;
-      status.textContent=sessions.size+' gekoppelte Sitzungen (kein Online-Status).'+(data.truncated||permissions.truncated?' Liste begrenzt.':'');
+      status.textContent=(sessions.size?sessions.size+' gekoppelte Sitzungen (kein Online-Status). Sitzung auswählen.':'Keine gekoppelte RED-Bit-Sitzung gefunden.')+(data.truncated||permissions.truncated?' Liste begrenzt.':'');
     };
     refresh.addEventListener('click',()=>void run(load));
     select.addEventListener('change',()=>{status.textContent='Sitzung ausgewählt.';controls();});
@@ -1204,12 +1211,12 @@ const Einstellungen = (() => {
     type Job={id:string;command:string;expiresAt:number};
     const jobs=new Map<string,Job>();
     let identity:HomeIdentity|null=null,busy=false;
-    const clear=()=>{identity=null;sessions.clear();grants.clear();jobs.clear();select.replaceChildren();};
+    const clear=()=>{identity=null;sessions.clear();grants.clear();jobs.clear();resetHomeSelect(select,'RED-Bit-Sitzung auswählen');};
     const controls=()=>{
       if(identity&&!sameHomeIdentity(identity)){clear();status.textContent='Anmeldung geändert. Neu laden.';}
       const valid=!!identity&&sessions.has(select.value), job=jobs.get(select.value);
       const allowed=valid&&(grants.get(select.value)??0)>Date.now();
-      refresh.disabled=busy;select.disabled=busy;grant.disabled=busy||!valid;revoke.disabled=busy||!valid||!grants.has(select.value);
+      refresh.disabled=busy;select.disabled=busy||!identity||!sessions.size;grant.disabled=busy||!valid;revoke.disabled=busy||!valid||!grants.has(select.value);
       result.disabled=busy||!valid||!job;
       for(const button of buttons)button.disabled=busy||!allowed||!!(job&&job.expiresAt>Date.now());
     };
@@ -1227,7 +1234,7 @@ const Einstellungen = (() => {
     const load=async()=>{
       const owner=homeIdentity(),previous=identity&&sameHomeIdentity(identity)?select.value:'';
       if(!identity||!sameHomeIdentity(identity))clear();
-      identity=null;sessions.clear();grants.clear();select.replaceChildren();
+      identity=null;sessions.clear();grants.clear();resetHomeSelect(select,'RED-Bit-Sitzung auswählen');
       const data=await homeRequest(owner,'/red-id/v2/sessions');
       const permissions=await homeRequest(owner,'/home/red-bit/transport-grants');
       if(!ziel.isConnected||!sameHomeIdentity(owner)||data?.version!==1||!Array.isArray(data.sessions)||data.sessions.length>512||permissions?.version!==1||permissions.scope!=='music:transport:control'||permissions.remoteAvailable!==false||permissions.localConfirmationRequired!==true||!Array.isArray(permissions.grants)||permissions.grants.length>128)throw Error('Ungültige Antwort');
@@ -1242,7 +1249,7 @@ const Einstellungen = (() => {
       }
       for(const id of jobs.keys())if(!sessions.has(id))jobs.delete(id);
       identity=owner;if(sessions.has(previous))select.value=previous;
-      status.textContent=sessions.size+' gekoppelte Sitzungen. Keine Aussage über Online-Status.'+(data.truncated||permissions.truncated?' Liste begrenzt.':'');
+      status.textContent=(sessions.size?sessions.size+' gekoppelte Sitzungen. Sitzung auswählen. Kein Online-Status.':'Keine gekoppelte RED-Bit-Sitzung gefunden.')+(data.truncated||permissions.truncated?' Liste begrenzt.':'');
     };
     refresh.addEventListener('click',()=>void run(load));
     select.addEventListener('change',()=>{status.textContent='Sitzung ausgewählt.';controls();});
@@ -1307,11 +1314,11 @@ const Einstellungen = (() => {
     const clients=new Map<string,string>(),devices=new Set<string>(),delegations=new Map<string,number>();
     const key=(g:string,s:string,m:Mode)=>JSON.stringify([g,s,m]);
     let identity:HomeIdentity|null=null,busy=false;
-    const clear=()=>{identity=null;clients.clear();devices.clear();delegations.clear();client.replaceChildren();device.replaceChildren();list.replaceChildren();};
+    const clear=()=>{identity=null;clients.clear();devices.clear();delegations.clear();resetHomeSelect(client,'KI-Verbindung auswählen');resetHomeSelect(device,'RED-Bit-Sitzung auswählen');list.replaceChildren();};
     const controls=()=>{
       if(identity&&!sameHomeIdentity(identity)){clear();status.textContent='Anmeldung geändert. Neu laden.';}
       const m=mode.value,valid=!!identity&&clients.has(client.value)&&devices.has(device.value)&&validMode(m);
-      refresh.disabled=busy;client.disabled=busy;device.disabled=busy;mode.disabled=busy;
+      refresh.disabled=busy;client.disabled=busy||!identity||!clients.size;device.disabled=busy||!identity||!devices.size;mode.disabled=busy||!identity;
       grant.disabled=busy||!valid;revoke.disabled=busy||!valid;
     };
     const run=async(fn:()=>Promise<void>)=>{
@@ -1350,7 +1357,7 @@ const Einstellungen = (() => {
       identity=owner;
       if(clients.has(previousClient))client.value=previousClient;
       if(devices.has(previousDevice))device.value=previousDevice;
-      status.textContent=clients.size+' KI-Verbindungen · '+devices.size+' gekoppelte Geräte · '+delegations.size+' gültige Delegationen beim Abruf.'+(hub.truncated||sessions.truncated||data.truncated?' Liste begrenzt.':'');
+      status.textContent=clients.size+' KI-Verbindungen · '+devices.size+' gekoppelte Geräte · '+delegations.size+' gültige Delegationen beim Abruf. '+(!clients.size?'Keine passende KI-Verbindung vorhanden.':!devices.size?'Keine RED-Bit-Sitzung vorhanden.':'KI-Verbindung und Zielgerät auswählen.')+(hub.truncated||sessions.truncated||data.truncated?' Liste begrenzt.':'');
     };
     const current=()=>{
       const m=mode.value;
@@ -1384,19 +1391,15 @@ const Einstellungen = (() => {
     if (!button || !status || !list) return;
     button.addEventListener('click', async () => {
       list.replaceChildren();
-      const w = typeof Wolke === 'undefined' ? null : Wolke;
-      const origin = w?.adresse(), token = w?.token();
-      if (!origin || !token || !w?.serverAdressePruefen(origin)) {
-        status.textContent = 'Kein angemeldeter HTTPS-Server eingerichtet.';
-        return;
-      }
+      let identity:HomeIdentity;
+      try { identity=homeIdentity(); }
+      catch { status.textContent = 'Kein angemeldeter HTTPS-Server eingerichtet.';return; }
       button.disabled = true;
       status.textContent = 'Serverstatus wird abgerufen …';
       try {
-        const response = await fetch(origin + '/home/dashboard', { headers: { Authorization: 'Bearer ' + token }, credentials: 'omit', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(8000) });
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        const data = await response.json();
-        if (data.version !== 1 || !data.cpu || !data.memory || !data.storage || !data.devices || !data.services) throw new Error('Ungültige Antwort');
+        const data=await homeRequest(identity,'/home/dashboard');
+        if(!ziel.isConnected||!sameHomeIdentity(identity))throw Error('Anmeldung geändert');
+        if (data?.version !== 1 || data.scope !== 'server-visible' || !data.cpu || !data.memory || !data.storage || !data.devices || !data.services) throw new Error('Ungültige Antwort');
         const number = (v: unknown, unit = '') => typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10) / 10 + unit : 'Nicht verfügbar';
         const gb = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? number(v / 1e9, ' GB') : 'Nicht verfügbar';
         const rows: [string, string][] = [
@@ -1409,10 +1412,10 @@ const Einstellungen = (() => {
           ['Share-Freigaben laufen in 24 h aus', number(data.grantReview?.share?.expiringSoon)],
           ['RED-ID-Zugänge laufen in 24 h aus', number(data.grantReview?.credentials?.expiringSoon)],
           ['Temperatur', number(data.temperatureC, ' °C')],
-          ['Serverprozess aktiv seit', number(data.processUptimeSeconds / 60, ' min')],
+          ['Serverprozess aktiv seit', number(typeof data.processUptimeSeconds==='number'&&data.processUptimeSeconds>=0?data.processUptimeSeconds/60:null, ' min')],
           ['Autorisierte Gerätesitzungen', number(data.devices.authorizedSessions)],
           ['RED-ID-Zugänge', number(data.redId?.activeCredentials)],
-          ['MCP', data.services.mcp === 'enabled' ? 'Aktiviert' : 'Deaktiviert'],
+          ['MCP', data.services.mcp === 'enabled' ? 'Aktiviert' : data.services.mcp === 'disabled' ? 'Deaktiviert' : 'Unbekannt'],
           ['MCP-Freigabeeinträge', number(data.mcp?.grantRecords)],
           ['Anfragen (letzte 60 Minuten)', number(data.monitor?.requests)],
           ['Clientfehler (4xx)', number(data.monitor?.clientErrors)],
@@ -1426,9 +1429,10 @@ const Einstellungen = (() => {
           dt.textContent = label; dd.textContent = value;
           list.append(dt, dd);
         }
-        status.textContent = 'Erreichbar · Sicht des Serverprozesses · ' + new Date().toLocaleTimeString('de-CH');
+        status.textContent = 'Erreichbar beim Abruf · Sicht des Serverprozesses · ' + new Date().toLocaleTimeString('de-CH');
       } catch {
-        status.textContent = 'Serverstatus nicht verfügbar. Anmeldung, HTTPS-Verbindung und Serverversion prüfen.';
+        list.replaceChildren();
+        status.textContent = !sameHomeIdentity(identity)?'Anmeldung geändert. Serverstatus erneut abrufen.':'Serverstatus nicht verfügbar. Anmeldung, HTTPS-Verbindung und Serverversion prüfen.';
       } finally { button.disabled = false; }
     });
   };
