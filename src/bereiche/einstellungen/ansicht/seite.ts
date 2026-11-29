@@ -1339,11 +1339,12 @@ const Einstellungen = (() => {
         devices.add(entry.id);add(device,entry.id,'RED Bit · '+entry.id.slice(-8));
       }
       for(const entry of data.grants){
-        if(!entry||typeof entry.grantId!=='string'||!/^grant:[a-f0-9]{64}$/.test(entry.grantId)||typeof entry.sessionId!=='string'||!/^session_[a-f0-9]{64}$/.test(entry.sessionId)||!validMode(entry.mode)||!Number.isSafeInteger(entry.expiresAt))throw Error('Ungültige Delegation');
+        const grantMode:unknown=entry?.mode;
+        if(!entry||typeof entry.grantId!=='string'||!/^grant:[a-f0-9]{64}$/.test(entry.grantId)||typeof entry.sessionId!=='string'||!/^session_[a-f0-9]{64}$/.test(entry.sessionId)||!validMode(grantMode)||!Number.isSafeInteger(entry.expiresAt))throw Error('Ungültige Delegation');
         if(entry.expiresAt<=Date.now())continue;
-        delegations.set(key(entry.grantId,entry.sessionId,entry.mode),entry.expiresAt);
+        delegations.set(key(entry.grantId,entry.sessionId,grantMode),entry.expiresAt);
         const li=document.createElement('li');
-        li.textContent=(clients.get(entry.grantId)??('KI-Verbindung · '+entry.grantId.slice(-8)))+' → RED Bit · '+entry.sessionId.slice(-8)+' · '+labels[entry.mode]+' · bis '+new Date(entry.expiresAt).toLocaleTimeString('de-CH');
+        li.textContent=(clients.get(entry.grantId)??('KI-Verbindung · '+entry.grantId.slice(-8)))+' → RED Bit · '+entry.sessionId.slice(-8)+' · '+labels[grantMode]+' · bis '+new Date(entry.expiresAt).toLocaleTimeString('de-CH');
         list.append(li);
       }
       identity=owner;
