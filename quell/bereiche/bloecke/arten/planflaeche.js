@@ -1434,8 +1434,7 @@ const Planflaeche = (() => {
             holeSymbol: (id) => Register.fachzeichen.holen(id),
             netze: planNetze,
             offeneKlemmen: (plan) => {
-                const r = stromRechnung(plan, {}, {});
-                return ((r && r.warnungen) || []).filter((w) => / hängt an keiner Leitung\.$/.test(w));
+                return stromRechnung(plan, {}, {}).offeneKlemmen;
             }
         });
         const pruefMalen = () => {

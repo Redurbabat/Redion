@@ -1636,8 +1636,7 @@ const Planflaeche = (() => {
       netze: planNetze,
       /* E747: dieselben Sätze wie die Fusszeile, aus derselben Rechnung. */
       offeneKlemmen: (plan: any) => {
-        const r = stromRechnung(plan, {}, {});
-        return ((r && r.warnungen) || []).filter((w: string) => / hängt an keiner Leitung\.$/.test(w));
+        return stromRechnung(plan, {}, {}).offeneKlemmen;
       }
     });
     const pruefMalen = (): void => {

@@ -173,7 +173,12 @@ const Planpruefung = (() => {
         }
         if (typeof hilfen.offeneKlemmen === 'function') {
             try {
-                hilfen.offeneKlemmen(plan).forEach(satz => {
+                hilfen.offeneKlemmen(plan).forEach(fund => {
+                    if (typeof fund !== 'string') {
+                        melden('warnung', 'offene-klemme', fund.text, fund.teilId, fund);
+                        return;
+                    }
+                    const satz = fund;
                     const bmk = satz.split(':')[0] || '';
                     const t = teile.find(x => x && (x.bmk === bmk || x.zeichen === bmk));
                     melden('warnung', 'offene-klemme', satz, t?.id, t);

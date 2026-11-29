@@ -430,7 +430,7 @@ const Stromfluss = ((Register, schaltplanHolen) => {
         ok: false, fehler, spannung: [], spannungWinkel: [], wechsel: false, komplex: false,
         werte: {}, teilwerte: {}, stromNetze: [], netzStrom: [],
         spulen: {}, annahmen: [], warnungen, durchgaenge: 0, leitungNetz: {}, maxStrom: 0,
-        verbindungen: [], anschlussfehler: [], stellungen: {}
+        verbindungen: [], anschlussfehler: [], offeneKlemmen: [], stellungen: {}
     });
     const KONTAKT = 1e-3;
     const SCHWELLE = 1e-9;
@@ -813,6 +813,7 @@ const Stromfluss = ((Register, schaltplanHolen) => {
                 .filter(e => !(e.art === 'U' && e.wert !== 0))
                 .map(e => [e.a, e.b]),
             anschlussfehler: [],
+            offeneKlemmen: [],
             stellungen: Object.assign({}, stellung)
         };
     };
@@ -966,7 +967,9 @@ const Stromfluss = ((Register, schaltplanHolen) => {
             if (allein || nurBruecke) {
                 belegt.add(hier);
                 const t = teile.find(x => x.id === k.teil);
-                erg.warnungen.push(`${(t && t.bmk) || (t && t.zeichen) || 'Ein Bauteil'}: Anschluss ${k.nr} hängt an keiner Leitung.`);
+                const text = `${(t && t.bmk) || (t && t.zeichen) || 'Ein Bauteil'}: Anschluss ${k.nr} hängt an keiner Leitung.`;
+                erg.warnungen.push(text);
+                erg.offeneKlemmen.push({ teilId: k.teil, nr: k.nr, x: k.x, y: k.y, text });
             }
         });
         return mitFehlern(erg);

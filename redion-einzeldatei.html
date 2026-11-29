@@ -31923,7 +31923,7 @@ window.artKennt = artKennt;
 /* ===== quell/kern/einstellung/stand.js ===== */
 "use strict";
 /*! ERZEUGT — NICHT VON HAND ÄNDERN. Quelle: src/kern/einstellung/stand.ts (npm run bauen:ts). */
-const Stand = { fassung: 1738, inhalt: '69c6a353d43ebdce', gebaut: '2026-11-28T14:31:33.449Z' };
+const Stand = { fassung: 1739, inhalt: '760f7b2cc47c4c71', gebaut: '2026-11-29T21:17:52.855Z' };
 window.Stand = Stand;
 
 </script>
@@ -73981,7 +73981,7 @@ const Stromfluss = ((Register, schaltplanHolen) => {
         ok: false, fehler, spannung: [], spannungWinkel: [], wechsel: false, komplex: false,
         werte: {}, teilwerte: {}, stromNetze: [], netzStrom: [],
         spulen: {}, annahmen: [], warnungen, durchgaenge: 0, leitungNetz: {}, maxStrom: 0,
-        verbindungen: [], anschlussfehler: [], stellungen: {}
+        verbindungen: [], anschlussfehler: [], offeneKlemmen: [], stellungen: {}
     });
     const KONTAKT = 1e-3;
     const SCHWELLE = 1e-9;
@@ -74364,6 +74364,7 @@ const Stromfluss = ((Register, schaltplanHolen) => {
                 .filter(e => !(e.art === 'U' && e.wert !== 0))
                 .map(e => [e.a, e.b]),
             anschlussfehler: [],
+            offeneKlemmen: [],
             stellungen: Object.assign({}, stellung)
         };
     };
@@ -74517,7 +74518,9 @@ const Stromfluss = ((Register, schaltplanHolen) => {
             if (allein || nurBruecke) {
                 belegt.add(hier);
                 const t = teile.find(x => x.id === k.teil);
-                erg.warnungen.push(`${(t && t.bmk) || (t && t.zeichen) || 'Ein Bauteil'}: Anschluss ${k.nr} hängt an keiner Leitung.`);
+                const text = `${(t && t.bmk) || (t && t.zeichen) || 'Ein Bauteil'}: Anschluss ${k.nr} hängt an keiner Leitung.`;
+                erg.warnungen.push(text);
+                erg.offeneKlemmen.push({ teilId: k.teil, nr: k.nr, x: k.x, y: k.y, text });
             }
         });
         return mitFehlern(erg);
@@ -78692,8 +78695,7 @@ const Planflaeche = (() => {
             holeSymbol: (id) => Register.fachzeichen.holen(id),
             netze: planNetze,
             offeneKlemmen: (plan) => {
-                const r = stromRechnung(plan, {}, {});
-                return ((r && r.warnungen) || []).filter((w) => / hängt an keiner Leitung\.$/.test(w));
+                return stromRechnung(plan, {}, {}).offeneKlemmen;
             }
         });
         const pruefMalen = () => {
@@ -82363,7 +82365,12 @@ const Planpruefung = (() => {
         }
         if (typeof hilfen.offeneKlemmen === 'function') {
             try {
-                hilfen.offeneKlemmen(plan).forEach(satz => {
+                hilfen.offeneKlemmen(plan).forEach(fund => {
+                    if (typeof fund !== 'string') {
+                        melden('warnung', 'offene-klemme', fund.text, fund.teilId, fund);
+                        return;
+                    }
+                    const satz = fund;
                     const bmk = satz.split(':')[0] || '';
                     const t = teile.find(x => x && (x.bmk === bmk || x.zeichen === bmk));
                     melden('warnung', 'offene-klemme', satz, t?.id, t);

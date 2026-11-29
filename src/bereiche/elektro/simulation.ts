@@ -938,6 +938,8 @@ const Stromfluss = ((
     annahmen: string[];
     /** Warnungen: Kurzschluss, schwingende Steuerung, offene Klemme. */
     warnungen: string[];
+    /** Dieselben Meldungen, mit der exakten Klemme fürs Prüfzentrum. */
+    offeneKlemmen: { teilId: string; nr: string; x: number; y: number; text: string }[];
     /** Wie viele Durchgänge die Steuerung gebraucht hat. */
     durchgaenge: number;
     /** Leitungs-Kennung → Netznummer. Die Zeichnung fragt hier nach. */
@@ -963,7 +965,7 @@ const Stromfluss = ((
     ok: false, fehler, spannung: [], spannungWinkel: [], wechsel: false, komplex: false,
     werte: {}, teilwerte: {}, stromNetze: [], netzStrom: [],
     spulen: {}, annahmen: [], warnungen, durchgaenge: 0, leitungNetz: {}, maxStrom: 0,
-    verbindungen: [], anschlussfehler: [], stellungen: {}
+    verbindungen: [], anschlussfehler: [], offeneKlemmen: [], stellungen: {}
   });
 
   /**
@@ -1500,6 +1502,7 @@ const Stromfluss = ((
         .filter(e => !(e.art === 'U' && e.wert !== 0))
         .map(e => [e.a, e.b] as [number, number]),
       anschlussfehler: [],
+      offeneKlemmen: [],
       stellungen: Object.assign({}, stellung)
     };
   };
@@ -1740,7 +1743,9 @@ const Stromfluss = ((
       if (allein || nurBruecke) {
         belegt.add(hier);
         const t = teile.find(x => x.id === k.teil);
-        erg.warnungen.push(`${(t && t.bmk) || (t && t.zeichen) || 'Ein Bauteil'}: Anschluss ${k.nr} hängt an keiner Leitung.`);
+        const text = `${(t && t.bmk) || (t && t.zeichen) || 'Ein Bauteil'}: Anschluss ${k.nr} hängt an keiner Leitung.`;
+        erg.warnungen.push(text);
+        erg.offeneKlemmen.push({ teilId: k.teil, nr: k.nr, x: k.x, y: k.y, text });
       }
     });
 
