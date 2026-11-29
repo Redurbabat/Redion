@@ -460,3 +460,39 @@ test('End-to-end Home MCP OAuth, separate delegation and RED Bit device command 
   assert.equal(denied.status,401);
  },true,true,true,true);
 });
+
+
+test('MCP delegation is bounded by OAuth expiry, scope, owner and enabled mode',async()=>{
+ await fixture(true,async({service,get,post,token,pair})=>{
+  const bit=await pair('red-bit'),db=service.store.sqlite;
+  const owner=String(db.prepare('SELECT owner FROM home_red_session WHERE id=?').get(bit.sessionId).owner);
+  const grantId='grant:'+'b'.repeat(64),clientId='expiry-fixture';
+  const oauth={userId:owner,clientId,epoch:'expiry-epoch',active:true,remember:false,scopes:['redion:read'],workspaceIds:[]};
+  const oauthExpiry=Date.now()+120000;
+  db.prepare("INSERT INTO mcp_state(key,kind,data,expires,revision) VALUES(?,'grant',?,?,1)").run(grantId,JSON.stringify(oauth),oauthExpiry);
+  const principal={userId:owner,clientId,grantId,scopes:['redion:read' as const],workspaceIds:[]};
+  const enabled=new Set<'status'|'transport'>(['status']);
+  const body={grantId,sessionId:bit.sessionId,mode:'status',confirm:true};
+  assert.equal((await post(grant,{sessionId:bit.sessionId,confirm:true},token)).status,201);
+  for(const invalid of [{...body,mode:'all'},{...body,extra:true},{...body,grantId:'grant:invalid'},{...body,sessionId:'session_invalid'}]){
+   assert.equal((await post('/home/red-bit/mcp-grant',invalid,token)).status,400);
+  }
+  const created=await post('/home/red-bit/mcp-grant',body,token);
+  assert.equal(created.status,201);
+  assert.equal(created.headers.get('Cache-Control'),'no-store');
+  const receipt=await created.json() as any;
+  assert.equal(receipt.expiresAt,oauthExpiry);
+  assert.equal(redBitMcpAllowed(db,principal,bit.sessionId,'status',enabled,oauthExpiry-1),true);
+  assert.equal(redBitMcpAllowed(db,principal,bit.sessionId,'status',enabled,oauthExpiry),false);
+  assert.equal(redBitMcpAllowed(db,{...principal,scopes:[]},bit.sessionId,'status',enabled),false);
+  assert.equal(redBitMcpAllowed(db,{...principal,userId:'foreign-owner'},bit.sessionId,'status',enabled),false);
+  assert.equal(redBitMcpAllowed(db,principal,bit.sessionId,'status',new Set()),false);
+  db.prepare('UPDATE mcp_state SET expires=? WHERE key=?').run(Date.now()-1,grantId);
+  const inventory=await get('/home/red-bit/mcp-grants',token);
+  assert.equal(inventory.status,200);
+  assert.equal(inventory.headers.get('Cache-Control'),'no-store');
+  assert.deepEqual((await inventory.json() as any).grants,[]);
+  assert.equal((await post('/home/red-bit/mcp-grant',body,token)).status,403);
+  assert.equal(redBitMcpAllowed(db,principal,bit.sessionId,'status',enabled),false);
+ },true,true,true,true);
+});
