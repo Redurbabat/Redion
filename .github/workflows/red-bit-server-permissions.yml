@@ -1,14 +1,22 @@
 name: RED Bit server permission pilot
 on:
   push:
-    branches: [feat/red-bit-server-permissions-20261128, feat/red-bit-transport-grants-20261128, feat/red-bit-mcp-grants-20261128]
+    branches: [feat/red-bit-server-permissions-20261128, feat/red-bit-transport-grants-20261128, feat/red-bit-mcp-grants-20261128, agent/04-testing-quality]
   pull_request:
-    branches: [main, feat/red-bit-server-permissions-20261128, feat/red-bit-transport-grants-20261128]
+    branches: [main, feat/red-bit-server-permissions-20261128, feat/red-bit-transport-grants-20261128, feat/red-bit-mcp-grants-20261128]
     paths:
-      - 'server/home/red-bit-*.ts'
+      - 'server/home/**'
+      - 'server/mcp/**'
+      - 'red-sdk/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig*.json'
       - 'server/home-server.ts'
       - 'src/bereiche/einstellungen/ansicht/seite.ts'
       - 'pruefungen/red-bit-permissions.test.mts'
+      - 'pruefungen/red-id-v2.test.mts'
+      - 'pruefungen/redion-home-server.test.mts'
+      - 'pruefungen/red-recovery.test.mts'
       - '.github/workflows/red-bit-server-permissions.yml'
 permissions:
   contents: read
