@@ -30,6 +30,29 @@ test('Jedes beworbene Werkzeug hat einen geschlossenen, geprüften Ein- und Ausg
   assert.throws(()=>validateCall('redion_create_page',JSON.parse('{"title":"X","__proto__":{"polluted":true}}')),{code:'INVALID_INPUT'});
   assert.throws(()=>validateCall('redion_insert_block',{documentId:'x',block:{type:'text',text:'x'.repeat(13000)}}),{code:'INVALID_INPUT'});
 });
+test('Lokale Schaltplanwerkzeuge trennen Lesen, Schreiben, Bild und allgemeinen Verlauf',()=>{
+  const access=(suffix:string,scope:string,permission:string)=>{
+    const tool=TOOLS.find((entry:any)=>entry.name==='redion_'+suffix);
+    assert.ok(tool,suffix);
+    assert.equal(tool.scope,scope,suffix);
+    assert.equal(tool.permission,permission,suffix);
+    return tool;
+  };
+  access('open_schematic','schematics','read');
+  access('read_schematic','schematics','read');
+  access('capture_view','visual','read');
+  access('undo','documents','write');
+  for(const operation of ['create_schematic','add_schematic_component','move_schematic_component','connect_schematic_components']){
+    const tool=access(operation,'schematics','write');
+    assert.equal(Object.hasOwn(tool.inputSchema.properties,'confirmationId'),false,
+      'Schreibrecht ist keine Adapter-Einzelbestätigung: '+operation);
+  }
+  const move={blockId:'synthetischer-plan',componentId:'synthetisches-bauteil',x:360,y:150};
+  assert.doesNotThrow(()=>validateCall('redion_move_schematic_component',move));
+  assert.throws(()=>validateCall('redion_move_schematic_component',
+    {...move,confirmationId:'synthetische-freigabe'}),{code:'INVALID_INPUT'});
+  assert.equal(Object.hasOwn(access('export_schematic','schematics','critical').inputSchema.properties,'confirmationId'),true);
+});
 const wait=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
 function pipeClient(pipe:string):Promise<{call:(frame:any)=>Promise<any>;socket:net.Socket}> {
   return new Promise((resolve,reject)=>{
