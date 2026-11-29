@@ -1150,3 +1150,42 @@ body[data-bewegung="ruhig"] .einst-leiste::after,
 body[data-bewegung="ruhig"] .einst-fenster .einst-inhalt.einst-ueber{
   animation:none !important; transition:none !important;
 }
+
+/* RED Home Server: nur die Karten dieser Einstellungsseite. */
+.einst-inhalt .ez-home-card {
+  box-sizing:border-box; min-width:0; padding:16px; overflow:visible;
+  overflow-wrap:anywhere;
+}
+.einst-inhalt .ez-home-card h3 { margin:0 0 8px; font-size:16px; color:var(--text); }
+.einst-inhalt .ez-home-card h3:not(:first-child) { margin-top:24px; }
+.einst-inhalt .ez-home-card p { margin:8px 0 12px; line-height:1.5; color:var(--text-dim); }
+.einst-inhalt .ez-home-card label { display:grid; gap:6px; margin:12px 0; min-width:0; color:var(--text); font-size:14px; }
+.einst-inhalt .ez-home-card :is(select,input,textarea) {
+  box-sizing:border-box; width:100%; min-width:0; max-width:100%; min-height:44px;
+  border:1px solid var(--line); border-radius:8px; padding:8px 10px;
+  background:var(--bg-input); color:var(--text); font:inherit; font-size:16px;
+}
+.einst-inhalt .ez-home-card .ez-knopf {
+  box-sizing:border-box; max-width:100%; min-width:0; min-height:44px;
+  margin:3px 4px 3px 0; white-space:normal; overflow-wrap:anywhere;
+  line-height:1.35; text-align:center;
+}
+.einst-inhalt .ez-home-card :is(button,select,input,textarea):focus-visible { outline:2px solid var(--accent-text); outline-offset:2px; }
+.einst-inhalt .ez-home-card button:disabled { opacity:.6; cursor:default; }
+.einst-inhalt .ez-home-card [role="status"]:not(:empty) { padding:10px 12px; border-radius:8px; background:var(--bg-hover); color:var(--text); }
+.einst-inhalt .ez-home-card ul { padding-inline-start:20px; margin:8px 0; }
+.einst-inhalt .ez-home-card li { margin:6px 0; overflow-wrap:anywhere; }
+.einst-inhalt .ez-home-card pre { max-width:100%; white-space:pre-wrap; overflow-wrap:anywhere; }
+.einst-inhalt .ez-home-card [data-home-metrics] {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,164px),1fr)); gap:8px; margin:12px 0 0;
+}
+.einst-inhalt .ez-home-card [data-home-metrics]:empty { display:none; }
+.einst-inhalt .ez-home-metric { min-width:0; border:1px solid var(--line-soft); border-radius:10px; padding:12px; background:var(--bg); }
+.einst-inhalt .ez-home-metric dt { font-size:12px; line-height:1.4; color:var(--text-dim); }
+.einst-inhalt .ez-home-metric dd { margin:6px 0 0; font-size:16px; font-weight:600; color:var(--text); font-variant-numeric:tabular-nums; }
+.einst-inhalt .ez-home-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr)); gap:8px; margin:8px 0; }
+.einst-inhalt .ez-home-card .ez-home-actions .ez-knopf { width:100%; margin:0; }
+@media (max-width:760px) {
+  .einst-inhalt .ez-home-card { padding:12px; }
+  .einst-inhalt .ez-home-card > .ez-knopf { width:100%; margin:4px 0; }
+}
