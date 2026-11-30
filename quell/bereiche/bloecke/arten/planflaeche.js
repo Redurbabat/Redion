@@ -4600,3 +4600,6 @@ const Planflaeche = (() => {
     return { zeichne, paletteHtml, favoriten, favoritUmschalten, ortAus };
 })();
 window.Planflaeche = Planflaeche;
+if (typeof Ereignisse !== 'undefined' && typeof ARTEN !== 'undefined') {
+    Ereignisse.horche(ARTEN.schaltplanDruckRenderer, () => (block) => Schaltplan.alsSvg(Schaltplan.lesen(block), { raster: false, anschluesse: false }));
+}

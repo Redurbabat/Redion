@@ -4682,3 +4682,8 @@ const Planflaeche = (() => {
 })();
 
 (window as any).Planflaeche = Planflaeche;
+
+if (typeof Ereignisse !== 'undefined' && typeof ARTEN !== 'undefined') {
+  Ereignisse.horche(ARTEN.schaltplanDruckRenderer, () => (block: unknown): string =>
+    Schaltplan.alsSvg(Schaltplan.lesen(block), { raster: false, anschluesse: false }));
+}

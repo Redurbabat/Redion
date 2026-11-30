@@ -16,6 +16,7 @@ const ARTEN = Object.freeze({
     blockGeaendert: 'block.geaendert',
     blockGeloescht: 'block.geloescht',
     blockUmgewandelt: 'block.umgewandelt',
+    schaltplanDruckRenderer: 'schaltplan.druck-renderer',
     auswahlGeaendert: 'auswahl.geaendert',
     datenbankAngelegt: 'datenbank.angelegt',
     schemaGeaendert: 'datenbank.schema-geaendert',

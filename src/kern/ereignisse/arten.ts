@@ -49,6 +49,8 @@ const ARTEN = Object.freeze({
   blockGeaendert:    'block.geaendert',
   blockGeloescht:    'block.geloescht',
   blockUmgewandelt:  'block.umgewandelt',
+  /* Frage nach der Druckfunktion. Ohne Blockdaten im Bus. */
+  schaltplanDruckRenderer: 'schaltplan.druck-renderer',
   auswahlGeaendert:  'auswahl.geaendert',
 
   /* --- Datenbanken ------------------------------------------------------- */
