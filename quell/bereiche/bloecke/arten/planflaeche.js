@@ -3482,6 +3482,8 @@ const Planflaeche = (() => {
                 male();
             }
         };
+        const studioKeineTreffer = 'Kein Bauteil gefunden.';
+        const studioTrefferText = (anzahl) => anzahl + ' Treffer' + (studioSuchtext ? ' für „' + studioSuchtext + '“' : '');
         const studioMalen = () => {
             if (!studioOffen || studioPanel.hidden)
                 return;
@@ -3507,8 +3509,8 @@ const Planflaeche = (() => {
                     gruppen.map(g => `<option value="${esc(g[0])}"${studioGruppe === g[0] ? ' selected' : ''}>${esc(g[1])}</option>`).join('') +
                     `</select></label>` +
                     (letzte.length ? `<div class="sp-studio-letzte"><div class="sp-studio-untertitel">Zuletzt benutzt</div><div class="sp-studio-raster">${letzte.map((x) => symbolKarte(x, 'neu')).join('')}</div></div>` : '') +
-                    `<div class="sp-studio-untertitel sp-studio-treffer-zahl">${gefunden.length} Treffer${studioSuchtext ? ' für „' + esc(studioSuchtext) + '“' : ''}</div>` +
-                    `<div class="sp-studio-raster sp-studio-treffer">${gefunden.map((x) => symbolKarte(x, 'normal')).join('') || '<p>Kein Bauteil gefunden.</p>'}</div>` +
+                    `<div class="sp-studio-untertitel sp-studio-treffer-zahl">${esc(studioTrefferText(gefunden.length))}</div>` +
+                    `<div class="sp-studio-raster sp-studio-treffer">${gefunden.map((x) => symbolKarte(x, 'normal')).join('') || '<p>' + studioKeineTreffer + '</p>'}</div>` +
                     `<p class="sp-studio-hilfe">Mit Maus, Finger oder Stift ein Bauteil anfassen und direkt auf den Plan ziehen. Oder antippen und anschliessend auf der Fläche platzieren. Alt + Klick links fügt ein Symbol zu Favoriten hinzu.</p>`;
             }
             else if (studioTab === 'eigenschaften') {
@@ -3582,9 +3584,14 @@ const Planflaeche = (() => {
                     b.append(img, t);
                     return b;
                 }));
+            if (raster && !gefunden.length) {
+                const leer = document.createElement('p');
+                leer.textContent = studioKeineTreffer;
+                raster.append(leer);
+            }
             const count = studioPanel.querySelector('.sp-studio-treffer-zahl');
             if (count)
-                count.textContent = `${gefunden.length} Treffer`;
+                count.textContent = studioTrefferText(gefunden.length);
         });
         studioPanel.addEventListener('change', e => {
             const f = e.target;

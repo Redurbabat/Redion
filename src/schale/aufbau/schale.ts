@@ -3079,12 +3079,12 @@ const App = (() => {
              fehlend, unvollstaendig };
   };
 
-  const sicherungLaden = (danach?: any) => {
+  const sicherungLaden = (danach?: () => void, beiFehler?: () => void) => {
     const inp = document.createElement('input');
     inp.type = 'file'; inp.accept = '.json,.redion,.zip';
     inp.addEventListener('change', async () => {
       const f = inp.files?.[0]; if (!f) return;
-      await importBackupFile(f, danach);
+      if (await importBackupFile(f, danach) === 'failed') beiFehler?.();
     });
     inp.click();
   };
@@ -3126,9 +3126,18 @@ const App = (() => {
          haben kann.
 
          `CLAUDE.md`: nichts löschen ohne Rückfrage. Also wird gefragt. */
-      let vorschau: Record<string, any> = {};
-      try { vorschau = (ImportSicherheit.lesen(text).wert ?? {}) as Record<string, any>; } catch {
-        alert('Diese Datei ist keine Sicherung — sie lässt sich nicht lesen.');
+      if (!text.trim()) {
+        alert('Die ausgewählte Sicherungsdatei ist leer.');
+        return 'failed';
+      }
+      let vorschau: Record<string, any>;
+      try { vorschau = ImportSicherheit.lesen(text).wert as Record<string, any>; } catch {
+        alert('Die Sicherungsdatei lässt sich nicht lesen. Sie ist möglicherweise beschädigt.');
+        return 'failed';
+      }
+      const befund = ImportValidierung.pruefen(vorschau, Umzuege.JETZIGE);
+      if (!befund.taugt) {
+        alert('Die ausgewählte Datei hat kein passendes Redion-Sicherungsformat.');
         return 'failed';
       }
       /* --- WAS SICH ÄNDERT, NICHT WIE GROSS DIE DATEI IST (L101, E316) ---
@@ -3162,9 +3171,15 @@ const App = (() => {
         return eintrag.type === 'schaltplan' && eintrag.alive !== false;
       }).length;
       const dateiname = f.name.replace(/\s+/g, ' ').trim();
+      const format = istZip ? 'Redion-Archiv (ZIP)' : 'Redion-Sicherung (JSON)';
+      const exportZeit = new Date(befund.exportiert);
+      const exportDatum = Number.isFinite(exportZeit.getTime())
+        ? ' · Gesichert am ' + exportZeit.toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' })
+        : '';
       const wahl = await Dialog.wahl({
         titel: 'Sicherung einspielen',
-        text: (dateiname ? 'Datei: ' + dateiname + '\n\n' : '') +
+        text: (dateiname ? 'Datei: ' + dateiname + '\n' : '') +
+              format + ' · ' + Dateien.groesseText(f.size) + exportDatum + '\n\n' +
               'Die Datei enthält ' + Object.keys(vorschau.blocks || {}).length + ' Blöcke' +
               (Array.isArray(vorschau.versions) ? ' und ' + vorschau.versions.length +
                 ' Fassungen aus dem Verlauf' : '') + '.' +

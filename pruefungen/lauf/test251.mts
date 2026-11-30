@@ -60,9 +60,9 @@ console.log('\n1 · Der Druckrahmen trägt Kopf, Datum und Seitenzähler');
 /* Der Titel ist absichtlich gemein: Anführungszeichen und Backslash. */
 const planTitel = 'Steuerung <Probe> & ' + 'Langtitel'.repeat(20);
 type Druckprobe = 'a4-quer' | 'a3-hoch' | 'a3-quer';
-const druckDokument = async (format?: Druckprobe) => {
-  const dokument = p.evaluate(async ({ planTitel, format }) => {
-    const s = Store.addPage(null, { text: 'Bericht "Q3" \\ Schluss' });
+const druckDokument = async (format?: Druckprobe, projektTitel = 'Bericht "Q3" \\ Schluss') => {
+  const dokument = p.evaluate(async ({ planTitel, format, projektTitel }) => {
+    const s = Store.addPage(null, { text: projektTitel });
     for (let i = 1; !format && i <= 100; i++)
       Store.addBlock(s.id, 'p', { text: 'Absatz ' + i + ': Der Prüfbericht beschreibt ' +
         'die Messreihe am Ohmschen Widerstand und die daraus errechnete Leistung.' });
@@ -87,7 +87,7 @@ const druckDokument = async (format?: Druckprobe) => {
     if (format) Werkzeuge.teilenMenue(document.getElementById('btn-page-menu'), Store.getBlock(s.id));
     else void Werkzeuge.drucken(Store.getBlock(s.id));
     return Promise.race([fertig, new Promise<string>(l => setTimeout(() => l(''), 15000))]);
-  }, { planTitel, format });
+  }, { planTitel, format, projektTitel });
   if (format) {
     await p.getByRole('menuitem', { name: /Papierformat zum Drucken wählen/ }).click();
     const namen = { 'a4-quer': 'A4 Querformat', 'a3-hoch': 'A3 Hochformat', 'a3-quer': 'A3 Querformat' };
@@ -129,6 +129,14 @@ pr('Planname bleibt vollständig, Blattnummer steht daneben',
   plaene.length === 2 && plaene[0]?.titel === planTitel && plaene.every((plan, i) =>
     plan.passt && plan.svg && plan.nummer === 'Blatt ' + (i + 1)));
 const pdfBytes = await druckSeite.pdf({ preferCSSPageSize: true });
+const langerProjektTitel = 'Übungsplan' + 'Langtitel'.repeat(20);
+await druckSeite.setContent(await druckDokument(undefined, langerProjektTitel));
+const projektKopf = await druckSeite.locator('h1').evaluate(kopf => ({
+  titel: kopf.textContent, textBreite: kopf.scrollWidth, verfuegbar: kopf.clientWidth
+}));
+pr('Langer Projektname bleibt auf A4 vollständig im Druckbereich',
+  projektKopf.titel === langerProjektTitel && projektKopf.textBreite <= projektKopf.verfuegbar,
+  projektKopf.textBreite + ' px Textbreite bei ' + projektKopf.verfuegbar + ' px Druckbreite');
 await druckSeite.close();
 pr('Der Druck ergibt ein echtes PDF', pdfBytes.subarray(0, 5).toString() === '%PDF-',
   pdfBytes.subarray(0, 8).toString());

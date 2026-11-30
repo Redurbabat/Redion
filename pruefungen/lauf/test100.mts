@@ -270,17 +270,92 @@ try {
     bloecke: Store.cache.blocks, dateien: await Store.dateiAlle()
   }));
   const vorher = await bestand();
-  const importStarten = () => ziel.evaluate(bytes =>
-    App.importBackupFile(new File([Uint8Array.from(bytes)], 'uebung.redion')), paketBytes);
+  const unpassendeDateien = await ziel.evaluate(async () => {
+    const dateien = ['', '{"blocks":', '{"titel":"Übung"}'];
+    const ergebnisse = [];
+    const alertVorher = window.alert;
+    const wahlVorher = Dialog.wahl;
+    let meldung = '';
+    let rueckfragen = 0;
+    window.alert = text => { meldung = String(text); };
+    Dialog.wahl = async () => { rueckfragen++; return ''; };
+    try {
+      for (const text of dateien) {
+        meldung = '';
+        const ergebnis = await App.importBackupFile(new File([text], 'probe.json'));
+        ergebnisse.push({ ergebnis, meldung });
+      }
+      return { ergebnisse, rueckfragen };
+    } finally {
+      window.alert = alertVorher;
+      Dialog.wahl = wahlVorher;
+    }
+  });
+  const meldungen = ['ist leer', 'möglicherweise beschädigt', 'kein passendes Redion-Sicherungsformat'];
+  p('Leere, beschädigte und unpassende Sicherungen erhalten eigene Meldungen',
+    unpassendeDateien.ergebnisse.every(({ ergebnis, meldung }, i) =>
+      ergebnis === 'failed' && meldung.includes(meldungen[i]!)), JSON.stringify(unpassendeDateien));
+  gleich('Unpassende Dateien öffnen keine Wiederherstellungsvorschau', unpassendeDateien.rueckfragen, 0);
+  gleich('Fehlgeschlagene Importe lassen Blöcke und Anhänge unverändert', await bestand(), vorher);
+
+  const paletteSuche = ziel.locator('#cq');
+  await ziel.keyboard.press('Control+Shift+K');
+  await paletteSuche.fill('Sicherung laden');
+  const [dateiauswahl] = await Promise.all([
+    ziel.waitForEvent('filechooser'), ziel.keyboard.press('Enter')
+  ]);
+  const meldungNachAuswahl = ziel.waitForEvent('dialog').then(async dialog => {
+    const text = dialog.message();
+    await dialog.accept();
+    return text;
+  });
+  await dateiauswahl.setFiles({ name: 'leer.json', mimeType: 'application/json', buffer: Buffer.alloc(0) });
+  p('Die Tastatur-Dateiauswahl zeigt die Meldung für eine leere Sicherung',
+    (await meldungNachAuswahl).includes('ist leer'));
+  const fokusNachFehler = await ziel.waitForFunction(() => {
+    const suche = document.querySelector<HTMLInputElement>('#cq');
+    return suche === document.activeElement && suche?.value === 'Sicherung laden';
+  }, undefined, { timeout: 1800 }).then(() => true, () => false);
+  p('Nach der Fehlermeldung liegt der Fokus wieder auf der Dateiauswahl',
+    fokusNachFehler, await ziel.evaluate(() => document.activeElement?.id || document.activeElement?.tagName || ''));
+  if (fokusNachFehler) await ziel.keyboard.press('Escape');
+  gleich('Die fehlerhafte Tastatur-Dateiauswahl ändert den Bestand nicht', await bestand(), vorher);
+
+  const importStarten = (name = 'uebung.redion') => ziel.evaluate(({ bytes, name }) =>
+    App.importBackupFile(new File([Uint8Array.from(bytes)], name)), { bytes: paketBytes, name });
   const dialogName = { name: 'Sicherung einspielen' };
   const overlay = ziel.locator('.overlay');
   const vorschau = overlay.getByRole('dialog', dialogName).or(overlay.getByRole('alertdialog', dialogName));
-  const abbruch = importStarten();
+  const langerDateiname = 'Steuerungsprojekt_Hauptverteilung_Motorsteuerung_Pruefungsvariante_' +
+    'Zweiblatt_OfflineSicherung_November2026_Freigabestand.redion';
+  const abbruch = importStarten(langerDateiname);
   void abbruch.catch(() => {});
   await vorschau.waitFor({ timeout: 10000 });
   const anzeige = await vorschau.innerText();
   p('Die Wiederherstellungsvorschau nennt Datei und zwei Schaltplanblätter',
-    anzeige.includes('Datei: uebung.redion') && anzeige.includes('Schaltplanblätter in der Sicherung: 2.'), anzeige);
+    anzeige.includes('Datei: ' + langerDateiname) && anzeige.includes('Schaltplanblätter in der Sicherung: 2.'), anzeige);
+  p('Der lange Dateiname bleibt bei 390 px vollständig im Dialog',
+    await vorschau.evaluate((dialog, dateiname) => {
+      const walker = document.createTreeWalker(dialog, NodeFilter.SHOW_TEXT);
+      let text: Node | null;
+      while ((text = walker.nextNode())) {
+        const anfang = (text.textContent ?? '').indexOf(dateiname);
+        if (anfang < 0) continue;
+        const bereich = document.createRange();
+        bereich.setStart(text, anfang);
+        bereich.setEnd(text, anfang + dateiname.length);
+        const rahmen = dialog.getBoundingClientRect();
+        const zeilen = [...bereich.getClientRects()];
+        return zeilen.length > 1 && zeilen.every(zeile =>
+          zeile.left >= Math.max(0, rahmen.left) - 1 &&
+          zeile.right <= Math.min(innerWidth, rahmen.right) + 1);
+      }
+      return false;
+    }, langerDateiname));
+  const paketGroesse = await ziel.evaluate(bytes => Dateien.groesseText(bytes), paketBytes.length);
+  p('Die Archivvorschau nennt Dateityp, Grösse und Exportzeit aus dem Backup',
+    anzeige.includes('Redion-Archiv (ZIP) · ' + paketGroesse) &&
+      /Gesichert am [^\n]*\d{2}:\d{2}/.test(anzeige), anzeige);
   const abbrechen = vorschau.getByRole('button', { name: 'Abbrechen', exact: true });
   const hatFokus = await abbrechen.evaluate(knopf => knopf === document.activeElement);
   p('Die Wiederherstellungsvorschau fokussiert zuerst Abbrechen', hatFokus);

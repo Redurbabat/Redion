@@ -195,7 +195,10 @@ const Werkzeuge = (() => {
         c('Ansicht', 'Tastenkürzel anzeigen', 'Strg /', () => tastenkuerzel());
         c('Daten', 'Einstellungen', 'Strg ,', () => App.einstellungen());
         c('Daten', 'Sicherung speichern', '', () => App.sicherungSpeichern());
-        c('Daten', 'Sicherung laden', '', () => App.sicherungLaden());
+        c('Daten', 'Sicherung laden', '', () => App.sicherungLaden(undefined, () => {
+            if (!document.querySelector('.overlay'))
+                palette('Sicherung laden');
+        }));
         c('Daten', 'Alles in einen Ordner schreiben', '', () => ordnerSchreiben());
         c('Daten', 'Als Obsidian-Vault (.zip)', '', () => void obsidianVaultExport());
         c('Daten', 'Ordner mit Markdown einlesen', '', () => ordnerLesen());
@@ -2052,7 +2055,7 @@ oeffne(location.hash.slice(1) || (D[0] && D[0].id));
             '@top-right{content:"' + inhaltText(druckDatum) + '";' + randStil + '}' +
             '@bottom-center{content:"Seite " counter(page) " von " counter(pages);' + randStil + '}}' +
             '@page:first{@top-left{content:none}@top-right{content:none}}' +
-            'body{font:12pt/1.6 Georgia,serif;margin:0}h1{font-size:22pt}h3{font-size:16pt}h4{font-size:13pt}' +
+            'body{font:12pt/1.6 Georgia,serif;margin:0}h1{font-size:22pt;overflow-wrap:anywhere}h3{font-size:16pt}h4{font-size:13pt}' +
             'pre{background:#f2f2f2;padding:10px;white-space:pre-wrap}table{border-collapse:collapse;width:100%}' +
             'td,th{border:1px solid #999;padding:5px 8px;font-size:10.5pt}img{max-width:100%}' +
             '.cal{background:#f2f2f2;padding:10px;border-radius:4px}' + druckStil(planHoehe) +

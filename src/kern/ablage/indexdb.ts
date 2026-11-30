@@ -272,8 +272,8 @@ const Store = (() => {
       nurSpeicher = true;
       warne('Der lokale Speicher ist hier gesperrt: ' +
             (err instanceof Error ? err.message : String(err)) +
-            ' — die App läuft, sichert aber nichts. Öffne die Datei direkt vom Desktop, ' +
-            'dann bleibt alles erhalten.');
+            ' — Änderungen bleiben nur bis zum Schliessen dieses Fensters. ' +
+            'Lade vorher über „Sicherung speichern“ eine Kopie herunter.');
       return;
     }
     /* EIN LESEFEHLER IST KEIN LEERER BESTAND. Vorher gab `all` bei jedem

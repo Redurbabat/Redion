@@ -266,6 +266,10 @@ html[data-ui-motion='reduce'] body[data-bewegung='ruhig'] :is(.ui-touch-root, .u
   white-space: pre-line;
 }
 
+.ui-touch-dialog-message {
+  overflow-wrap: anywhere;
+}
+
 /* Ein Knopf mit Hinweis hat zwei Zeilen („Ersetzen" / „Die alten Seiten
    gehen in den Papierkorb"): etwas Luft darüber, sonst klebt die Antwort
    an der Linie (gesehen am Rechner, 1440×900). Der Hinweis bringt seinen
