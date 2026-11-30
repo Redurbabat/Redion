@@ -783,3 +783,5 @@ export async function receiveRedClipboard(key:Uint8Array,source:RedAppId,target:
  await transport.shareAck(source,'clipboard',message.id);
  return result;
 }
+
+export * from './red-bit-contract.mjs';

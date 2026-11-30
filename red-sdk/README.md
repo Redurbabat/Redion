@@ -188,3 +188,15 @@ Batch pairing requests are strictly limited to the four public fields `kind`, `v
 See Android README for `RedAndroidSyncKeys`, separate per-scope AndroidKeyStore wrapping keys and insert-only encrypted storage. Tests cover scope and data-key lifecycle with a test backend; device-specific recovery and app integration remain open.
 
 Device-key transfers now expire locally after at most five minutes from creation. Optional shorter `lifetimeMs` (1–300000) and idempotent `cancel()` at any stage allow foreground UI to terminate a transfer on lock, logout or dismissal. Both wall-clock and monotonic deadlines are checked, including after asynchronous cryptography before exposing output. Existing wire format is unchanged; this is a local session lifetime, not a signed remote timestamp or device authentication. UI must call cancel and still perform independent fingerprint verification; no automatic key installation or recovery.
+
+### RED Bit private MCP contract (v1 pilot)
+
+`parseRedBitStatus`, `parseRedBitQueuedJob(value, expectedSessionId)` and
+`parseRedBitJobResult(value, mode)` validate decoded JSON at the client
+boundary, rejecting unknown fields and invalid states. They are pure helpers:
+no requests, credentials, retries or playback actions. Always retain the
+original job mode and check expiry and user intent separately.
+`playbackVerified:false` is mandatory, even for an executed receipt.
+Do not pass local macOS App Intent replies to the remote job parsers.
+See `doku/RED-ECOSYSTEM-AGENT05-ACCEPTANCE.md` for the pinned integration
+baseline, test commands and native acceptance gaps.
