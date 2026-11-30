@@ -5,7 +5,7 @@ Build from the RED ION repository root:
 ```sh
 npm ci
 npm --prefix red-sdk run build
-npm --prefix red-sdk pack
+(cd red-sdk && npm pack)
 ```
 
 The SDK exports compiled ESM and TypeScript declarations. Install the locally
