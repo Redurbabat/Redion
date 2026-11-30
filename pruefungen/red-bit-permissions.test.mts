@@ -16,13 +16,21 @@ const grant='/home/red-bit/grant',revoke='/home/red-bit/revoke',grants='/home/re
 
 async function fixture(enabled:boolean,run:(f:any)=>Promise<void>,jobs=false,transport=false,transportJobs=false,mcp=false){
  const root=await mkdtemp(join(tmpdir(),'red-bit-permissions-'));
- const service=await openHomeServer({dataDir:root,origin,enableRedBitPermissions:enabled,enableRedBitReadJobs:jobs,enableRedBitTransportPermissions:transport,enableRedBitTransportJobs:transportJobs,enableMcp:mcp,enableRedBitMcp:mcp});
+ const options={dataDir:root,origin,enableRedBitPermissions:enabled,enableRedBitReadJobs:jobs,enableRedBitTransportPermissions:transport,enableRedBitTransportJobs:transportJobs,enableMcp:mcp,enableRedBitMcp:mcp};
+ let service:Awaited<ReturnType<typeof openHomeServer>>|undefined;
  try{
-  const send=(path:string,init?:RequestInit)=>service.handle(new Request(origin+path,init));
+  service=await openHomeServer(options);
+  const restart=async()=>{
+   service!.close();
+   service=undefined;
+   service=await openHomeServer(options);
+   return service;
+  };
+  const send=(path:string,init?:RequestInit)=>service!.handle(new Request(origin+path,init));
   const get=(path:string,token?:string)=>send(path,{headers:token?{Authorization:'Bearer '+token}:{}});
   const post=(path:string,body:unknown,token?:string)=>send(path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
   const {code}=await (await post('/konto/code',{geraet:'Owner'})).json() as any;
-  approveHomeDevice(service.store.sqlite,code);
+  approveHomeDevice(service!.store.sqlite,code);
   const {token}=await (await post('/konto/code-holen',{code})).json() as any;
   const pair=async(app:string)=>{
    const proof=await createRedPairProof();
@@ -32,12 +40,12 @@ async function fixture(enabled:boolean,run:(f:any)=>Promise<void>,jobs=false,tra
    assert.equal(claimed.status,200);
    const credentials=await claimed.json() as any;
    const digest=(await import('node:crypto')).createHash('sha256').update(credentials.accessToken).digest('hex');
-   const row=service.store.sqlite.prepare('SELECT id FROM home_red_session WHERE access_digest=?').get(digest);
+   const row=service!.store.sqlite.prepare('SELECT id FROM home_red_session WHERE access_digest=?').get(digest);
    assert.ok(row);
    return {...credentials,sessionId:String(row.id)};
   };
-  await run({service,send,get,post,token,pair});
- }finally{service.close();await rm(root,{recursive:true,force:true});}
+  await run({service,send,get,post,token,pair,restart});
+ }finally{try{service?.close();}finally{await rm(root,{recursive:true,force:true});}}
 }
 
 test('RED Bit permission pilot default disabled, not an action transport',async()=>{
@@ -459,4 +467,173 @@ test('End-to-end Home MCP OAuth, separate delegation and RED Bit device command 
   const denied=await send('/mcp/cloud',{method:'POST',headers:{Authorization:'Bearer '+access_token,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:99,method:'tools/list'})});
   assert.equal(denied.status,401);
  },true,true,true,true);
+});
+
+
+test('MCP delegation is bounded by OAuth expiry, scope, owner and enabled mode',async()=>{
+ await fixture(true,async({service,get,post,token,pair})=>{
+  const bit=await pair('red-bit'),db=service.store.sqlite;
+  const owner=String(db.prepare('SELECT owner FROM home_red_session WHERE id=?').get(bit.sessionId).owner);
+  const grantId='grant:'+'b'.repeat(64),clientId='expiry-fixture';
+  const oauth={userId:owner,clientId,epoch:'expiry-epoch',active:true,remember:false,scopes:['redion:read'],workspaceIds:[]};
+  const oauthExpiry=Date.now()+120000;
+  db.prepare("INSERT INTO mcp_state(key,kind,data,expires,revision) VALUES(?,'grant',?,?,1)").run(grantId,JSON.stringify(oauth),oauthExpiry);
+  const principal={userId:owner,clientId,grantId,scopes:['redion:read' as const],workspaceIds:[]};
+  const enabled=new Set<'status'|'transport'>(['status']);
+  const body={grantId,sessionId:bit.sessionId,mode:'status',confirm:true};
+  assert.equal((await post(grant,{sessionId:bit.sessionId,confirm:true},token)).status,201);
+  for(const invalid of [{...body,mode:'all'},{...body,extra:true},{...body,grantId:'grant:invalid'},{...body,sessionId:'session_invalid'}]){
+   assert.equal((await post('/home/red-bit/mcp-grant',invalid,token)).status,400);
+  }
+  const created=await post('/home/red-bit/mcp-grant',body,token);
+  assert.equal(created.status,201);
+  assert.equal(created.headers.get('Cache-Control'),'no-store');
+  const receipt=await created.json() as any;
+  assert.equal(receipt.expiresAt,oauthExpiry);
+  assert.equal(redBitMcpAllowed(db,principal,bit.sessionId,'status',enabled,oauthExpiry-1),true);
+  assert.equal(redBitMcpAllowed(db,principal,bit.sessionId,'status',enabled,oauthExpiry),false);
+  assert.equal(redBitMcpAllowed(db,{...principal,scopes:[]},bit.sessionId,'status',enabled),false);
+  assert.equal(redBitMcpAllowed(db,{...principal,userId:'foreign-owner'},bit.sessionId,'status',enabled),false);
+  assert.equal(redBitMcpAllowed(db,principal,bit.sessionId,'status',new Set()),false);
+  db.prepare('UPDATE mcp_state SET expires=? WHERE key=?').run(Date.now()-1,grantId);
+  const inventory=await get('/home/red-bit/mcp-grants',token);
+  assert.equal(inventory.status,200);
+  assert.equal(inventory.headers.get('Cache-Control'),'no-store');
+  assert.deepEqual((await inventory.json() as any).grants,[]);
+  assert.equal((await post('/home/red-bit/mcp-grant',body,token)).status,403);
+  assert.equal(redBitMcpAllowed(db,principal,bit.sessionId,'status',enabled),false);
+ },true,true,true,true);
+});
+
+
+test('Server restart cancels delegated jobs without reviving old request identifiers',async()=>{
+ await fixture(true,async({service,get,post,token,pair,restart})=>{
+  const bit=await pair('red-bit'),db=service.store.sqlite;
+  const owner=String(db.prepare('SELECT owner FROM home_red_session WHERE id=?').get(bit.sessionId).owner);
+  const grantId='grant:'+'5'.repeat(64),clientId='restart-fixture';
+  const oauth={userId:owner,clientId,epoch:'restart-epoch',active:true,remember:false,scopes:['redion:read'],workspaceIds:[]};
+  db.prepare("INSERT INTO mcp_state(key,kind,data,expires,revision) VALUES(?,'grant',?,?,1)").run(grantId,JSON.stringify(oauth),Date.now()+600000);
+  const p={userId:owner,clientId,grantId,scopes:['redion:read' as const],workspaceIds:[]};
+  const enabled=new Set(['status','transport'] as const);
+  const base={sessionId:bit.sessionId,confirm:true},delegation={...base,grantId};
+  assert.equal((await post(grant,base,token)).status,201);
+  assert.equal((await post(transportGrant,base,token)).status,201);
+  for(const mode of ['status','transport'])assert.equal((await post('/home/red-bit/mcp-grant',{...delegation,mode},token)).status,201);
+  const before=createRedBitMcpTools(db,enabled);
+  const readArgs={...base,requestId:'5'.repeat(32)},playArgs={...base,requestId:'6'.repeat(32)};
+  const read=before.call(p,'redbit_read_status',readArgs) as {jobId:string};
+  const play=before.call(p,'redbit_play',playArgs) as {jobId:string};
+  const claim=await (await post(trClaim,{confirm:true},bit.accessToken)).json() as any;
+  assert.equal(claim.job.id,play.jobId);
+  const restarted=await restart();
+  const after=createRedBitMcpTools(restarted.store.sqlite,enabled);
+  assert.equal((await get(permission,bit.accessToken)).status,200);
+  assert.equal((await get(transportCheck,bit.accessToken)).status,200);
+  const inventory=await get('/home/red-bit/mcp-grants',token);
+  assert.equal(inventory.status,200);
+  assert.deepEqual((await inventory.json() as any).grants,[]);
+  assert.deepEqual(after.list(p),[]);
+  assert.deepEqual(await (await post(claimJob,{confirm:true},bit.accessToken)).json(),{version:1,job:null});
+  assert.equal((await post(trAuthorize,{id:play.jobId,command:'play',confirm:true},bit.accessToken)).status,409);
+  assert.throws(()=>after.call(p,'redbit_get_job_result',{sessionId:bit.sessionId,jobId:read.jobId}));
+  for(const mode of ['status','transport'])assert.equal((await post('/home/red-bit/mcp-grant',{...delegation,mode},token)).status,201);
+  assert.throws(()=>after.call(p,'redbit_read_status',readArgs));
+  assert.throws(()=>after.call(p,'redbit_play',playArgs));
+  const fresh=after.call(p,'redbit_pause',{...base,requestId:'7'.repeat(32)}) as {jobId:string,state:string};
+  assert.equal(fresh.state,'pending');
+  assert.notEqual(fresh.jobId,play.jobId);
+ },true,true,true,true);
+});
+
+test('MCP transport rate limit is per session and rejected requests leave no jobs',async()=>{
+ await fixture(true,async({service,post,token,pair})=>{
+  const bit=await pair('red-bit'),other=await pair('red-bit'),db=service.store.sqlite;
+  const owner=String(db.prepare('SELECT owner FROM home_red_session WHERE id=?').get(bit.sessionId).owner);
+  const grantId='grant:'+'6'.repeat(64),clientId='rate-fixture';
+  const oauth={userId:owner,clientId,epoch:'rate-epoch',active:true,remember:false,scopes:['redion:read'],workspaceIds:[]};
+  db.prepare("INSERT INTO mcp_state(key,kind,data,expires,revision) VALUES(?,'grant',?,?,1)").run(grantId,JSON.stringify(oauth),Date.now()+600000);
+  const p={userId:owner,clientId,grantId,scopes:['redion:read' as const],workspaceIds:[]};
+  const tools=createRedBitMcpTools(db,new Set(['transport'] as const));
+  for(const device of [bit,other]){
+   const base={sessionId:device.sessionId,confirm:true};
+   assert.equal((await post(transportGrant,base,token)).status,201);
+   assert.equal((await post('/home/red-bit/mcp-grant',{...base,grantId,mode:'transport'},token)).status,201);
+  }
+  const base={sessionId:bit.sessionId,confirm:true};
+  for(let n=1;n<=6;n++){
+   const job=tools.call(p,'redbit_pause',{...base,requestId:n.toString(16).padStart(32,'0')}) as {jobId:string};
+   const claims=await Promise.all([post(trClaim,{confirm:true},bit.accessToken),post(trClaim,{confirm:true},bit.accessToken)]);
+   assert.ok(claims.every(r=>r.status===200));
+   const results=await Promise.all(claims.map(r=>r.json())) as any[];
+   assert.equal(results.filter(r=>r.job!==null).length,1);
+   assert.equal(results.find(r=>r.job!==null).job.id,job.jobId);
+   assert.equal((await post(trComplete,{id:job.jobId,outcome:'declined'},bit.accessToken)).status,200);
+  }
+  const deniedArgs={...base,requestId:'7'.padStart(32,'0')};
+  assert.throws(()=>tools.call(p,'redbit_pause',deniedArgs),/rate limit/i);
+  assert.equal(Number(db.prepare('SELECT COUNT(*) AS n FROM home_red_bit_mcp_job WHERE session_id=?').get(bit.sessionId).n),6);
+  assert.equal(Number(db.prepare('SELECT COUNT(*) AS n FROM home_red_bit_transport_job WHERE session_id=?').get(bit.sessionId).n),6);
+  const otherJob=tools.call(p,'redbit_pause',{sessionId:other.sessionId,confirm:true,requestId:'8'.padStart(32,'0')}) as {state:string};
+  assert.equal(otherJob.state,'pending');
+ },true,true,true,true);
+});
+
+
+test('MCP delegation routes require job feature flags and trusted origins, not just CORS preflight',async()=>{
+ const routes=[
+  {path:'/home/red-bit/mcp-grants',method:'GET'},
+  {path:'/home/red-bit/mcp-grant',method:'POST'},
+  {path:'/home/red-bit/mcp-revoke',method:'POST'},
+ ];
+ for(const config of [
+  {read:true,readJobs:true,transport:true,transportJobs:true,mcp:false,active:false},
+  {read:true,readJobs:false,transport:true,transportJobs:false,mcp:true,active:false},
+  {read:false,readJobs:true,transport:false,transportJobs:true,mcp:true,active:false},
+  {read:true,readJobs:true,transport:false,transportJobs:false,mcp:true,active:true},
+  {read:false,readJobs:false,transport:true,transportJobs:true,mcp:true,active:true},
+ ]){
+  await fixture(config.read,async({send,get,post,token,pair,service})=>{
+   for(const {path,method} of routes){
+    for(const source of [origin,'redion-local://app','capacitor://localhost']){
+     const preflight=await send(path,{method:'OPTIONS',headers:{Origin:source,'Access-Control-Request-Method':method,'Access-Control-Request-Headers':'authorization,content-type'}});
+     assert.equal(preflight.status,config.active?204:404,path);
+     if(config.active){
+      assert.equal(preflight.headers.get('Access-Control-Allow-Origin'),source);
+      assert.match(preflight.headers.get('Access-Control-Allow-Methods')??'',new RegExp(method));
+      assert.match(preflight.headers.get('Access-Control-Allow-Headers')??'',/authorization/i);
+      assert.equal(preflight.headers.get('Cache-Control'),'no-store');
+      assert.equal(await preflight.text(),'');
+      const denied=await send(path,{method,headers:{Origin:source,'Content-Type':'application/json'},...(method==='POST'?{body:'{}'}:{})});
+      assert.equal(denied.status,401,path);
+     }
+    }
+    for(const source of ['https://evil.example.test','null']){
+     for(const verb of ['OPTIONS',method]){
+      const denied=await send(path,{method:verb,headers:{Origin:source,Authorization:'Bearer '+token,'Content-Type':'application/json'},...(verb==='POST'?{body:'{}'}:{})});
+      assert.equal(denied.status,403,path);
+      assert.equal(denied.headers.get('Access-Control-Allow-Origin'),null);
+     }
+    }
+   }
+   if(!config.active){
+    assert.equal((await get('/home/red-bit/mcp-grants',token)).status,404);
+    return;
+   }
+   const bit=await pair('red-bit'),db=service.store.sqlite;
+   const owner=String(db.prepare('SELECT owner FROM home_red_session WHERE id=?').get(bit.sessionId).owner);
+   const grantId='grant:'+'7'.repeat(64),clientId='mode-fixture';
+   const oauth={userId:owner,clientId,epoch:'mode-epoch',active:true,remember:false,scopes:['redion:read'],workspaceIds:[]};
+   db.prepare("INSERT INTO mcp_state(key,kind,data,expires,revision) VALUES(?,'grant',?,?,1)").run(grantId,JSON.stringify(oauth),Date.now()+600000);
+   const base={sessionId:bit.sessionId,confirm:true};
+   const availableMode=config.readJobs?'status':'transport';
+   const disabledMode=config.readJobs?'transport':'status';
+   assert.equal((await post(config.readJobs?grant:transportGrant,base,token)).status,201);
+   assert.equal((await post('/home/red-bit/mcp-grant',{...base,grantId,mode:disabledMode},token)).status,404);
+   assert.equal((await post('/home/red-bit/mcp-grant',{...base,grantId,mode:availableMode},token)).status,201);
+   const inventory=await (await get('/home/red-bit/mcp-grants',token)).json() as any;
+   assert.deepEqual(inventory.grants.map((g:{mode:string})=>g.mode),[availableMode]);
+   assert.equal((await send('/home/red-bit/mcp-grants',{method:'POST',headers:{Authorization:'Bearer '+token}})).status,405);
+   assert.equal((await get('/home/red-bit/mcp-grant',token)).status,405);
+  },config.readJobs,config.transport,config.transportJobs,config.mcp);
+ }
 });
