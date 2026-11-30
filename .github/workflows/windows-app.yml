@@ -13,7 +13,7 @@ permissions:
   contents: read
 jobs:
   windows:
-    if: github.event_name != 'pull_request' || (github.event.pull_request.number == 232 || github.event.pull_request.number == 236 || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/redion-phase3'))
+    if: github.event_name != 'pull_request' || (github.event.pull_request.number == 232 || github.event.pull_request.number == 236 || (github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/redion-phase3' || github.event.pull_request.head.ref == 'codex/integrate-open-prs-20261130')))
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
