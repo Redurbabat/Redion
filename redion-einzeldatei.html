@@ -31970,7 +31970,7 @@ window.artKennt = artKennt;
 /* ===== quell/kern/einstellung/stand.js ===== */
 "use strict";
 /*! ERZEUGT — NICHT VON HAND ÄNDERN. Quelle: src/kern/einstellung/stand.ts (npm run bauen:ts). */
-const Stand = { fassung: 1742, inhalt: '39ca401dc12eccbc', gebaut: '2026-11-30T05:37:14.486Z' };
+const Stand = { fassung: 1743, inhalt: 'ee54e75c636462f3', gebaut: '2026-11-30T06:03:02.755Z' };
 window.Stand = Stand;
 
 </script>
@@ -173554,14 +173554,14 @@ const App = (() => {
                 (blaetter ? '\n\nSchaltplanblätter in der Sicherung: ' + blaetter + '.' : '') +
                 (vorschau.hinweis ? '\n\n' + vorschau.hinweis : ''),
             knoepfe: [
+                { id: '', text: 'Abbrechen' },
                 { id: 'ersetzen', text: 'Ersetzen',
                     hinweis: ImportVergleich.satz(beimErsetzen) +
                         ' Vorher lädt Redion eine Sicherheitskopie des jetzigen ' +
                         'Standes herunter.' },
                 { id: 'zusammenfuehren', text: 'Dazulegen',
                     hinweis: ImportVergleich.satz(beimDazu) +
-                        ' Es wird nichts gelöscht.' },
-                { id: '', text: 'Abbrechen' }
+                        ' Es wird nichts gelöscht.' }
             ]
         });
         if (!wahl)

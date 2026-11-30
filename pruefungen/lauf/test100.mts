@@ -281,7 +281,11 @@ try {
   const anzeige = await vorschau.innerText();
   p('Die Wiederherstellungsvorschau nennt Datei und zwei Schaltplanblätter',
     anzeige.includes('Datei: uebung.redion') && anzeige.includes('Schaltplanblätter in der Sicherung: 2.'), anzeige);
-  await vorschau.getByRole('button', { name: 'Abbrechen', exact: true }).press('Enter');
+  const abbrechen = vorschau.getByRole('button', { name: 'Abbrechen', exact: true });
+  const hatFokus = await abbrechen.evaluate(knopf => knopf === document.activeElement);
+  p('Die Wiederherstellungsvorschau fokussiert zuerst Abbrechen', hatFokus);
+  // Bei einer Regression die Testdaten abbrechen, ohne Ersetzen zu wählen.
+  await ziel.keyboard.press(hatFokus ? 'Enter' : 'Escape');
   gleich('Abbrechen beendet die Auswahl', await abbruch, 'cancelled');
   gleich('Abbrechen lässt die lokalen Blöcke und Anhänge unverändert', await bestand(), vorher);
   await ziel.locator('[data-insel-traeger="geht"]').waitFor({ state: 'detached' });

@@ -3171,14 +3171,15 @@ const App = (() => {
               (blaetter ? '\n\nSchaltplanblätter in der Sicherung: ' + blaetter + '.' : '') +
               (vorschau.hinweis ? '\n\n' + vorschau.hinweis : ''),
         knoepfe: [
+          // Enter darf beim Öffnen keine bestehende Ablage ersetzen.
+          { id: '', text: 'Abbrechen' },
           { id: 'ersetzen', text: 'Ersetzen',
             hinweis: ImportVergleich.satz(beimErsetzen) +
                      ' Vorher lädt Redion eine Sicherheitskopie des jetzigen ' +
                      'Standes herunter.' },
           { id: 'zusammenfuehren', text: 'Dazulegen',
             hinweis: ImportVergleich.satz(beimDazu) +
-                     ' Es wird nichts gelöscht.' },
-          { id: '', text: 'Abbrechen' }
+                     ' Es wird nichts gelöscht.' }
         ]
       });
       if (!wahl) return 'cancelled';
