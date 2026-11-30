@@ -6435,6 +6435,45 @@ body[data-bewegung="ruhig"] .einst-fenster .einst-inhalt.einst-ueber{
   animation:none !important; transition:none !important;
 }
 
+/* RED Home Server: nur die Karten dieser Einstellungsseite. */
+.einst-inhalt .ez-home-card {
+  box-sizing:border-box; min-width:0; padding:16px; overflow:visible;
+  overflow-wrap:anywhere;
+}
+.einst-inhalt .ez-home-card h3 { margin:0 0 8px; font-size:16px; color:var(--text); }
+.einst-inhalt .ez-home-card h3:not(:first-child) { margin-top:24px; }
+.einst-inhalt .ez-home-card p { margin:8px 0 12px; line-height:1.5; color:var(--text-dim); }
+.einst-inhalt .ez-home-card label { display:grid; gap:6px; margin:12px 0; min-width:0; color:var(--text); font-size:14px; }
+.einst-inhalt .ez-home-card :is(select,input,textarea) {
+  box-sizing:border-box; width:100%; min-width:0; max-width:100%; min-height:44px;
+  border:1px solid var(--line); border-radius:8px; padding:8px 10px;
+  background:var(--bg-input); color:var(--text); font:inherit; font-size:16px;
+}
+.einst-inhalt .ez-home-card .ez-knopf {
+  box-sizing:border-box; max-width:100%; min-width:0; min-height:44px;
+  margin:3px 4px 3px 0; white-space:normal; overflow-wrap:anywhere;
+  line-height:1.35; text-align:center;
+}
+.einst-inhalt .ez-home-card :is(button,select,input,textarea):focus-visible { outline:2px solid var(--accent-text); outline-offset:2px; }
+.einst-inhalt .ez-home-card button:disabled { opacity:.6; cursor:default; }
+.einst-inhalt .ez-home-card [role="status"]:not(:empty) { padding:10px 12px; border-radius:8px; background:var(--bg-hover); color:var(--text); }
+.einst-inhalt .ez-home-card ul { padding-inline-start:20px; margin:8px 0; }
+.einst-inhalt .ez-home-card li { margin:6px 0; overflow-wrap:anywhere; }
+.einst-inhalt .ez-home-card pre { max-width:100%; white-space:pre-wrap; overflow-wrap:anywhere; }
+.einst-inhalt .ez-home-card [data-home-metrics] {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,164px),1fr)); gap:8px; margin:12px 0 0;
+}
+.einst-inhalt .ez-home-card [data-home-metrics]:empty { display:none; }
+.einst-inhalt .ez-home-metric { min-width:0; border:1px solid var(--line-soft); border-radius:10px; padding:12px; background:var(--bg); }
+.einst-inhalt .ez-home-metric dt { font-size:12px; line-height:1.4; color:var(--text-dim); }
+.einst-inhalt .ez-home-metric dd { margin:6px 0 0; font-size:16px; font-weight:600; color:var(--text); font-variant-numeric:tabular-nums; }
+.einst-inhalt .ez-home-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr)); gap:8px; margin:8px 0; }
+.einst-inhalt .ez-home-card .ez-home-actions .ez-knopf { width:100%; margin:0; }
+@media (max-width:760px) {
+  .einst-inhalt .ez-home-card { padding:12px; }
+  .einst-inhalt .ez-home-card > .ez-knopf { width:100%; margin:4px 0; }
+}
+
 </style>
 <style>
 /* ===== quell/schale/stil/tabelle.css ===== */
@@ -27855,7 +27894,8 @@ body[data-schale="premium"]:where([data-ui-shell="glass-wheel"])[data-bewegung="
    oberhalb des eigentlichen Texts. */
 #page > .pg-tools{
   display:flex;flex-wrap:wrap;align-items:center;gap:6px 7px;
-  opacity:1;min-width:0;max-width:100%;margin:10px 0 22px;padding:9px;
+  /* Dauerhaft sichtbar: keine geerbte Hover-Opacity-Transition. */
+  opacity:1;transition:none;min-height:44px;min-width:0;max-width:100%;margin:10px 0 22px;padding:9px;
   background:var(--bg-card);border:1px solid var(--line);
   border-radius:var(--radius-xl);
   box-shadow:var(--studio-highlight),var(--shadow-1)
@@ -27868,7 +27908,7 @@ body[data-schale="premium"]:where([data-ui-shell="glass-wheel"])[data-bewegung="
 }
 #page > .pg-tools > button{
   flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;
-  min-height:var(--touch-min);min-width:0;padding:8px 11px;
+  min-height:max(44px,var(--touch-min,44px));min-width:0;padding:8px 11px;
   border:1px solid transparent;border-radius:var(--radius-lg);
   background:var(--bg-hover);color:var(--text);
   font-size:12px;line-height:1.2;font-weight:550;white-space:nowrap;
@@ -27889,7 +27929,7 @@ body[data-schale="premium"]:where([data-ui-shell="glass-wheel"])[data-bewegung="
     border-radius:var(--radius-lg);
   }
   #page > .pg-tools > .pg-tools-caption{display:none}
-  #page > .pg-tools > button{flex:0 0 auto;min-height:var(--touch-min);padding:8px 10px}
+  #page > .pg-tools > button{flex:0 0 auto;min-height:max(44px,var(--touch-min,44px));padding:8px 10px}
   /* Die bestehenden sticky Scroll-Hinweise liegen über dem Inhalt.
      Ihr Hintergrund muss nun zur Chip-Scheibe passen, statt zum Papier. */
   #page > .pg-tools::before{
@@ -31923,7 +31963,7 @@ window.artKennt = artKennt;
 /* ===== quell/kern/einstellung/stand.js ===== */
 "use strict";
 /*! ERZEUGT — NICHT VON HAND ÄNDERN. Quelle: src/kern/einstellung/stand.ts (npm run bauen:ts). */
-const Stand = { fassung: 1738, inhalt: '69c6a353d43ebdce', gebaut: '2026-11-28T14:31:33.449Z' };
+const Stand = { fassung: 1740, inhalt: '251feee9eb4e6bb9', gebaut: '2026-11-30T19:18:06.847Z' };
 window.Stand = Stand;
 
 </script>
@@ -120444,6 +120484,9 @@ const Einstellungen = (() => {
                 bindeRedReminders(ziel);
                 bindeMcpHub(ziel);
                 bindeLocalAi(ziel);
+                bindeRedBitJobs(ziel);
+                bindeRedBitTransport(ziel);
+                bindeRedBitMcp(ziel);
             }
             if (ziel && offenerBereich === 'mcp')
                 RegisterAutomatisierung.montiereAnsicht(ziel);
@@ -121417,6 +121460,491 @@ const Einstellungen = (() => {
         clear.addEventListener('click', () => { if (active)
             return; prompt.value = ''; output.textContent = ''; status.textContent = 'Eingabe und Ausgabe entfernt.'; });
     };
+    const resetHomeSelect = (select, label) => {
+        const option = document.createElement('option');
+        option.value = '';
+        option.textContent = label;
+        option.selected = true;
+        select.replaceChildren(option);
+    };
+    const homeExpiryLabel = (expiresAt, now) => {
+        if (expiresAt === undefined)
+            return 'keine Freigabe';
+        if (expiresAt <= now)
+            return 'Freigabe abgelaufen';
+        return 'Freigabe laut Abruf bis ' + new Date(expiresAt).toLocaleTimeString('de-CH');
+    };
+    const updateHomeGrantOptions = (select, grants, now) => {
+        for (const option of Array.from(select.options)) {
+            if (!option.value)
+                continue;
+            const label = 'RED Bit · ' + option.value.slice(-8) + ' · ' + homeExpiryLabel(grants.get(option.value), now);
+            if (option.textContent !== label)
+                option.textContent = label;
+        }
+    };
+    const watchHomeControls = (ziel, anchor, update) => {
+        const timer = window.setInterval(() => {
+            if (!anchor.isConnected || !ziel.contains(anchor)) {
+                window.clearInterval(timer);
+                return;
+            }
+            update();
+        }, 1000);
+    };
+    const bindeRedBitJobs = (ziel) => {
+        const select = ziel.querySelector('[data-bit-session]');
+        const refresh = ziel.querySelector('[data-bit-refresh]');
+        const grant = ziel.querySelector('[data-bit-grant]');
+        const revoke = ziel.querySelector('[data-bit-revoke]');
+        const create = ziel.querySelector('[data-bit-create]');
+        const result = ziel.querySelector('[data-bit-result]');
+        const status = ziel.querySelector('[data-bit-status]');
+        if (!select || !refresh || !grant || !revoke || !create || !result || !status)
+            return;
+        let identity = null, busy = false;
+        let job = null;
+        const sessions = new Set(), grants = new Map();
+        const controls = () => {
+            if (identity && !sameHomeIdentity(identity)) {
+                clear();
+                status.textContent = 'Anmeldung geändert. Neu laden.';
+            }
+            const now = Date.now(), valid = !!identity && sessions.has(select.value);
+            updateHomeGrantOptions(select, grants, now);
+            refresh.disabled = busy;
+            select.disabled = busy || !identity || !sessions.size;
+            grant.disabled = busy || !valid;
+            revoke.disabled = busy || !valid || !grants.has(select.value);
+            create.disabled = busy || !valid || (grants.get(select.value) ?? 0) <= now || !!job;
+            result.disabled = busy || !valid || !job || job.sessionId !== select.value;
+            const resultLabel = job && job.sessionId === select.value && job.expiresAt <= now ? 'Auftrag abgelaufen · prüfen' : 'Ergebnis abrufen';
+            if (result.textContent !== resultLabel)
+                result.textContent = resultLabel;
+        };
+        const clear = () => { identity = null; job = null; sessions.clear(); grants.clear(); resetHomeSelect(select, 'RED-Bit-Sitzung auswählen'); };
+        const run = async (fn) => {
+            if (busy || !ziel.isConnected)
+                return;
+            busy = true;
+            controls();
+            status.textContent = 'Anfrage läuft …';
+            try {
+                await fn();
+            }
+            catch {
+                status.textContent = 'Anfrage fehlgeschlagen. Anmeldung, Pilotflags und Ablauf prüfen. Keine automatische Wiederholung.';
+            }
+            finally {
+                busy = false;
+                if (identity && !sameHomeIdentity(identity)) {
+                    clear();
+                    status.textContent = 'Anmeldung geändert. Neu laden.';
+                }
+                controls();
+            }
+        };
+        const current = () => {
+            if (!identity || !sameHomeIdentity(identity) || !sessions.has(select.value) || !ziel.isConnected)
+                throw Error('Sitzung neu laden');
+            return { identity, sessionId: select.value };
+        };
+        const load = async () => {
+            const previous = identity && sameHomeIdentity(identity) ? select.value : '';
+            const previousJob = identity && sameHomeIdentity(identity) ? job : null;
+            clear();
+            const owner = homeIdentity();
+            const data = await homeRequest(owner, '/red-id/v2/sessions');
+            const permissions = await homeRequest(owner, '/home/red-bit/grants');
+            if (!ziel.isConnected || !sameHomeIdentity(owner) || data?.version !== 1 || !Array.isArray(data.sessions) || data.sessions.length > 512 || permissions?.version !== 1 || permissions.scope !== 'music:status:read' || permissions.remoteAvailable !== false || !Array.isArray(permissions.grants) || permissions.grants.length > 128)
+                throw Error('Ungültige Antwort');
+            for (const entry of permissions.grants) {
+                if (!entry || typeof entry.sessionId !== 'string' || !/^session_[a-f0-9]{64}$/.test(entry.sessionId) || !Number.isSafeInteger(entry.expiresAt))
+                    throw Error('Ungültige Freigabe');
+                grants.set(entry.sessionId, entry.expiresAt);
+            }
+            for (const entry of data.sessions) {
+                if (entry?.app !== 'red-bit' || typeof entry.id !== 'string' || !/^session_[a-f0-9]{64}$/.test(entry.id) || sessions.has(entry.id))
+                    continue;
+                sessions.add(entry.id);
+                const option = document.createElement('option');
+                option.value = entry.id;
+                option.textContent = 'RED Bit · ' + entry.id.slice(-8) + ((grants.get(entry.id) ?? 0) > Date.now() ? ' · Lesefreigabe aktiv' : ' · keine Lesefreigabe');
+                select.append(option);
+            }
+            identity = owner;
+            if (sessions.has(previous))
+                select.value = previous;
+            if (previousJob && sessions.has(previousJob.sessionId))
+                job = previousJob;
+            status.textContent = (sessions.size ? sessions.size + ' gekoppelte Sitzungen (kein Online-Status). Sitzung auswählen.' : 'Keine gekoppelte RED-Bit-Sitzung gefunden.') + (data.truncated || permissions.truncated ? ' Liste begrenzt.' : '');
+        };
+        refresh.addEventListener('click', () => void run(load));
+        select.addEventListener('change', () => { status.textContent = 'Sitzung ausgewählt.'; controls(); });
+        grant.addEventListener('click', () => {
+            if (busy || !window.confirm('Lesefreigabe für diese RED-Bit-Sitzung für höchstens eine Stunde erteilen? Bestehende Aufträge werden ungültig.'))
+                return;
+            void run(async () => { const c = current(); await homeRequest(c.identity, '/home/red-bit/grant', { sessionId: c.sessionId, confirm: true }); job = null; await load(); });
+        });
+        revoke.addEventListener('click', () => {
+            if (busy || !window.confirm('Lesefreigabe und Statusaufträge dieser Sitzung widerrufen?'))
+                return;
+            void run(async () => { const c = current(); await homeRequest(c.identity, '/home/red-bit/revoke', { sessionId: c.sessionId, confirm: true }); job = null; await load(); });
+        });
+        create.addEventListener('click', () => {
+            if (busy || !window.confirm('Einmaligen Musikstatus dieser Sitzung anfordern? In RED Bit ist eine zusätzliche Bestätigung nötig.'))
+                return;
+            void run(async () => {
+                const c = current();
+                if ((grants.get(c.sessionId) ?? 0) <= Date.now() || job)
+                    throw Error('Freigabe oder Auftrag prüfen');
+                const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+                const issuedAt = Date.now();
+                job = { id, sessionId: c.sessionId, expiresAt: issuedAt + 45000 };
+                const data = await homeRequest(c.identity, '/home/red-bit/read-request', { sessionId: c.sessionId, id, issuedAt, confirm: true });
+                if (data?.version !== 1 || data.id !== id || data.tool !== 'redbit_read_status' || !Number.isSafeInteger(data.expiresAt) || data.expiresAt > issuedAt + 45000 || data.expiresAt <= issuedAt)
+                    throw Error('Ungültiger Auftrag');
+                job.expiresAt = data.expiresAt;
+                status.textContent = 'Auftrag erstellt. In RED Bit bestätigen und anschliessend Ergebnis abrufen.';
+            });
+        });
+        result.addEventListener('click', () => void run(async () => {
+            const c = current();
+            if (!job || job.sessionId !== c.sessionId)
+                throw Error('Kein Auftrag');
+            if (job.expiresAt <= Date.now()) {
+                job = null;
+                status.textContent = 'Auftrag abgelaufen. Kein bestätigter Musikstatus verfügbar.';
+                return;
+            }
+            const data = await homeRequest(c.identity, '/home/red-bit/read-result', { sessionId: c.sessionId, id: job.id });
+            if (data?.version !== 1 || !['pending', 'claimed', 'completed'].includes(data.state))
+                throw Error('Ungültige Antwort');
+            if (data.state !== 'completed') {
+                status.textContent = data.state === 'pending' ? 'Wartet auf Bestätigung in RED Bit.' : 'Auftrag abgeholt, Antwort ausstehend.';
+                return;
+            }
+            const s = data.status;
+            const states = { stopped: 'Gestoppt', buffering: 'Lädt', playing: 'Wiedergabe', paused: 'Pausiert' };
+            const flags = ['hasTrack', 'canNext', 'canPrevious', 'controlsLocked', 'hasPlaybackError'];
+            if (s?.version !== 1 || typeof s.state !== 'string' || !Object.hasOwn(states, s.state) || !flags.every(k => typeof s[k] === 'boolean'))
+                throw Error('Ungültiger Status');
+            status.textContent = states[s.state] + ' · Titel vorhanden: ' + (s.hasTrack ? 'Ja' : 'Nein') + ' · Steuerung gesperrt: ' + (s.controlsLocked ? 'Ja' : 'Nein') + ' · Wiedergabefehler: ' + (s.hasPlaybackError ? 'Ja' : 'Nein');
+            job = null;
+        }));
+        controls();
+        watchHomeControls(ziel, select, () => { if (!busy)
+            controls(); });
+    };
+    const bindeRedBitTransport = (ziel) => {
+        const select = ziel.querySelector('[data-bit-transport-session]');
+        const refresh = ziel.querySelector('[data-bit-transport-refresh]');
+        const grant = ziel.querySelector('[data-bit-transport-grant]');
+        const revoke = ziel.querySelector('[data-bit-transport-revoke]');
+        const result = ziel.querySelector('[data-bit-transport-result]');
+        const status = ziel.querySelector('[data-bit-transport-status]');
+        const buttons = Array.from(ziel.querySelectorAll('[data-bit-command]'));
+        if (!select || !refresh || !grant || !revoke || !result || !status || buttons.length !== 4)
+            return;
+        const labels = { play: 'Play', pause: 'Pause', next: 'Nächster Titel', previous: 'Vorheriger Titel' };
+        const sessions = new Set(), grants = new Map();
+        const jobs = new Map();
+        let identity = null, busy = false;
+        const clear = () => { identity = null; sessions.clear(); grants.clear(); jobs.clear(); resetHomeSelect(select, 'RED-Bit-Sitzung auswählen'); };
+        const controls = () => {
+            if (identity && !sameHomeIdentity(identity)) {
+                clear();
+                status.textContent = 'Anmeldung geändert. Neu laden.';
+            }
+            const now = Date.now(), valid = !!identity && sessions.has(select.value), job = jobs.get(select.value);
+            updateHomeGrantOptions(select, grants, now);
+            const allowed = valid && (grants.get(select.value) ?? 0) > now;
+            refresh.disabled = busy;
+            select.disabled = busy || !identity || !sessions.size;
+            grant.disabled = busy || !valid;
+            revoke.disabled = busy || !valid || !grants.has(select.value);
+            result.disabled = busy || !valid || !job;
+            const resultLabel = job && job.expiresAt <= now ? 'Auftrag abgelaufen · prüfen' : 'Auftragsergebnis abrufen';
+            if (result.textContent !== resultLabel)
+                result.textContent = resultLabel;
+            for (const button of buttons)
+                button.disabled = busy || !allowed || !!job;
+        };
+        const run = async (fn) => {
+            if (busy || !ziel.isConnected)
+                return;
+            busy = true;
+            controls();
+            status.textContent = 'Anfrage läuft …';
+            try {
+                await fn();
+            }
+            catch {
+                status.textContent = 'Anfrage nicht bestätigt. Server, Freigabe und Wiedergabe prüfen. Keine automatische Wiederholung.';
+            }
+            finally {
+                busy = false;
+                controls();
+            }
+        };
+        const current = () => {
+            if (!identity || !sameHomeIdentity(identity) || !sessions.has(select.value) || !ziel.isConnected)
+                throw Error('Sitzung neu laden');
+            return { identity, sessionId: select.value };
+        };
+        const load = async () => {
+            const owner = homeIdentity(), previous = identity && sameHomeIdentity(identity) ? select.value : '';
+            if (!identity || !sameHomeIdentity(identity))
+                clear();
+            identity = null;
+            sessions.clear();
+            grants.clear();
+            resetHomeSelect(select, 'RED-Bit-Sitzung auswählen');
+            const data = await homeRequest(owner, '/red-id/v2/sessions');
+            const permissions = await homeRequest(owner, '/home/red-bit/transport-grants');
+            if (!ziel.isConnected || !sameHomeIdentity(owner) || data?.version !== 1 || !Array.isArray(data.sessions) || data.sessions.length > 512 || permissions?.version !== 1 || permissions.scope !== 'music:transport:control' || permissions.remoteAvailable !== false || permissions.localConfirmationRequired !== true || !Array.isArray(permissions.grants) || permissions.grants.length > 128)
+                throw Error('Ungültige Antwort');
+            for (const entry of permissions.grants) {
+                if (!entry || typeof entry.sessionId !== 'string' || !/^session_[a-f0-9]{64}$/.test(entry.sessionId) || !Number.isSafeInteger(entry.expiresAt))
+                    throw Error('Ungültige Freigabe');
+                grants.set(entry.sessionId, entry.expiresAt);
+            }
+            for (const entry of data.sessions) {
+                if (entry?.app !== 'red-bit' || typeof entry.id !== 'string' || !/^session_[a-f0-9]{64}$/.test(entry.id) || sessions.has(entry.id))
+                    continue;
+                sessions.add(entry.id);
+                const option = document.createElement('option');
+                option.value = entry.id;
+                option.textContent = 'RED Bit · ' + entry.id.slice(-8) + ((grants.get(entry.id) ?? 0) > Date.now() ? ' · Steuerungsfreigabe aktiv' : ' · keine Steuerungsfreigabe');
+                select.append(option);
+            }
+            for (const id of jobs.keys())
+                if (!sessions.has(id))
+                    jobs.delete(id);
+            identity = owner;
+            if (sessions.has(previous))
+                select.value = previous;
+            status.textContent = (sessions.size ? sessions.size + ' gekoppelte Sitzungen. Sitzung auswählen. Kein Online-Status.' : 'Keine gekoppelte RED-Bit-Sitzung gefunden.') + (data.truncated || permissions.truncated ? ' Liste begrenzt.' : '');
+        };
+        refresh.addEventListener('click', () => void run(load));
+        select.addEventListener('change', () => { status.textContent = 'Sitzung ausgewählt.'; controls(); });
+        const changeGrant = (enable) => {
+            if (busy)
+                return;
+            let chosen;
+            try {
+                chosen = current();
+            }
+            catch {
+                controls();
+                return;
+            }
+            if (!window.confirm((enable ? 'Musiksteuerung für höchstens 15 Minuten freigeben?' : 'Musiksteuerung widerrufen?') + ' RED Bit · ' + chosen.sessionId.slice(-8) + '. Bestehende Aufträge werden ungültig.'))
+                return;
+            void run(async () => {
+                const c = current();
+                if (c.sessionId !== chosen.sessionId || !sameHomeIdentity(chosen.identity))
+                    throw Error('Sitzung geändert');
+                const response = await homeRequest(c.identity, enable ? '/home/red-bit/transport-grant' : '/home/red-bit/transport-revoke', { sessionId: c.sessionId, confirm: true });
+                if (enable ? (response?.version !== 1 || response.sessionId !== c.sessionId || response.scope !== 'music:transport:control' || response.localConfirmationRequired !== true || response.remoteAvailable !== false || !Number.isSafeInteger(response.expiresAt)) : response?.ok !== true)
+                    throw Error('Ungültige Antwort');
+                jobs.delete(c.sessionId);
+                await load();
+            });
+        };
+        grant.addEventListener('click', () => changeGrant(true));
+        revoke.addEventListener('click', () => changeGrant(false));
+        for (const button of buttons)
+            button.addEventListener('click', () => {
+                const command = button.dataset.bitCommand;
+                if (busy || !command || !Object.hasOwn(labels, command))
+                    return;
+                let chosen;
+                try {
+                    chosen = current();
+                }
+                catch {
+                    controls();
+                    return;
+                }
+                if (!window.confirm(labels[command] + ' für RED Bit · ' + chosen.sessionId.slice(-8) + ' anfordern? Auf dem Zielgerät muss dieser Befehl nochmals bestätigt werden.'))
+                    return;
+                void run(async () => {
+                    const c = current();
+                    if (c.sessionId !== chosen.sessionId || !sameHomeIdentity(chosen.identity) || (grants.get(c.sessionId) ?? 0) <= Date.now() || jobs.has(c.sessionId))
+                        throw Error('Freigabe oder Auftrag prüfen');
+                    const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''), issuedAt = Date.now();
+                    const job = { id, command, expiresAt: issuedAt + 30000 };
+                    jobs.set(c.sessionId, job);
+                    const data = await homeRequest(c.identity, '/home/red-bit/transport-request', { sessionId: c.sessionId, id, command, issuedAt, confirm: true });
+                    if (data?.version !== 1 || data.id !== id || data.command !== command || !Number.isSafeInteger(data.expiresAt) || data.expiresAt > issuedAt + 30000 || data.expiresAt <= issuedAt)
+                        throw Error('Ungültiger Auftrag');
+                    job.expiresAt = data.expiresAt;
+                    status.textContent = labels[command] + ' angefordert. In RED Bit abrufen und bestätigen.';
+                });
+            });
+        result.addEventListener('click', () => void run(async () => {
+            const c = current(), job = jobs.get(c.sessionId);
+            if (!job)
+                throw Error('Kein Auftrag');
+            if (job.expiresAt <= Date.now()) {
+                jobs.delete(c.sessionId);
+                status.textContent = 'Auftrag abgelaufen. Ausgang unbekannt; Wiedergabe vor einem neuen Auftrag prüfen.';
+                return;
+            }
+            const data = await homeRequest(c.identity, '/home/red-bit/transport-result', { sessionId: c.sessionId, id: job.id });
+            if (data?.version !== 1 || !['pending', 'claimed', 'authorized', 'completed'].includes(data.state))
+                throw Error('Ungültige Antwort');
+            if (data.state !== 'completed') {
+                if (data.outcome !== null)
+                    throw Error('Ungültiges Ergebnis');
+                status.textContent = labels[job.command] + ' · ' + { pending: 'Wartet auf Abholung', claimed: 'Wartet auf lokale Bestätigung', authorized: 'Autorisierung erteilt; Quittung ausstehend' }[data.state];
+                return;
+            }
+            if (!['executed', 'failed', 'declined'].includes(data.outcome))
+                throw Error('Ungültige Quittung');
+            status.textContent = labels[job.command] + ' · ' + { executed: 'App-Anforderung bestätigt (kein Wiedergabenachweis)', failed: 'Nicht verfügbar oder fehlgeschlagen', declined: 'Abgelehnt' }[data.outcome];
+            jobs.delete(c.sessionId);
+        }));
+        controls();
+        watchHomeControls(ziel, select, () => { if (!busy)
+            controls(); });
+    };
+    const bindeRedBitMcp = (ziel) => {
+        const client = ziel.querySelector('[data-bit-mcp-client]');
+        const device = ziel.querySelector('[data-bit-mcp-device]');
+        const mode = ziel.querySelector('[data-bit-mcp-mode]');
+        const refresh = ziel.querySelector('[data-bit-mcp-refresh]');
+        const grant = ziel.querySelector('[data-bit-mcp-grant]');
+        const revoke = ziel.querySelector('[data-bit-mcp-revoke]');
+        const list = ziel.querySelector('[data-bit-mcp-list]');
+        const status = ziel.querySelector('[data-bit-mcp-status]');
+        if (!client || !device || !mode || !refresh || !grant || !revoke || !list || !status)
+            return;
+        const validMode = (v) => v === 'status' || v === 'transport';
+        const labels = { status: 'Status lesen', transport: 'Musiksteuerung' };
+        const clients = new Map(), devices = new Set(), delegations = new Map();
+        const key = (g, s, m) => JSON.stringify([g, s, m]);
+        let identity = null, busy = false;
+        const clear = () => { identity = null; clients.clear(); devices.clear(); delegations.clear(); resetHomeSelect(client, 'KI-Verbindung auswählen'); resetHomeSelect(device, 'RED-Bit-Sitzung auswählen'); list.replaceChildren(); };
+        const controls = () => {
+            if (identity && !sameHomeIdentity(identity)) {
+                clear();
+                status.textContent = 'Anmeldung geändert. Neu laden.';
+            }
+            const m = mode.value, valid = !!identity && clients.has(client.value) && devices.has(device.value) && validMode(m);
+            refresh.disabled = busy;
+            client.disabled = busy || !identity || !clients.size;
+            device.disabled = busy || !identity || !devices.size;
+            mode.disabled = busy || !identity;
+            grant.disabled = busy || !valid;
+            revoke.disabled = busy || !valid;
+            const now = Date.now();
+            for (const entry of delegations.values()) {
+                const label = entry.label + ' · ' + homeExpiryLabel(entry.expiresAt, now);
+                if (entry.item.textContent !== label)
+                    entry.item.textContent = label;
+            }
+        };
+        const run = async (fn) => {
+            if (busy || !ziel.isConnected)
+                return;
+            busy = true;
+            controls();
+            status.textContent = 'Anfrage läuft …';
+            try {
+                await fn();
+            }
+            catch {
+                clear();
+                status.textContent = 'Anfrage nicht bestätigt. Server, Pilotflags und Gerätefreigaben prüfen. Neu laden; keine automatische Wiederholung.';
+            }
+            finally {
+                busy = false;
+                controls();
+            }
+        };
+        const load = async () => {
+            const owner = homeIdentity();
+            const previousClient = identity && sameHomeIdentity(identity) ? client.value : '';
+            const previousDevice = identity && sameHomeIdentity(identity) ? device.value : '';
+            clear();
+            const hub = await homeRequest(owner, '/home/mcp-hub/connections');
+            const sessions = await homeRequest(owner, '/red-id/v2/sessions');
+            const data = await homeRequest(owner, '/home/red-bit/mcp-grants');
+            if (!ziel.isConnected || !sameHomeIdentity(owner) || hub?.version !== 1 || hub.enabled !== true || !Array.isArray(hub.connections) || hub.connections.length > 128 || sessions?.version !== 1 || !Array.isArray(sessions.sessions) || sessions.sessions.length > 512 || data?.version !== 1 || data.toolsAvailable !== true || !Array.isArray(data.grants) || data.grants.length > 128)
+                throw Error('Ungültige Antwort');
+            const add = (select, value, label) => { const o = document.createElement('option'); o.value = value; o.textContent = label; select.append(o); };
+            for (const entry of hub.connections) {
+                if (!entry || typeof entry.id !== 'string' || !/^grant:[a-f0-9]{64}$/.test(entry.id) || typeof entry.clientName !== 'string' || entry.clientName.length > 120 || !Array.isArray(entry.scopes) || !entry.scopes.includes('redion:read') || clients.has(entry.id))
+                    continue;
+                const name = entry.clientName + ' · ' + entry.id.slice(-8);
+                clients.set(entry.id, name);
+                add(client, entry.id, name);
+            }
+            for (const entry of sessions.sessions) {
+                if (entry?.app !== 'red-bit' || typeof entry.id !== 'string' || !/^session_[a-f0-9]{64}$/.test(entry.id) || devices.has(entry.id))
+                    continue;
+                devices.add(entry.id);
+                add(device, entry.id, 'RED Bit · ' + entry.id.slice(-8));
+            }
+            for (const entry of data.grants) {
+                const grantMode = entry?.mode;
+                if (!entry || typeof entry.grantId !== 'string' || !/^grant:[a-f0-9]{64}$/.test(entry.grantId) || typeof entry.sessionId !== 'string' || !/^session_[a-f0-9]{64}$/.test(entry.sessionId) || !validMode(grantMode) || !Number.isSafeInteger(entry.expiresAt))
+                    throw Error('Ungültige Delegation');
+                if (entry.expiresAt <= Date.now())
+                    continue;
+                const li = document.createElement('li');
+                const label = (clients.get(entry.grantId) ?? ('KI-Verbindung · ' + entry.grantId.slice(-8))) + ' → RED Bit · ' + entry.sessionId.slice(-8) + ' · ' + labels[grantMode];
+                delegations.set(key(entry.grantId, entry.sessionId, grantMode), { expiresAt: entry.expiresAt, label, item: li });
+                li.textContent = label + ' · ' + homeExpiryLabel(entry.expiresAt, Date.now());
+                list.append(li);
+            }
+            identity = owner;
+            if (clients.has(previousClient))
+                client.value = previousClient;
+            if (devices.has(previousDevice))
+                device.value = previousDevice;
+            status.textContent = clients.size + ' KI-Verbindungen · ' + devices.size + ' gekoppelte Geräte · ' + delegations.size + ' gültige Delegationen beim Abruf. ' + (!clients.size ? 'Keine passende KI-Verbindung vorhanden.' : !devices.size ? 'Keine RED-Bit-Sitzung vorhanden.' : 'KI-Verbindung und Zielgerät auswählen.') + (hub.truncated || sessions.truncated || data.truncated ? ' Liste begrenzt.' : '');
+        };
+        const current = () => {
+            const m = mode.value;
+            if (!identity || !sameHomeIdentity(identity) || !clients.has(client.value) || !devices.has(device.value) || !validMode(m) || !ziel.isConnected)
+                throw Error('Auswahl neu laden');
+            return { identity, grantId: client.value, sessionId: device.value, mode: m };
+        };
+        const change = (enable) => {
+            if (busy)
+                return;
+            let chosen;
+            try {
+                chosen = current();
+            }
+            catch {
+                controls();
+                return;
+            }
+            if (!window.confirm((enable ? 'KI-Freigabe für höchstens fünf Minuten erteilen?' : 'KI-Freigabe widerrufen?') + ' ' + clients.get(chosen.grantId) + ' → RED Bit · ' + chosen.sessionId.slice(-8) + ' · ' + labels[chosen.mode] + '. Bestehende Aufträge dieser Delegation werden ungültig. Die lokale Bestätigung bleibt erforderlich.'))
+                return;
+            void run(async () => {
+                const now = current();
+                if (now.grantId !== chosen.grantId || now.sessionId !== chosen.sessionId || now.mode !== chosen.mode || !sameHomeIdentity(chosen.identity))
+                    throw Error('Auswahl geändert');
+                const response = await homeRequest(now.identity, enable ? '/home/red-bit/mcp-grant' : '/home/red-bit/mcp-revoke', { grantId: now.grantId, sessionId: now.sessionId, mode: now.mode, confirm: true });
+                if (enable ? (response?.version !== 1 || response.grantId !== now.grantId || response.sessionId !== now.sessionId || response.mode !== now.mode || response.toolsAvailable !== true || !Number.isSafeInteger(response.expiresAt) || response.expiresAt <= Date.now() || response.expiresAt > Date.now() + 300000) : response?.ok !== true)
+                    throw Error('Ungültige Antwort');
+                await load();
+            });
+        };
+        refresh.addEventListener('click', () => void run(load));
+        grant.addEventListener('click', () => change(true));
+        revoke.addEventListener('click', () => change(false));
+        for (const select of [client, device, mode])
+            select.addEventListener('change', controls);
+        controls();
+        watchHomeControls(ziel, client, () => { if (!busy)
+            controls(); });
+    };
     const bindeHomeServer = (ziel) => {
         const button = ziel.querySelector('[data-home-refresh]');
         const status = ziel.querySelector('[data-home-status]');
@@ -121425,20 +121953,21 @@ const Einstellungen = (() => {
             return;
         button.addEventListener('click', async () => {
             list.replaceChildren();
-            const w = typeof Wolke === 'undefined' ? null : Wolke;
-            const origin = w?.adresse(), token = w?.token();
-            if (!origin || !token || !w?.serverAdressePruefen(origin)) {
+            let identity;
+            try {
+                identity = homeIdentity();
+            }
+            catch {
                 status.textContent = 'Kein angemeldeter HTTPS-Server eingerichtet.';
                 return;
             }
             button.disabled = true;
             status.textContent = 'Serverstatus wird abgerufen …';
             try {
-                const response = await fetch(origin + '/home/dashboard', { headers: { Authorization: 'Bearer ' + token }, credentials: 'omit', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(8000) });
-                if (!response.ok)
-                    throw new Error('HTTP ' + response.status);
-                const data = await response.json();
-                if (data.version !== 1 || !data.cpu || !data.memory || !data.storage || !data.devices || !data.services)
+                const data = await homeRequest(identity, '/home/dashboard');
+                if (!ziel.isConnected || !sameHomeIdentity(identity))
+                    throw Error('Anmeldung geändert');
+                if (data?.version !== 1 || data.scope !== 'server-visible' || !data.cpu || !data.memory || !data.storage || !data.devices || !data.services)
                     throw new Error('Ungültige Antwort');
                 const number = (v, unit = '') => typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10) / 10 + unit : 'Nicht verfügbar';
                 const gb = (v) => typeof v === 'number' && Number.isFinite(v) ? number(v / 1e9, ' GB') : 'Nicht verfügbar';
@@ -121452,10 +121981,10 @@ const Einstellungen = (() => {
                     ['Share-Freigaben laufen in 24 h aus', number(data.grantReview?.share?.expiringSoon)],
                     ['RED-ID-Zugänge laufen in 24 h aus', number(data.grantReview?.credentials?.expiringSoon)],
                     ['Temperatur', number(data.temperatureC, ' °C')],
-                    ['Serverprozess aktiv seit', number(data.processUptimeSeconds / 60, ' min')],
+                    ['Serverprozess aktiv seit', number(typeof data.processUptimeSeconds === 'number' && data.processUptimeSeconds >= 0 ? data.processUptimeSeconds / 60 : null, ' min')],
                     ['Autorisierte Gerätesitzungen', number(data.devices.authorizedSessions)],
                     ['RED-ID-Zugänge', number(data.redId?.activeCredentials)],
-                    ['MCP', data.services.mcp === 'enabled' ? 'Aktiviert' : 'Deaktiviert'],
+                    ['MCP', data.services.mcp === 'enabled' ? 'Aktiviert' : data.services.mcp === 'disabled' ? 'Deaktiviert' : 'Unbekannt'],
                     ['MCP-Freigabeeinträge', number(data.mcp?.grantRecords)],
                     ['Anfragen (letzte 60 Minuten)', number(data.monitor?.requests)],
                     ['Clientfehler (4xx)', number(data.monitor?.clientErrors)],
@@ -121468,12 +121997,16 @@ const Einstellungen = (() => {
                     const dt = document.createElement('dt'), dd = document.createElement('dd');
                     dt.textContent = label;
                     dd.textContent = value;
-                    list.append(dt, dd);
+                    const metric = document.createElement('div');
+                    metric.className = 'ez-home-metric';
+                    metric.append(dt, dd);
+                    list.append(metric);
                 }
-                status.textContent = 'Erreichbar · Sicht des Serverprozesses · ' + new Date().toLocaleTimeString('de-CH');
+                status.textContent = 'Erreichbar beim Abruf · Sicht des Serverprozesses · ' + new Date().toLocaleTimeString('de-CH');
             }
             catch {
-                status.textContent = 'Serverstatus nicht verfügbar. Anmeldung, HTTPS-Verbindung und Serverversion prüfen.';
+                list.replaceChildren();
+                status.textContent = !sameHomeIdentity(identity) ? 'Anmeldung geändert. Serverstatus erneut abrufen.' : 'Serverstatus nicht verfügbar. Anmeldung, HTTPS-Verbindung und Serverversion prüfen.';
             }
             finally {
                 button.disabled = false;
@@ -121481,7 +122014,7 @@ const Einstellungen = (() => {
         });
     };
     const inhalt = (b) => ({
-        'home-server': () => kopf('RED Home Server', 'Private Infrastruktur und Diagnose') + '<div class="ez-karte"><button class="ez-knopf" data-home-refresh>Serverstatus abrufen</button><p data-home-status role="status">Verbinde zuerst dein Gerät mit dem privaten Server.</p><dl data-home-metrics></dl></div><div class="ez-karte"><h3>RED MCP Hub</h3><p>Eigene OAuth-Verbindungen anzeigen und widerrufen. Keine externen MCP-Server oder neuen Werkzeugrechte.</p><button class="ez-knopf" data-hub-refresh>KI-Verbindungen abrufen</button><p data-hub-status role="status"></p><ul data-hub-list style="overflow-wrap:anywhere"></ul></div><div class="ez-karte"><h3>RED AI Gateway</h3><p>Explizite Textgenerierung über konfiguriertes Ollama. Kein automatischer Dokumentzugriff, kein Gesprächsverlauf. Offline-Betrieb durch Serverbetreiber sicherstellen.</p><button class="ez-knopf" data-ai-models>Modelle abrufen</button><label>Modell <select data-ai-model></select></label><label>Eingabe <textarea data-ai-prompt rows="5" maxlength="16384" autocomplete="off" spellcheck="false"></textarea></label><button class="ez-knopf" data-ai-generate disabled>Antwort erzeugen</button><button class="ez-knopf" data-ai-cancel disabled>Abbrechen</button><button class="ez-knopf" data-ai-clear>Eingabe und Antwort leeren</button><p data-ai-status role="status"></p><pre data-ai-output style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div><div class="ez-karte"><h3>RED App Center</h3><p>Zentrale Übersicht der autorisierten RED-App-Zugänge und Freigaben. Keine Installation oder automatische Aktualisierung.</p><button class="ez-knopf" data-app-center-refresh>Alle 11 Apps anzeigen</button><ul data-app-center-list></ul><p data-app-center-status role="status"></p></div><div class="ez-karte"><h3>RED Notify · Wartungskalender</h3><p>Wartungshinweise beim Abruf oder mit aktiviertem Server-Scheduler. Speicher und Freigaben werden dann nur lesend geprüft; Backup und Updates bleiben Hinweise. Wiederholung als feste UTC-Intervalle, ohne Sommerzeitkorrektur.</p><label>Aufgabe <select data-reminder-kind><option value="backup-review">Backup prüfen</option><option value="grant-review">Freigaben prüfen</option><option value="storage-review">Speicher prüfen</option><option value="update-review">Updates prüfen</option></select></label><label>Erster Termin (Ortszeit) <input type="datetime-local" data-reminder-date></label><label>Wiederholung <select data-reminder-period><option value="once">Einmalig</option><option value="daily">Alle 24 Stunden</option><option value="weekly">Alle 7 Tage</option></select></label><button class="ez-knopf" data-reminder-create>Termin anlegen</button><button class="ez-knopf" data-reminder-refresh>Fällige Hinweise abrufen</button><ul data-reminder-list></ul><p data-reminder-status role="status"></p><h3>Wartungshistorie</h3><button class="ez-knopf" data-reminder-history-refresh>Prüfhistorie abrufen</button><p data-reminder-history-status role="status"></p><ul data-reminder-history-list></ul></div><div class="ez-karte"><h3>RED ID · App-Verbindungen</h3><p>Nur autorisierte Zugänge, keine Aussage über installierte oder online befindliche Apps.</p><button class="ez-knopf" data-red-list>App-Zugänge anzeigen</button><ul data-red-apps></ul><label>RED-App <select data-red-app><option value="red-ion">RED-ION</option><option value="red-fit">RED-FIT</option><option value="red-poly">RED-POLY</option><option value="red-bit">RED-BIT</option><option value="red-loop">RED-LOOP</option><option value="red-efz">RED-EFZ</option><option value="red-kurd">RED-KURD</option><option value="red-uhr">RED-UHR</option><option value="red-yt">RED-YT</option><option value="stran">STRAN</option><option value="babat-red">BABAT-RED</option></select></label><label>Challenge der Ziel-App <input type="text" data-red-challenge autocomplete="off" spellcheck="false" maxlength="43"></label><label>Kopplungsanfrage (JSON aus der Ziel-App) <input data-red-request type="text" maxlength="256" autocomplete="off" spellcheck="false"></label><button class="ez-knopf" data-red-import>Anfrage übernehmen</button><button class="ez-knopf" data-red-approve>Direkte Anmeldung freigeben</button><button class="ez-knopf" data-red-pair>Kopplung freigeben</button><button class="ez-knopf" data-red-revoke>App-Zugänge widerrufen</button><p data-red-result role="status"></p><pre data-red-code style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><h3>RED SSO · Mehrfachfreigabe</h3><p>Bis zu 11 verschiedene Apps. Pro Zeile eine öffentliche Kopplungsanfrage aus dem eigenen Zielgerät. Keine privaten Verifier oder Tokens eingeben. Jede App erhält eine eigene Sitzung.</p><label>Kopplungsanfragen <textarea data-red-batch-input maxlength="3000" rows="5" autocomplete="off" spellcheck="false"></textarea></label><button class="ez-knopf" data-red-batch-review>Alle Anfragen prüfen</button><ul data-red-batch-preview style="overflow-wrap:anywhere"></ul><button class="ez-knopf" data-red-batch-approve disabled>Geprüfte Anmeldungen freigeben</button></div><div class="ez-karte"><h3>RED Devices · App-Sitzungen</h3><p>Einzelne RED-ID-v2-Anmeldungen widerrufen. Es werden keine Gerätepositionen oder Online-Aktivitäten erfasst.</p><button class="ez-knopf" data-red-sessions-refresh>Sitzungen abrufen</button><ul data-red-sessions></ul><p data-red-sessions-status role="status"></p></div><div class="ez-karte"><h3>RED Share · Datenfreigaben</h3><p>Nur ausgewählte Apps und Kanäle. Schlüssel separat auf beiden Geräten bestätigen.</p><button class="ez-knopf" data-share-list>Freigaben abrufen</button><ul data-share-items></ul><label>Sender <select data-share-source><option value="red-ion">RED-ION</option><option value="red-fit">RED-FIT</option><option value="red-poly">RED-POLY</option><option value="red-bit">RED-BIT</option><option value="red-loop">RED-LOOP</option><option value="red-efz">RED-EFZ</option><option value="red-kurd">RED-KURD</option><option value="red-uhr">RED-UHR</option><option value="red-yt">RED-YT</option><option value="stran">STRAN</option><option value="babat-red">BABAT-RED</option></select></label><label>Empfänger <select data-share-target><option value="red-ion">RED-ION</option><option value="red-fit">RED-FIT</option><option value="red-poly">RED-POLY</option><option value="red-bit">RED-BIT</option><option value="red-loop">RED-LOOP</option><option value="red-efz">RED-EFZ</option><option value="red-kurd">RED-KURD</option><option value="red-uhr">RED-UHR</option><option value="red-yt">RED-YT</option><option value="stran">STRAN</option><option value="babat-red">BABAT-RED</option></select></label><label>Kanal <input data-share-channel maxlength="32" autocomplete="off" spellcheck="false" placeholder="workout"></label><button class="ez-knopf" data-share-grant>7 Tage freigeben</button><button class="ez-knopf" data-share-revoke>Freigabe widerrufen</button><p data-share-status role="status"></p></div><div class="ez-karte"><h3>RED Sync &amp; RED Files · Pilot</h3><p>Getrennte verschlüsselte App-Objekte. Keine automatische Freigabe zwischen Apps. Alle Geräte derselben App teilen die Freigabe; der Schlüssel muss separat verwaltet werden.</p><button class="ez-knopf" data-store-list>Speicher und Freigaben anzeigen</button><ul data-store-items></ul><label>RED-App <select data-store-app><option value="red-ion">RED-ION</option><option value="red-fit">RED-FIT</option><option value="red-poly">RED-POLY</option><option value="red-bit">RED-BIT</option><option value="red-loop">RED-LOOP</option><option value="red-efz">RED-EFZ</option><option value="red-kurd">RED-KURD</option><option value="red-uhr">RED-UHR</option><option value="red-yt">RED-YT</option><option value="stran">STRAN</option><option value="babat-red">BABAT-RED</option></select></label><label>Bereich <select data-store-kind><option value="sync">Sync-Daten</option><option value="file">Kleine Dateiobjekte</option></select></label><button class="ez-knopf" data-store-grant>7 Tage freigeben</button><button class="ez-knopf" data-store-revoke>Zugriff widerrufen</button><p data-store-status role="status"></p></div>',
+        'home-server': () => kopf('RED Home Server', 'Private Infrastruktur und Diagnose') + '<div class="ez-karte ez-home-card"><h3>Serverstatus</h3><button class="ez-knopf" data-home-refresh>Serverstatus abrufen</button><p data-home-status role="status">Verbinde zuerst dein Gerät mit dem privaten Server.</p><dl data-home-metrics></dl></div><div class="ez-karte ez-home-card"><h3>RED Bit · Statusaufträge</h3><p>Nur explizit bestätigte Statusabfragen. Keine Musiksteuerung oder automatische Abfrage. Aufträge sind maximal 45 Sekunden gültig.</p><button class="ez-knopf" data-bit-refresh>Sitzungen und Freigaben abrufen</button><label>RED-Bit-Sitzung <select data-bit-session></select></label><button class="ez-knopf" data-bit-grant disabled>Lesefreigabe erteilen</button><button class="ez-knopf" data-bit-revoke disabled>Lesefreigabe widerrufen</button><button class="ez-knopf" data-bit-create disabled>Statusauftrag erstellen</button><button class="ez-knopf" data-bit-result disabled>Ergebnis abrufen</button><p data-bit-status role="status"></p></div><div class="ez-karte ez-home-card"><h3>RED Bit · Musiksteuerung</h3><p>Separater Pilot. Jeder Befehl muss auf dem Zielgerät bestätigt werden. Kein Hintergrundbetrieb. Ein Auftrag läuft nach spätestens 30 Sekunden ab.</p><button class="ez-knopf" data-bit-transport-refresh>Sitzungen und Steuerungsfreigaben abrufen</button><label>RED-Bit-Sitzung <select data-bit-transport-session></select></label><button class="ez-knopf" data-bit-transport-grant disabled>15 Minuten freigeben</button><button class="ez-knopf" data-bit-transport-revoke disabled>Steuerung widerrufen</button><div class="ez-home-actions"><button class="ez-knopf" data-bit-command="previous" disabled>Vorheriger Titel</button><button class="ez-knopf" data-bit-command="play" disabled>Play</button><button class="ez-knopf" data-bit-command="pause" disabled>Pause</button><button class="ez-knopf" data-bit-command="next" disabled>Nächster Titel</button></div><button class="ez-knopf" data-bit-transport-result disabled>Auftragsergebnis abrufen</button><p data-bit-transport-status role="status"></p></div><div class="ez-karte ez-home-card"><h3>RED Bit · KI-Freigaben</h3><p>Nur bestehende RED-MCP-OAuth-Verbindungen. Erteile zuerst die passende Gerätefreigabe oben. Die zusätzliche KI-Freigabe gilt höchstens fünf Minuten und ersetzt keine lokale Bestätigung. Keine automatische Verlängerung.</p><button class="ez-knopf" data-bit-mcp-refresh>KI-Verbindungen, Geräte und Freigaben abrufen</button><label>KI-Verbindung <select data-bit-mcp-client></select></label><label>RED-Bit-Sitzung <select data-bit-mcp-device></select></label><label>Berechtigung <select data-bit-mcp-mode><option value="status">Status lesen</option><option value="transport">Musiksteuerung</option></select></label><button class="ez-knopf" data-bit-mcp-grant disabled>Für höchstens 5 Minuten freigeben</button><button class="ez-knopf" data-bit-mcp-revoke disabled>Ausgewählte KI-Freigabe widerrufen</button><ul data-bit-mcp-list></ul><p data-bit-mcp-status role="status"></p></div><div class="ez-karte ez-home-card"><h3>RED MCP Hub</h3><p>Eigene OAuth-Verbindungen anzeigen und widerrufen. Keine externen MCP-Server oder neuen Werkzeugrechte.</p><button class="ez-knopf" data-hub-refresh>KI-Verbindungen abrufen</button><p data-hub-status role="status"></p><ul data-hub-list style="overflow-wrap:anywhere"></ul></div><div class="ez-karte ez-home-card"><h3>RED AI Gateway</h3><p>Explizite Textgenerierung über konfiguriertes Ollama. Kein automatischer Dokumentzugriff, kein Gesprächsverlauf. Offline-Betrieb durch Serverbetreiber sicherstellen.</p><button class="ez-knopf" data-ai-models>Modelle abrufen</button><label>Modell <select data-ai-model></select></label><label>Eingabe <textarea data-ai-prompt rows="5" maxlength="16384" autocomplete="off" spellcheck="false"></textarea></label><button class="ez-knopf" data-ai-generate disabled>Antwort erzeugen</button><button class="ez-knopf" data-ai-cancel disabled>Abbrechen</button><button class="ez-knopf" data-ai-clear>Eingabe und Antwort leeren</button><p data-ai-status role="status"></p><pre data-ai-output style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div><div class="ez-karte ez-home-card"><h3>RED App Center</h3><p>Zentrale Übersicht der autorisierten RED-App-Zugänge und Freigaben. Keine Installation oder automatische Aktualisierung.</p><button class="ez-knopf" data-app-center-refresh>Alle 11 Apps anzeigen</button><ul data-app-center-list></ul><p data-app-center-status role="status"></p></div><div class="ez-karte ez-home-card"><h3>RED Notify · Wartungskalender</h3><p>Wartungshinweise beim Abruf oder mit aktiviertem Server-Scheduler. Speicher und Freigaben werden dann nur lesend geprüft; Backup und Updates bleiben Hinweise. Wiederholung als feste UTC-Intervalle, ohne Sommerzeitkorrektur.</p><label>Aufgabe <select data-reminder-kind><option value="backup-review">Backup prüfen</option><option value="grant-review">Freigaben prüfen</option><option value="storage-review">Speicher prüfen</option><option value="update-review">Updates prüfen</option></select></label><label>Erster Termin (Ortszeit) <input type="datetime-local" data-reminder-date></label><label>Wiederholung <select data-reminder-period><option value="once">Einmalig</option><option value="daily">Alle 24 Stunden</option><option value="weekly">Alle 7 Tage</option></select></label><button class="ez-knopf" data-reminder-create>Termin anlegen</button><button class="ez-knopf" data-reminder-refresh>Fällige Hinweise abrufen</button><ul data-reminder-list></ul><p data-reminder-status role="status"></p><h3>Wartungshistorie</h3><button class="ez-knopf" data-reminder-history-refresh>Prüfhistorie abrufen</button><p data-reminder-history-status role="status"></p><ul data-reminder-history-list></ul></div><div class="ez-karte ez-home-card"><h3>RED ID · App-Verbindungen</h3><p>Nur autorisierte Zugänge, keine Aussage über installierte oder online befindliche Apps.</p><button class="ez-knopf" data-red-list>App-Zugänge anzeigen</button><ul data-red-apps></ul><label>RED-App <select data-red-app><option value="red-ion">RED-ION</option><option value="red-fit">RED-FIT</option><option value="red-poly">RED-POLY</option><option value="red-bit">RED-BIT</option><option value="red-loop">RED-LOOP</option><option value="red-efz">RED-EFZ</option><option value="red-kurd">RED-KURD</option><option value="red-uhr">RED-UHR</option><option value="red-yt">RED-YT</option><option value="stran">STRAN</option><option value="babat-red">BABAT-RED</option></select></label><label>Challenge der Ziel-App <input type="text" data-red-challenge autocomplete="off" spellcheck="false" maxlength="43"></label><label>Kopplungsanfrage (JSON aus der Ziel-App) <input data-red-request type="text" maxlength="256" autocomplete="off" spellcheck="false"></label><button class="ez-knopf" data-red-import>Anfrage übernehmen</button><button class="ez-knopf" data-red-approve>Direkte Anmeldung freigeben</button><button class="ez-knopf" data-red-pair>Kopplung freigeben</button><button class="ez-knopf" data-red-revoke>App-Zugänge widerrufen</button><p data-red-result role="status"></p><pre data-red-code style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><h3>RED SSO · Mehrfachfreigabe</h3><p>Bis zu 11 verschiedene Apps. Pro Zeile eine öffentliche Kopplungsanfrage aus dem eigenen Zielgerät. Keine privaten Verifier oder Tokens eingeben. Jede App erhält eine eigene Sitzung.</p><label>Kopplungsanfragen <textarea data-red-batch-input maxlength="3000" rows="5" autocomplete="off" spellcheck="false"></textarea></label><button class="ez-knopf" data-red-batch-review>Alle Anfragen prüfen</button><ul data-red-batch-preview style="overflow-wrap:anywhere"></ul><button class="ez-knopf" data-red-batch-approve disabled>Geprüfte Anmeldungen freigeben</button></div><div class="ez-karte ez-home-card"><h3>RED Devices · App-Sitzungen</h3><p>Einzelne RED-ID-v2-Anmeldungen widerrufen. Es werden keine Gerätepositionen oder Online-Aktivitäten erfasst.</p><button class="ez-knopf" data-red-sessions-refresh>Sitzungen abrufen</button><ul data-red-sessions></ul><p data-red-sessions-status role="status"></p></div><div class="ez-karte ez-home-card"><h3>RED Share · Datenfreigaben</h3><p>Nur ausgewählte Apps und Kanäle. Schlüssel separat auf beiden Geräten bestätigen.</p><button class="ez-knopf" data-share-list>Freigaben abrufen</button><ul data-share-items></ul><label>Sender <select data-share-source><option value="red-ion">RED-ION</option><option value="red-fit">RED-FIT</option><option value="red-poly">RED-POLY</option><option value="red-bit">RED-BIT</option><option value="red-loop">RED-LOOP</option><option value="red-efz">RED-EFZ</option><option value="red-kurd">RED-KURD</option><option value="red-uhr">RED-UHR</option><option value="red-yt">RED-YT</option><option value="stran">STRAN</option><option value="babat-red">BABAT-RED</option></select></label><label>Empfänger <select data-share-target><option value="red-ion">RED-ION</option><option value="red-fit">RED-FIT</option><option value="red-poly">RED-POLY</option><option value="red-bit">RED-BIT</option><option value="red-loop">RED-LOOP</option><option value="red-efz">RED-EFZ</option><option value="red-kurd">RED-KURD</option><option value="red-uhr">RED-UHR</option><option value="red-yt">RED-YT</option><option value="stran">STRAN</option><option value="babat-red">BABAT-RED</option></select></label><label>Kanal <input data-share-channel maxlength="32" autocomplete="off" spellcheck="false" placeholder="workout"></label><button class="ez-knopf" data-share-grant>7 Tage freigeben</button><button class="ez-knopf" data-share-revoke>Freigabe widerrufen</button><p data-share-status role="status"></p></div><div class="ez-karte ez-home-card"><h3>RED Sync &amp; RED Files · Pilot</h3><p>Getrennte verschlüsselte App-Objekte. Keine automatische Freigabe zwischen Apps. Alle Geräte derselben App teilen die Freigabe; der Schlüssel muss separat verwaltet werden.</p><button class="ez-knopf" data-store-list>Speicher und Freigaben anzeigen</button><ul data-store-items></ul><label>RED-App <select data-store-app><option value="red-ion">RED-ION</option><option value="red-fit">RED-FIT</option><option value="red-poly">RED-POLY</option><option value="red-bit">RED-BIT</option><option value="red-loop">RED-LOOP</option><option value="red-efz">RED-EFZ</option><option value="red-kurd">RED-KURD</option><option value="red-uhr">RED-UHR</option><option value="red-yt">RED-YT</option><option value="stran">STRAN</option><option value="babat-red">BABAT-RED</option></select></label><label>Bereich <select data-store-kind><option value="sync">Sync-Daten</option><option value="file">Kleine Dateiobjekte</option></select></label><button class="ez-knopf" data-store-grant>7 Tage freigeben</button><button class="ez-knopf" data-store-revoke>Zugriff widerrufen</button><p data-store-status role="status"></p></div>',
         geraete: () => kopf('iPhone und Windows', 'Geräte, Sicherungen und freiwilliger Abgleich') + DeviceIntegration.overview(),
         konto: () => {
             const w = globalThis.Wolke;
