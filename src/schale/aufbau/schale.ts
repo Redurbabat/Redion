@@ -3127,7 +3127,7 @@ const App = (() => {
 
          `CLAUDE.md`: nichts löschen ohne Rückfrage. Also wird gefragt. */
       let vorschau: Record<string, any> = {};
-      try { vorschau = JSON.parse(text); } catch {
+      try { vorschau = (ImportSicherheit.lesen(text).wert ?? {}) as Record<string, any>; } catch {
         alert('Diese Datei ist keine Sicherung — sie lässt sich nicht lesen.');
         return 'failed';
       }
@@ -3156,12 +3156,19 @@ const App = (() => {
       const beimErsetzen = ImportVergleich.rechnen(faecherJetzt, faecherDatei, 'ersetzen');
       const beimDazu = ImportVergleich.rechnen(faecherJetzt, faecherDatei, 'zusammenfuehren');
 
+      const blaetter = Object.values(faecherDatei.blocks).filter((block: unknown) => {
+        if (!block || typeof block !== 'object' || Array.isArray(block)) return false;
+        const eintrag = block as Record<string, unknown>;
+        return eintrag.type === 'schaltplan' && eintrag.alive !== false;
+      }).length;
+      const dateiname = f.name.replace(/\s+/g, ' ').trim();
       const wahl = await Dialog.wahl({
         titel: 'Sicherung einspielen',
-        text: 'Die Datei enthält ' +
-              Object.keys(vorschau.blocks || {}).length + ' Blöcke' +
+        text: (dateiname ? 'Datei: ' + dateiname + '\n\n' : '') +
+              'Die Datei enthält ' + Object.keys(vorschau.blocks || {}).length + ' Blöcke' +
               (Array.isArray(vorschau.versions) ? ' und ' + vorschau.versions.length +
                 ' Fassungen aus dem Verlauf' : '') + '.' +
+              (blaetter ? '\n\nSchaltplanblätter in der Sicherung: ' + blaetter + '.' : '') +
               (vorschau.hinweis ? '\n\n' + vorschau.hinweis : ''),
         knoepfe: [
           { id: 'ersetzen', text: 'Ersetzen',

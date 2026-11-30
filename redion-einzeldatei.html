@@ -15218,6 +15218,53 @@ body[data-bewegung="ruhig"] .sp-wrap .sp-flaeche .sp-umgelegt .sp-klinge{animati
 .sp-wrap .sp-pruef-kombinationen :is(select,input[type="text"],button) { min-height: var(--touch-min); max-width: 100%; }
 .sp-pruef-kombinationen [data-kombinationen] { margin-block-start: 8px; overflow-wrap: anywhere; }
 
+/* Planorientierte Werkbank: der Fokus ist Ansicht, nicht Planinhalt. */
+.sp-wrap .sp-plan-fokus-knopf,
+.sp-wrap .sp-platzierleiste button {
+  flex:0 0 auto;display:inline-grid;place-items:center;min-width:44px;min-height:44px;
+  border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--text);
+  font:650 17px/1 system-ui,sans-serif;cursor:pointer;
+}
+.sp-wrap .sp-plan-fokus-knopf[aria-pressed="true"] {
+  border-color:var(--accent);background:var(--accent-schwach);color:var(--accent-text);
+}
+.sp-wrap .sp-platzierleiste {display:none}
+.sp-wrap .sp-schnellkarte-aktionen {flex-wrap:wrap}
+.sp-wrap:has(.sp-pruef-fach:not([hidden])) .sp-kontextleiste {display:none}
+@container sp (max-width:640px) {
+  .sp-wrap .sp-plan-fokus-knopf {order:-1}
+  .sp-wrap .sp-koerper > .sp-palette:not([hidden]) {
+    inset:auto 8px 120px;max-width:none;width:auto;
+    height:min(254px,calc(100% - 145px));max-height:none;
+  }
+  .sp-wrap .sp-palette .sp-pal-kopf,
+  .sp-wrap .sp-palette.sp-pal-kompakt .sp-pal-kopf {
+    display:flex;align-items:center;gap:8px;padding:4px 8px;
+  }
+  .sp-wrap .sp-palette .sp-pal-kopf h3 {margin:0}
+  .sp-wrap .sp-palette .sp-pal-kopf :is(.sp-pal-eyebrow,p),
+  .sp-wrap .sp-palette :is(.sp-suche-titel,.sp-pal-inspektor) {display:none}
+  .sp-wrap .sp-palette.sp-pal-kompakt .sp-pal-kopf > div:first-child {width:auto;min-width:0}
+  .sp-wrap .sp-palette .sp-pal-header-actions,
+  .sp-wrap .sp-palette.sp-pal-kompakt .sp-pal-header-actions {width:auto}
+  .sp-wrap .sp-palette .sp-pal-header-actions :is([data-p-compact],[data-p-close]) {
+    min-width:44px;min-height:44px;
+  }
+  .sp-wrap .sp-palette .sp-suche {padding:1px 8px 4px}
+  .sp-wrap .sp-palette .sp-pal-filter {padding:2px 8px 5px}
+  .sp-wrap .sp-palette .sp-pal-ergebnis {padding:4px 8px 2px}
+  .sp-wrap .sp-palette .sp-zeichenabschnitt .sp-grp {margin-block:4px}
+  .sp-wrap .sp-palette .sp-syms {grid-template-columns:repeat(auto-fill,minmax(72px,1fr))}
+  .sp-wrap .sp-platzierleiste:not([hidden]) {
+    position:absolute;z-index:12;top:8px;left:8px;right:8px;
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:2px 3px 2px 9px;border:1px solid var(--line);border-radius:12px;
+    background:var(--bg-card);color:var(--text);font-size:12px;
+  }
+  .sp-wrap .sp-platzierhinweis {min-width:0;overflow-wrap:anywhere}
+  .sp-wrap .sp-buehne:has(.sp-platzierleiste:not([hidden])) .sp-kontextleiste {display:none}
+}
+
 </style>
 <style>
 /* ===== quell/schale/stil/bausteine.css ===== */
@@ -31923,7 +31970,7 @@ window.artKennt = artKennt;
 /* ===== quell/kern/einstellung/stand.js ===== */
 "use strict";
 /*! ERZEUGT — NICHT VON HAND ÄNDERN. Quelle: src/kern/einstellung/stand.ts (npm run bauen:ts). */
-const Stand = { fassung: 1739, inhalt: '760f7b2cc47c4c71', gebaut: '2026-11-29T21:17:52.855Z' };
+const Stand = { fassung: 1742, inhalt: '39ca401dc12eccbc', gebaut: '2026-11-30T05:37:14.486Z' };
 window.Stand = Stand;
 
 </script>
@@ -51010,6 +51057,8 @@ const Menue = (() => {
                 karte.appendChild(el);
             });
             m.querySelectorAll('[data-a="del"], [data-a="purge"], [data-gefahr]').forEach(x => x.classList.add('rot'));
+            if (opt.rolle === 'menu')
+                menueRolle(m, opt, rueck);
             zug.herein();
             if (kopf && anker) {
                 tropfenAuf(m, kopf, anker, true);
@@ -77475,6 +77524,7 @@ const Planflaeche = (() => {
         let paletteKompakt = window.matchMedia('(max-width: 850px)').matches;
         let merkwahl = null;
         let planFokus = false;
+        const planSchmal = () => wurzel.clientWidth > 0 && wurzel.clientWidth <= 640;
         let studioTab = 'eigenschaften';
         let studioSuchtext = '';
         let studioGruppe = 'alle';
@@ -77648,10 +77698,39 @@ const Planflaeche = (() => {
         kontextleiste.setAttribute('aria-label', 'Ausgewählte Bauteile bearbeiten');
         kontextleiste.hidden = true;
         buehne.appendChild(kontextleiste);
+        const platzierleiste = document.createElement('div');
+        platzierleiste.className = 'sp-platzierleiste';
+        platzierleiste.hidden = true;
+        const platzierhinweis = document.createElement('span');
+        platzierhinweis.className = 'sp-platzierhinweis';
+        platzierhinweis.setAttribute('role', 'status');
+        const platzierAbbruch = document.createElement('button');
+        platzierAbbruch.type = 'button';
+        platzierAbbruch.setAttribute('aria-label', 'Platzieren abbrechen');
+        platzierAbbruch.title = 'Platzieren abbrechen';
+        platzierAbbruch.textContent = '✕';
+        platzierleiste.append(platzierhinweis, platzierAbbruch);
+        buehne.appendChild(platzierleiste);
+        platzierleiste.addEventListener('pointerdown', e => e.stopPropagation());
+        platzierAbbruch.addEventListener('click', () => {
+            z.gewaehltesZeichen = '';
+            geistEntfernen();
+            paletteTrefferMalen();
+            fussMalen();
+            wurzel.focus({ preventScroll: true });
+        });
         const zoomleiste = document.createElement('div');
         zoomleiste.className = 'sp-zoom';
         zoomleiste.setAttribute('role', 'group');
-        zoomleiste.setAttribute('aria-label', 'Zoom');
+        zoomleiste.setAttribute('aria-label', 'Ansicht');
+        const fokusKnopf = document.createElement('button');
+        fokusKnopf.type = 'button';
+        fokusKnopf.className = 'sp-plan-fokus-knopf';
+        fokusKnopf.dataset.a = 'plan-fokus';
+        fokusKnopf.setAttribute('aria-label', 'Zeichenfläche fokussieren');
+        fokusKnopf.setAttribute('aria-pressed', 'false');
+        fokusKnopf.title = 'Zeichenfläche fokussieren';
+        fokusKnopf.textContent = '▣';
         zoomleiste.innerHTML =
             `<button type="button" data-a="zoom-minus" title="Verkleinern (−)" aria-label="Verkleinern">−</button>` +
                 `<span class="sp-zoomwert" aria-live="polite">100 %</span>` +
@@ -77750,6 +77829,7 @@ const Planflaeche = (() => {
         connectionStatus.setAttribute('role', 'status');
         connectionStatus.setAttribute('aria-live', 'polite');
         fuss.appendChild(connectionStatus);
+        fuss.appendChild(fokusKnopf);
         fuss.appendChild(zoomleiste);
         wurzel.appendChild(kopf);
         wurzel.appendChild(labor);
@@ -77961,7 +78041,32 @@ const Planflaeche = (() => {
                     return;
                 markeSetzen();
             }).observe(dock);
+        const planFokusMarkieren = (an) => {
+            planFokus = an;
+            wurzel.classList.toggle('sp-plan-fokus', an);
+            fokusKnopf.setAttribute('aria-pressed', String(an));
+            fokusKnopf.title = an ? 'Fokus beenden' : 'Zeichenfläche fokussieren';
+        };
+        const planFokusUmschalten = () => {
+            if (z.zieht)
+                return;
+            if (!planFokus) {
+                paletteSetzen(false);
+                studioSetzen(false);
+                karteSchliessen();
+                batterieOffen = false;
+                relaisOffen = false;
+                pruefungOffen = false;
+                pruefPanel.hidden = true;
+                geistEntfernen();
+            }
+            planFokusMarkieren(!planFokus);
+            kopfMalen();
+            ansichtAnwenden();
+        };
         const kopfMalen = () => {
+            if (planFokus && (paletteOffen || studioOffen || batterieOffen || relaisOffen || pruefungOffen))
+                planFokusMarkieren(false);
             if (paletteOffen && studioOffen && !desktopDoppelspalte())
                 paletteSetzen(false);
             fachStatus();
@@ -78164,6 +78269,12 @@ const Planflaeche = (() => {
             laborMalen();
         });
         const fussMalen = () => {
+            const zeichenName = !z.simulation && z.gewaehltesZeichen
+                ? Register.fachzeichen.holen(z.gewaehltesZeichen)?.name : '';
+            platzierleiste.hidden = !zeichenName;
+            const hinweis = zeichenName ? zeichenName + ' · Auf die Fläche tippen' : '';
+            if (platzierhinweis.textContent !== hinweis)
+                platzierhinweis.textContent = hinweis;
             if (z.simulation) {
                 const e = z.ergebnis;
                 const leuchtet = e && e.ok
@@ -79810,7 +79921,7 @@ const Planflaeche = (() => {
         const spalteVon = (t) => window.RelaisKern?.spaltenTitel?.(z.plan, t) || '';
         const karteMalen = () => {
             const t = karteId && teilVon(karteId);
-            if (!t || z.simulation) {
+            if (!t || z.simulation || planFokus) {
                 karteSchliessen();
                 return;
             }
@@ -79832,6 +79943,7 @@ const Planflaeche = (() => {
                         `<span>${esc(original)}</span><button type="button" data-sk="spalte">Als Beschriftung übernehmen</button>` +
                         `<small>Die Zuordnung ist eine manuelle Entscheidung, keine bestätigte Originalverbindung.</small></div>` : '') +
                     `<div class="sp-schnellkarte-aktionen"><button class="prim" type="submit">Speichern</button>` +
+                    `<button type="button" data-sk="pruefen">Zeichnung prüfen</button>` +
                     `<button type="button" data-sk="details">Anschlüsse</button></div></form>` +
                     `<p class="sp-schnellkarte-hilfe">Einmal antippen zum Bearbeiten · Zum Verschieben ziehen</p>`;
         };
@@ -79867,6 +79979,18 @@ const Planflaeche = (() => {
             if (b.dataset.sk === 'details') {
                 karteSchliessen();
                 teilDialog(t);
+                return;
+            }
+            if (b.dataset.sk === 'pruefen') {
+                karteSchliessen();
+                batterieOffen = false;
+                relaisOffen = false;
+                pruefungOffen = true;
+                pruefPanel.hidden = false;
+                kopfMalen();
+                pruefMalen();
+                pruefPanel.tabIndex = -1;
+                pruefPanel.focus({ preventScroll: true });
             }
         });
         schnellkarte.addEventListener('submit', e => {
@@ -81116,14 +81240,8 @@ const Planflaeche = (() => {
                 return allesZeigen();
             if (b.dataset.a === 'bereiche')
                 return bereicheMenue(b);
-            if (b.dataset.a === 'plan-fokus') {
-                planFokus = !planFokus;
-                wurzel.classList.toggle('sp-plan-fokus', planFokus);
-                geistEntfernen();
-                kopfMalen();
-                ansichtAnwenden();
-                return;
-            }
+            if (b.dataset.a === 'plan-fokus')
+                return planFokusUmschalten();
             if (b.dataset.a === 'elektro-studio' || b.dataset.a === 'desktop-inspector') {
                 studioSetzen(!studioOffen);
                 kopfMalen();
@@ -81212,6 +81330,8 @@ const Planflaeche = (() => {
                 });
                 return;
             }
+            if (b.dataset.a === 'plan-fokus')
+                return planFokusUmschalten();
             if (b.dataset.a === 'zurueck-zeichnen') {
                 simulationUmschalten();
                 return;
@@ -81233,19 +81353,25 @@ const Planflaeche = (() => {
             }
             ({ drehen, spiegeln, doppeln, gruppieren, loeschen }[b.dataset.a || '']?.());
         });
+        const paletteSchliessen = () => {
+            paletteSetzen(false);
+            kopfMalen();
+            const rueckweg = kopf.querySelector('[data-a="palette-toggle"]');
+            (rueckweg && rueckweg.getClientRects().length ? rueckweg : wurzel).focus({ preventScroll: true });
+        };
+        palette.addEventListener('keydown', e => {
+            if (e.key !== 'Escape' || platzZug)
+                return;
+            e.preventDefault();
+            e.stopPropagation();
+            paletteSchliessen();
+        });
         palette.addEventListener('click', e => {
             if (Date.now() < platzKlickBlockBis)
                 return;
             const ziel = e.target;
-            const schliessen = ziel.closest('[data-p-close]');
-            if (schliessen) {
-                paletteOffen = false;
-                palette.hidden = true;
-                wurzel.classList.remove('sp-palette-offen');
-                kopfMalen();
-                kopf.querySelector('[data-a="palette-toggle"]')?.focus({ preventScroll: true });
-                return;
-            }
+            if (ziel.closest('[data-p-close]'))
+                return paletteSchliessen();
             const kompakt = ziel.closest('[data-p-compact]');
             if (kompakt) {
                 paletteKompakt = !paletteKompakt;
@@ -81294,6 +81420,11 @@ const Planflaeche = (() => {
                 x.closest('.sp-zeichenkarte')?.classList.toggle('ist-gewaehlt', an);
             });
             paletteInfokarte();
+            if (z.gewaehltesZeichen && planSchmal()) {
+                paletteSetzen(false);
+                kopfMalen();
+                wurzel.focus({ preventScroll: true });
+            }
             fussMalen();
             if (studioOffen)
                 studioMalen();
@@ -81523,13 +81654,8 @@ const Planflaeche = (() => {
                             studioMalen();
                         kopfMalen();
                     })();
-                if (was === 'fokus') {
-                    planFokus = !planFokus;
-                    wurzel.classList.toggle('sp-plan-fokus', planFokus);
-                    kopfMalen();
-                    ansichtAnwenden();
-                    return;
-                }
+                if (was === 'fokus')
+                    return planFokusUmschalten();
                 if (was === 'voll')
                     return vollAn();
                 if (was === 'heft')
@@ -116284,9 +116410,21 @@ oeffne(location.hash.slice(1) || (D[0] && D[0].id));
         return `<svg class="marken" viewBox="0 0 ${breite + Math.max(0, rand)} ${hoehe}" ` +
             `preserveAspectRatio="none">${defs}${teile}</svg>`;
     };
+    const DRUCK_FORMATE = {
+        'a4-hoch': { name: 'A4 Hochformat', css: 'A4', hoehe: 297 },
+        'a4-quer': { name: 'A4 Querformat', css: 'A4 landscape', hoehe: 210 },
+        'a3-hoch': { name: 'A3 Hochformat', css: 'A3', hoehe: 420 },
+        'a3-quer': { name: 'A3 Querformat', css: 'A3 landscape', hoehe: 297 }
+    };
     const DRUCK_STIL = '.blatt-druck{position:relative; width:100%; margin:0 0 8mm; ' +
         'break-inside:avoid; page-break-inside:avoid}' +
         '.blatt-druck img{display:block; width:100%}' +
+        '.plan-druck{color:#111;--text:#111}' +
+        '.plan-druck figcaption{display:flex;align-items:flex-start;gap:4mm;' +
+        'border-bottom:1px solid #777;padding:0 0 2mm;margin-bottom:3mm;font:11pt/1.3 sans-serif}' +
+        '.plan-druck strong{flex:1;min-width:0;overflow-wrap:anywhere}' +
+        '.plan-druck figcaption span{flex:none;white-space:nowrap}' +
+        '.plan-druck svg.sp-flaeche{display:block;width:100%;height:auto;max-height:var(--plan-druck-hoehe)}' +
         '.blatt-druck.papier{background:#fff; border:1px solid #ccc}' +
         '.blatt-druck .blatt-text{padding:9.5%; font-size:11pt}' +
         '.blatt-druck .marken{position:absolute; inset:0; width:100%; height:100%; ' +
@@ -116295,7 +116433,9 @@ oeffne(location.hash.slice(1) || (D[0] && D[0].id));
         '.blatt-druck.mit-rand{background:#fff}' +
         '.blatt-druck .fehlt{padding:30mm 10mm; text-align:center; color:#666; ' +
         'border:1px dashed #bbb}';
-    const druckLauf = async (p, karte) => {
+    const druckLauf = async (p, karte, format, rueckfokus) => {
+        const papier = DRUCK_FORMATE[format];
+        const planHoehe = papier.hoehe - 42 - 40;
         karte?.setzen('vorbereiten');
         const { adressen: bilder, ausgelassen } = await bilderSammeln(p);
         const zuGross = new Set(ausgelassen);
@@ -116304,7 +116444,16 @@ oeffne(location.hash.slice(1) || (D[0] && D[0].id));
                 (ausgelassen.length === 1 ? '' : 'er') + ' ist für einen Ausdruck zu ' +
                 'gross und bleibt leer — drucke das Dokument in Abschnitten.', 8000);
         karte?.setzen('rendern');
+        let planBlatt = 0;
         const inhalt = seiteAlsHtml(p, (b, tiefe, hinab) => {
+            if (b.type === 'schaltplan') {
+                const plan = Schaltplan.lesen(b);
+                const name = String(b.text || '').trim() || String(p.text || '').trim() || 'Schaltplan';
+                const svg = Schaltplan.alsSvg(plan, { raster: false, anschluesse: false });
+                return '<figure class="blatt-druck plan-druck">' +
+                    `<figcaption><strong>${esc(name)}</strong><span>Blatt ${++planBlatt}</span></figcaption>` +
+                    svg + '</figure>' + hinab(b.id, tiefe + 1);
+            }
             if (b.type === 'pdfseite') {
                 const bw = Number(b.bw) || 595.28, bh = Number(b.bh) || 841.89;
                 const adr = bilder[b.id] || '';
@@ -116354,12 +116503,12 @@ oeffne(location.hash.slice(1) || (D[0] && D[0].id));
         d.open();
         d.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(p.text || 'Seite') + '</title>' +
             '<style>' +
-            '@page{size:A4;margin:20mm 18mm 22mm;' +
+            '@page{size:' + papier.css + ';margin:20mm 18mm 22mm;' +
             '@top-left{content:"' + inhaltText(p.text || 'Ohne Titel') + '";' + randStil + '}' +
             '@top-right{content:"' + inhaltText(druckDatum) + '";' + randStil + '}' +
             '@bottom-center{content:"Seite " counter(page) " von " counter(pages);' + randStil + '}}' +
             '@page:first{@top-left{content:none}@top-right{content:none}}' +
-            'body{font:12pt/1.6 Georgia,serif;margin:0}h1{font-size:22pt}h3{font-size:16pt}h4{font-size:13pt}' +
+            'body{font:12pt/1.6 Georgia,serif;margin:0;--plan-druck-hoehe:' + planHoehe + 'mm}h1{font-size:22pt}h3{font-size:16pt}h4{font-size:13pt}' +
             'pre{background:#f2f2f2;padding:10px;white-space:pre-wrap}table{border-collapse:collapse;width:100%}' +
             'td,th{border:1px solid #999;padding:5px 8px;font-size:10.5pt}img{max-width:100%}' +
             '.cal{background:#f2f2f2;padding:10px;border-radius:4px}' + DRUCK_STIL +
@@ -116370,15 +116519,17 @@ oeffne(location.hash.slice(1) || (D[0] && D[0].id));
             karte?.setzen('speichern');
             f.contentWindow?.focus();
             f.contentWindow?.print();
+            if (rueckfokus?.isConnected && (document.activeElement === f || document.activeElement === document.body))
+                rueckfokus.focus({ preventScroll: true });
             karte?.setzen('fertig');
             karte?.entfernen(2500);
             setTimeout(() => f.remove(), 1000);
         }, 300);
     };
-    const drucken = async (p) => {
+    const drucken = async (p, format = 'a4-hoch', rueckfokus) => {
         const karte = typeof Drucker !== 'undefined' ? Drucker.zeigen() : null;
         try {
-            await druckLauf(p, karte);
+            await druckLauf(p, karte, format, rueckfokus);
         }
         catch (e) {
             const satz = e instanceof Error ? e.message : String(e);
@@ -116507,6 +116658,7 @@ oeffne(location.hash.slice(1) || (D[0] && D[0].id));
             '<button data-a="md"><span class="mi">⭳</span>Als Markdown speichern</button>' +
             '<button data-a="html"><span class="mi">🌐</span>Als HTML-Seite speichern</button>' +
             '<button data-a="pdf"><span class="mi">🖨</span>Drucken oder als PDF</button>' +
+            '<button data-a="pdf-format" aria-haspopup="dialog">Papierformat zum Drucken wählen …</button>' +
             '<button data-a="word"><span class="mi">📘</span>Als Word-Datei (.docx)</button>' +
             '<button data-a="excel"><span class="mi">📗</span>Datenbanken als Excel (.xlsx)</button>' +
             '<hr>' +
@@ -116519,7 +116671,9 @@ oeffne(location.hash.slice(1) || (D[0] && D[0].id));
                     '<div class="teilen-hinweis">Eine Freigabe ist ein Link ins Netz — ' +
                     'nur die Seite, die du freigibst, und widerrufbar.</div>'
                 : '<div class="teilen-hinweis">Ohne Konto heisst Weitergeben: eine Datei ' +
-                    'erzeugen. Mit einem Konto (Wolke) geht auch eine Freigabe ins Netz.</div>'), r.right - 240, r.bottom + 6);
+                    'erzeugen. Mit einem Konto (Wolke) geht auch eine Freigabe ins Netz.</div>'), r.right - 240, r.bottom + 6, {
+            rolle: 'menu', fokus: 'erster', beschriftung: 'Diese Seite weitergeben', rueckfokus: anker
+        });
         m.addEventListener('click', e => {
             const b = elVon(e)?.closest('button[data-a]');
             if (!b)
@@ -116541,7 +116695,21 @@ oeffne(location.hash.slice(1) || (D[0] && D[0].id));
             if (a === 'html')
                 htmlExport(p);
             if (a === 'pdf')
-                drucken(p);
+                void drucken(p, undefined, anker);
+            if (a === 'pdf-format') {
+                const fokusZurueck = () => { if (anker.isConnected)
+                    anker.focus({ preventScroll: true }); };
+                fokusZurueck();
+                void Dialog.wahl({
+                    titel: 'Papierformat zum Drucken',
+                    text: 'Wähle Grösse und Ausrichtung für den Ausdruck oder die PDF-Datei.',
+                    knoepfe: Object.entries(DRUCK_FORMATE).map(([id, format]) => ({ id, text: format.name }))
+                }).then(async (format) => {
+                    fokusZurueck();
+                    if (Object.hasOwn(DRUCK_FORMATE, format))
+                        await drucken(p, format, anker);
+                });
+            }
             if (a === 'word') {
                 Austausch.alsWord(p).then(() => UI.toast('Word-Datei erzeugt'))
                     .catch((e) => UI.toast('Die Word-Datei kam nicht zustande: ' +
@@ -173352,7 +173520,7 @@ const App = (() => {
         }
         let vorschau = {};
         try {
-            vorschau = JSON.parse(text);
+            vorschau = (ImportSicherheit.lesen(text).wert ?? {});
         }
         catch {
             alert('Diese Datei ist keine Sicherung — sie lässt sich nicht lesen.');
@@ -173370,12 +173538,20 @@ const App = (() => {
         };
         const beimErsetzen = ImportVergleich.rechnen(faecherJetzt, faecherDatei, 'ersetzen');
         const beimDazu = ImportVergleich.rechnen(faecherJetzt, faecherDatei, 'zusammenfuehren');
+        const blaetter = Object.values(faecherDatei.blocks).filter((block) => {
+            if (!block || typeof block !== 'object' || Array.isArray(block))
+                return false;
+            const eintrag = block;
+            return eintrag.type === 'schaltplan' && eintrag.alive !== false;
+        }).length;
+        const dateiname = f.name.replace(/\s+/g, ' ').trim();
         const wahl = await Dialog.wahl({
             titel: 'Sicherung einspielen',
-            text: 'Die Datei enthält ' +
-                Object.keys(vorschau.blocks || {}).length + ' Blöcke' +
+            text: (dateiname ? 'Datei: ' + dateiname + '\n\n' : '') +
+                'Die Datei enthält ' + Object.keys(vorschau.blocks || {}).length + ' Blöcke' +
                 (Array.isArray(vorschau.versions) ? ' und ' + vorschau.versions.length +
                     ' Fassungen aus dem Verlauf' : '') + '.' +
+                (blaetter ? '\n\nSchaltplanblätter in der Sicherung: ' + blaetter + '.' : '') +
                 (vorschau.hinweis ? '\n\n' + vorschau.hinweis : ''),
             knoepfe: [
                 { id: 'ersetzen', text: 'Ersetzen',

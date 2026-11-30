@@ -353,6 +353,8 @@ const Menue = (() => {
                 karte.appendChild(el);
             });
             m.querySelectorAll('[data-a="del"], [data-a="purge"], [data-gefahr]').forEach(x => x.classList.add('rot'));
+            if (opt.rolle === 'menu')
+                menueRolle(m, opt, rueck);
             zug.herein();
             if (kopf && anker) {
                 tropfenAuf(m, kopf, anker, true);

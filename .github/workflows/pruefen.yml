@@ -98,7 +98,7 @@ jobs:
         run: npm run typecheck
 
       - name: Schalterkombinationen im nativen Simulationskern prüfen
-        run: node --test pruefungen/elektro-kombinationen.test.mts
+        run: node --test pruefungen/elektro-kombinationen.test.mts pruefungen/schaltplan-anschlussfokus.test.mts
 
       # Quellen nicht umziehen: src/ ist kanonisch, quell/ muss offline
       # startbar bleiben, und lokale Visual-/MCP-Pakete gehoeren nur nach

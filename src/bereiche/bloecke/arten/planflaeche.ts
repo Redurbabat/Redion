@@ -376,6 +376,7 @@ const Planflaeche = (() => {
     let paletteKompakt = window.matchMedia('(max-width: 850px)').matches;
     let merkwahl: { werkzeug: Werkzeug; zeichen: string } | null = null;
     let planFokus = false;
+    const planSchmal = (): boolean => wurzel.clientWidth > 0 && wurzel.clientWidth <= 640;
     let studioTab: 'einsetzen' | 'eigenschaften' | 'status' = 'eigenschaften';
     let studioSuchtext = '';
     let studioGruppe = 'alle';
@@ -579,10 +580,36 @@ const Planflaeche = (() => {
     kontextleiste.setAttribute('aria-label', 'Ausgewählte Bauteile bearbeiten');
     kontextleiste.hidden = true;
     buehne.appendChild(kontextleiste);
+    const platzierleiste = document.createElement('div');
+    platzierleiste.className = 'sp-platzierleiste';
+    platzierleiste.hidden = true;
+    const platzierhinweis = document.createElement('span');
+    platzierhinweis.className = 'sp-platzierhinweis';
+    platzierhinweis.setAttribute('role', 'status');
+    const platzierAbbruch = document.createElement('button');
+    platzierAbbruch.type = 'button';
+    platzierAbbruch.setAttribute('aria-label', 'Platzieren abbrechen');
+    platzierAbbruch.title = 'Platzieren abbrechen';
+    platzierAbbruch.textContent = '✕';
+    platzierleiste.append(platzierhinweis, platzierAbbruch);
+    buehne.appendChild(platzierleiste);
+    platzierleiste.addEventListener('pointerdown', e => e.stopPropagation());
+    platzierAbbruch.addEventListener('click', () => {
+      z.gewaehltesZeichen = ''; geistEntfernen(); paletteTrefferMalen(); fussMalen();
+      wurzel.focus({ preventScroll: true });
+    });
     const zoomleiste = document.createElement('div');
     zoomleiste.className = 'sp-zoom';
     zoomleiste.setAttribute('role', 'group');
-    zoomleiste.setAttribute('aria-label', 'Zoom');
+    zoomleiste.setAttribute('aria-label', 'Ansicht');
+    const fokusKnopf = document.createElement('button');
+    fokusKnopf.type = 'button';
+    fokusKnopf.className = 'sp-plan-fokus-knopf';
+    fokusKnopf.dataset.a = 'plan-fokus';
+    fokusKnopf.setAttribute('aria-label', 'Zeichenfläche fokussieren');
+    fokusKnopf.setAttribute('aria-pressed', 'false');
+    fokusKnopf.title = 'Zeichenfläche fokussieren';
+    fokusKnopf.textContent = '▣';
     zoomleiste.innerHTML =
       `<button type="button" data-a="zoom-minus" title="Verkleinern (−)" aria-label="Verkleinern">−</button>` +
       `<span class="sp-zoomwert" aria-live="polite">100 %</span>` +
@@ -669,6 +696,7 @@ const Planflaeche = (() => {
     connectionStatus.setAttribute('role', 'status');
     connectionStatus.setAttribute('aria-live', 'polite');
     fuss.appendChild(connectionStatus);
+    fuss.appendChild(fokusKnopf);
     fuss.appendChild(zoomleiste);
     wurzel.appendChild(kopf);
     wurzel.appendChild(labor);
@@ -879,7 +907,27 @@ const Planflaeche = (() => {
       markeSetzen();
     }).observe(dock);
 
+    const planFokusMarkieren = (an: boolean): void => {
+      planFokus = an;
+      wurzel.classList.toggle('sp-plan-fokus', an);
+      fokusKnopf.setAttribute('aria-pressed', String(an));
+      fokusKnopf.title = an ? 'Fokus beenden' : 'Zeichenfläche fokussieren';
+    };
+    const planFokusUmschalten = (): void => {
+      if (z.zieht) return;
+      if (!planFokus) {
+        paletteSetzen(false); studioSetzen(false); karteSchliessen();
+        batterieOffen = false; relaisOffen = false; pruefungOffen = false;
+        pruefPanel.hidden = true;
+        geistEntfernen();
+      }
+      planFokusMarkieren(!planFokus);
+      kopfMalen(); ansichtAnwenden();
+    };
+
     const kopfMalen = (): void => {
+      if (planFokus && (paletteOffen || studioOffen || batterieOffen || relaisOffen || pruefungOffen))
+        planFokusMarkieren(false);
       if (paletteOffen && studioOffen && !desktopDoppelspalte()) paletteSetzen(false);
       fachStatus();
       dockAktualisieren();
@@ -1074,6 +1122,11 @@ const Planflaeche = (() => {
     });
 
     const fussMalen = (): void => {
+      const zeichenName = !z.simulation && z.gewaehltesZeichen
+        ? Register.fachzeichen.holen(z.gewaehltesZeichen)?.name : '';
+      platzierleiste.hidden = !zeichenName;
+      const hinweis = zeichenName ? zeichenName + ' · Auf die Fläche tippen' : '';
+      if (platzierhinweis.textContent !== hinweis) platzierhinweis.textContent = hinweis;
       if (z.simulation) {
         const e = z.ergebnis;
         const leuchtet = e && e.ok
@@ -2880,7 +2933,7 @@ const Planflaeche = (() => {
       (window as any).RelaisKern?.spaltenTitel?.(z.plan, t) || '';
     const karteMalen = (): void => {
       const t = karteId && teilVon(karteId);
-      if (!t || z.simulation) { karteSchliessen(); return; }
+      if (!t || z.simulation || planFokus) { karteSchliessen(); return; }
       const sym = Register.fachzeichen.holen(t.zeichen);
       const original = spalteVon(t);
       const zeit = istZeitspule(t);
@@ -2899,6 +2952,7 @@ const Planflaeche = (() => {
           `<span>${esc(original)}</span><button type="button" data-sk="spalte">Als Beschriftung übernehmen</button>` +
           `<small>Die Zuordnung ist eine manuelle Entscheidung, keine bestätigte Originalverbindung.</small></div>` : '') +
         `<div class="sp-schnellkarte-aktionen"><button class="prim" type="submit">Speichern</button>` +
+        `<button type="button" data-sk="pruefen">Zeichnung prüfen</button>` +
         `<button type="button" data-sk="details">Anschlüsse</button></div></form>` +
         `<p class="sp-schnellkarte-hilfe">Einmal antippen zum Bearbeiten · Zum Verschieben ziehen</p>`;
     };
@@ -2921,7 +2975,15 @@ const Planflaeche = (() => {
         if (feld) { feld.value = spalteVon(t); feld.focus(); }
         return;
       }
-      if (b.dataset.sk === 'details') { karteSchliessen(); teilDialog(t); }
+      if (b.dataset.sk === 'details') { karteSchliessen(); teilDialog(t); return; }
+      if (b.dataset.sk === 'pruefen') {
+        karteSchliessen();
+        batterieOffen = false; relaisOffen = false;
+        pruefungOffen = true; pruefPanel.hidden = false;
+        kopfMalen(); pruefMalen();
+        pruefPanel.tabIndex = -1;
+        pruefPanel.focus({ preventScroll: true });
+      }
     });
     schnellkarte.addEventListener('submit', e => {
       const form = (e.target as Element).closest<HTMLFormElement>('[data-sk-form]');
@@ -4094,12 +4156,7 @@ const Planflaeche = (() => {
       if (b.dataset.a === 'sim-schalten' || b.dataset.a === 'sim-zeichnen') { z.werkzeug = b.dataset.a === 'sim-zeichnen' ? 'stift' : 'zeigen'; z.gewaehltesZeichen = ''; z.auswahl.clear(); male(true); return; }
       if (b.dataset.a === 'zoom-alles') return allesZeigen();
       if (b.dataset.a === 'bereiche') return bereicheMenue(b);
-      if (b.dataset.a === 'plan-fokus') {
-        planFokus = !planFokus;
-        wurzel.classList.toggle('sp-plan-fokus', planFokus);
-        geistEntfernen(); kopfMalen(); ansichtAnwenden();
-        return;
-      }
+      if (b.dataset.a === 'plan-fokus') return planFokusUmschalten();
       if (b.dataset.a === 'elektro-studio' || b.dataset.a === 'desktop-inspector') {
         studioSetzen(!studioOffen);
         kopfMalen(); if (studioOffen) studioMalen(); return;
@@ -4155,6 +4212,7 @@ const Planflaeche = (() => {
         });
         return;
       }
+      if (b.dataset.a === 'plan-fokus') return planFokusUmschalten();
       if (b.dataset.a === 'zurueck-zeichnen') { simulationUmschalten(); return; }
       if (b.dataset.a === 'ruhelage') {
         tasterLoslassen?.(); z.stellungen = {}; z.spulenStand = {}; zeitStarten(); male(); return;
@@ -4170,17 +4228,19 @@ const Planflaeche = (() => {
         [b.dataset.a || '']?.();
     });
 
+    const paletteSchliessen = (): void => {
+      paletteSetzen(false); kopfMalen();
+      const rueckweg = kopf.querySelector<HTMLElement>('[data-a="palette-toggle"]');
+      (rueckweg && rueckweg.getClientRects().length ? rueckweg : wurzel).focus({ preventScroll: true });
+    };
+    palette.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || platzZug) return;
+      e.preventDefault(); e.stopPropagation(); paletteSchliessen();
+    });
     palette.addEventListener('click', e => {
       if (Date.now() < platzKlickBlockBis) return;
       const ziel = e.target as Element;
-      const schliessen = ziel.closest<HTMLElement>('[data-p-close]');
-      if (schliessen) {
-        paletteOffen = false; palette.hidden = true;
-        wurzel.classList.remove('sp-palette-offen');
-        kopfMalen();
-        kopf.querySelector<HTMLElement>('[data-a="palette-toggle"]')?.focus({ preventScroll: true });
-        return;
-      }
+      if (ziel.closest('[data-p-close]')) return paletteSchliessen();
       const kompakt = ziel.closest<HTMLButtonElement>('[data-p-compact]');
       if (kompakt) {
         paletteKompakt = !paletteKompakt;
@@ -4227,6 +4287,10 @@ const Planflaeche = (() => {
         x.closest('.sp-zeichenkarte')?.classList.toggle('ist-gewaehlt', an);
       });
       paletteInfokarte();
+      if (z.gewaehltesZeichen && planSchmal()) {
+        paletteSetzen(false); kopfMalen();
+        wurzel.focus({ preventScroll: true });
+      }
       /* Werkzeug wird nicht zurückgesetzt: beliebig oft klicken und platzieren. */
       fussMalen(); if (studioOffen) studioMalen();
     });
@@ -4405,7 +4469,7 @@ const Planflaeche = (() => {
           kopfMalen();
         })();
 
-        if (was === 'fokus') { planFokus = !planFokus; wurzel.classList.toggle('sp-plan-fokus', planFokus); kopfMalen(); ansichtAnwenden(); return; }
+        if (was === 'fokus') return planFokusUmschalten();
         if (was === 'voll') return vollAn();
         if (was === 'heft') return heftUmschalten();
         if (was === 'relais') {

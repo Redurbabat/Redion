@@ -65,7 +65,10 @@ const blockId = await s.evaluate(async () => {
   Store.setMeta('kartenGemeldet', new Date().toISOString().slice(0, 10));
   const sp = Store.addPage(null, { text: 'Plan 633', icon: '⚡' });
   const b = Store.addBlock(sp.id, 'schaltplan', { text: 'Plan', plan: { art: 'stromlauf-aufgeloest', breite: 800, hoehe: 600,
-    teile: [{ id: 'e1', zeichen: 'signalleuchte', x: 740, y: 520, drehung: 0, bmk: '=HYPERLINK("x")', nummern: {} }],
+    teile: [
+      { id: 'kontakt', zeichen: 'schuetz-schliesser', x: 620, y: 280, drehung: 0, bmk: 'K1', nummern: {} },
+      { id: 'spule', zeichen: 'spule', x: 520, y: 180, drehung: 0, bmk: 'K1', nummern: {} },
+      { id: 'e1', zeichen: 'signalleuchte', x: 740, y: 520, drehung: 0, bmk: '=HYPERLINK("x")', nummern: {} }],
     leitungen: [
       { id: 'w1', punkte: [{ x: 40, y: 100 }, { x: 120, y: 100 }, { x: 240, y: 100 }] },
       { id: 'w2', punkte: [{ x: 300, y: 420 }, { x: 360, y: 480 }] }
@@ -112,6 +115,26 @@ p('Die offenen Klemmen kommen aus der Rechnung (E747)', r.rechnung.length >= 1, 
 gleich('… mit GENAU denselben Sätzen', r.klemmen, r.rechnung);
 p('Die Liste im Fach zeigt diese Sätze', r.rechnung.every((satz: string) => r.zeilen.some((z: string) => z.includes(satz))),
   r.zeilen.slice(0, 6).join(' | '));
+
+/* Die Sollkoordinaten kommen aus der Symbolgeometrie, unabhängig vom Prüfbericht. */
+const pins = await s.evaluate((id: string) => {
+  const teile = Store.getBlock(id).plan.teile;
+  return teile.filter((teil: { id: string }) => ['spule', 'kontakt'].includes(teil.id))
+    .flatMap((teil: { id: string }) => (window as any).Schaltplan.anschluesseVon(teil)
+      .map((pin: { nr: string; x: number; y: number }) => ({ ...pin, teilId: teil.id })));
+}, blockId);
+gleich('Vier K1-Anschlüsse im Musterplan', pins.length, 4);
+await s.locator('.sp-wrap [data-a="zoom-plus"]').first().click();
+for (const pin of pins) {
+  const meldung = s.locator('.sp-pruef-zeile').filter({ hasText: 'K1: Anschluss ' + pin.nr + ' hängt an keiner Leitung.' });
+  gleich('Meldungsziel ' + pin.nr, await meldung.getAttribute('data-p-id'), pin.teilId);
+  await meldung.click();
+  const mitte = await s.locator('.sp-wrap svg.sp-flaeche').evaluate((svg: SVGSVGElement) => {
+    const box = svg.viewBox.baseVal;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  });
+  p('Klick zentriert Pin ' + pin.nr, Math.abs(mitte.x - pin.x) < 0.01 && Math.abs(mitte.y - pin.y) < 0.01);
+}
 
 /* ══ §4 ════════════════════════════════════════════════════════════════════ */
 console.log('\n§4 Ausgeben');

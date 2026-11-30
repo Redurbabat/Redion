@@ -194,6 +194,34 @@ gleich('Der Anhang liegt in der Ablage', rund.groesse, 300 * 1024);
    wird der Download abgefangen: `createObjectURL` legt den Blob beiseite,
    und der Klick auf einen `download`-Anker wird geschluckt. Beides wird
    danach zurückgedreht. */
+const uebung = {
+  name: 'Übungsplan · Steuerung',
+  blaetter: [
+    { text: 'Blatt Z · Einspeisung', id: 'z' },
+    { text: 'Blatt A · Verbraucher', id: 'a' }
+  ].map(({ text, id }) => ({
+    text,
+    plan: {
+      breite: 800, hoehe: 600,
+      teile: [
+        { id: id + '-schalter', zeichen: 'schalter', x: 100, y: 200 },
+        { id: id + '-lampe', zeichen: 'signalleuchte', x: 300, y: 200 }
+      ],
+      leitungen: [{
+        id: id + '-leitung', vonTeil: id + '-schalter', vonNr: '1',
+        nachTeil: id + '-lampe', nachNr: 'X1',
+        punkte: [{ x: 100, y: 200 }, { x: 300, y: 200 }]
+      }]
+    }
+  }))
+};
+const uebungId = await seite.evaluate(async ({ name, blaetter }) => {
+  const seite = Store.addPage(null, { text: name });
+  for (const blatt of blaetter) Store.addBlock(seite.id, 'schaltplan', blatt);
+  await Store.flush();
+  return seite.id as string;
+}, uebung);
+await seite.context().setOffline(true);
 const archiv = await seite.evaluate(async () => {
   const stand = await Store.exportVorbereiten();
   const gefangen: { blob: Blob | null; name: string } = { blob: null, name: '' };
@@ -225,6 +253,52 @@ const archiv = await seite.evaluate(async () => {
               mitprüfen — sie lief an `sicherungGemerkt` vorbei. */
            gemerkt: Store.getMeta('sicherung:art') };
 });
+await seite.context().setOffline(false);
+
+const paketBytes = await seite.evaluate(async () =>
+  Array.from(new Uint8Array(await ((window as any).__archiv as Blob).arrayBuffer())));
+const zielKontext = await browser.newContext({ viewport: { width: 390, height: 740 } });
+try {
+  const ziel = await zielKontext.newPage();
+  ziel.on('pageerror', e => fehler.push(e.message));
+  await ziel.goto(`http://localhost:${PORT}/index.html`);
+  await ziel.waitForFunction(() => typeof App !== 'undefined' && !!document.querySelector('#page')?.firstElementChild);
+  p('Der getrennte Teststand kennt die Übung vor dem Import nicht',
+    await ziel.evaluate(id => !Store.getBlock(id), uebungId));
+  await zielKontext.setOffline(true);
+  const bestand = () => ziel.evaluate(async () => JSON.stringify({
+    bloecke: Store.cache.blocks, dateien: await Store.dateiAlle()
+  }));
+  const vorher = await bestand();
+  const importStarten = () => ziel.evaluate(bytes =>
+    App.importBackupFile(new File([Uint8Array.from(bytes)], 'uebung.redion')), paketBytes);
+  const dialogName = { name: 'Sicherung einspielen' };
+  const overlay = ziel.locator('.overlay');
+  const vorschau = overlay.getByRole('dialog', dialogName).or(overlay.getByRole('alertdialog', dialogName));
+  const abbruch = importStarten();
+  void abbruch.catch(() => {});
+  await vorschau.waitFor({ timeout: 10000 });
+  const anzeige = await vorschau.innerText();
+  p('Die Wiederherstellungsvorschau nennt Datei und zwei Schaltplanblätter',
+    anzeige.includes('Datei: uebung.redion') && anzeige.includes('Schaltplanblätter in der Sicherung: 2.'), anzeige);
+  await vorschau.getByRole('button', { name: 'Abbrechen', exact: true }).press('Enter');
+  gleich('Abbrechen beendet die Auswahl', await abbruch, 'cancelled');
+  gleich('Abbrechen lässt die lokalen Blöcke und Anhänge unverändert', await bestand(), vorher);
+  await ziel.locator('[data-insel-traeger="geht"]').waitFor({ state: 'detached' });
+
+  const importErgebnis = importStarten();
+  void importErgebnis.catch(() => {});
+  await vorschau.getByRole('button', { name: /Dazulegen/ }).click({ timeout: 10000 });
+  gleich('Die .redion-Sicherung wird offline eingespielt', await importErgebnis, 'imported');
+  const wieder = await ziel.evaluate(id => ({
+    name: Store.getBlock(id)?.text,
+    blaetter: Store.childrenOf(id).filter((blatt: any) => blatt.type === 'schaltplan')
+      .map((blatt: any) => ({ text: blatt.text, plan: blatt.plan }))
+  }), uebungId);
+  gleich('Planname, Blattreihenfolge, Bauteil-IDs und Leitungsverbindungen bleiben erhalten', wieder, uebung);
+} finally {
+  await zielKontext.close();
+}
 p('Der echte Weg lädt eine `.redion`-Datei herunter',
   /^redion-sicherung-\d{4}-\d{2}-\d{2}\.redion$/.test((archiv as any).dateiname ?? ''),
   JSON.stringify((archiv as any).dateiname));

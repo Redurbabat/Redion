@@ -1012,3 +1012,50 @@ body[data-bewegung="ruhig"] .sp-wrap .sp-flaeche .sp-umgelegt .sp-klinge{animati
 .sp-wrap .sp-pruef-kombinationen fieldset label { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; min-width: var(--touch-min); min-height: var(--touch-min); }
 .sp-wrap .sp-pruef-kombinationen :is(select,input[type="text"],button) { min-height: var(--touch-min); max-width: 100%; }
 .sp-pruef-kombinationen [data-kombinationen] { margin-block-start: 8px; overflow-wrap: anywhere; }
+
+/* Planorientierte Werkbank: der Fokus ist Ansicht, nicht Planinhalt. */
+.sp-wrap .sp-plan-fokus-knopf,
+.sp-wrap .sp-platzierleiste button {
+  flex:0 0 auto;display:inline-grid;place-items:center;min-width:44px;min-height:44px;
+  border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--text);
+  font:650 17px/1 system-ui,sans-serif;cursor:pointer;
+}
+.sp-wrap .sp-plan-fokus-knopf[aria-pressed="true"] {
+  border-color:var(--accent);background:var(--accent-schwach);color:var(--accent-text);
+}
+.sp-wrap .sp-platzierleiste {display:none}
+.sp-wrap .sp-schnellkarte-aktionen {flex-wrap:wrap}
+.sp-wrap:has(.sp-pruef-fach:not([hidden])) .sp-kontextleiste {display:none}
+@container sp (max-width:640px) {
+  .sp-wrap .sp-plan-fokus-knopf {order:-1}
+  .sp-wrap .sp-koerper > .sp-palette:not([hidden]) {
+    inset:auto 8px 120px;max-width:none;width:auto;
+    height:min(254px,calc(100% - 145px));max-height:none;
+  }
+  .sp-wrap .sp-palette .sp-pal-kopf,
+  .sp-wrap .sp-palette.sp-pal-kompakt .sp-pal-kopf {
+    display:flex;align-items:center;gap:8px;padding:4px 8px;
+  }
+  .sp-wrap .sp-palette .sp-pal-kopf h3 {margin:0}
+  .sp-wrap .sp-palette .sp-pal-kopf :is(.sp-pal-eyebrow,p),
+  .sp-wrap .sp-palette :is(.sp-suche-titel,.sp-pal-inspektor) {display:none}
+  .sp-wrap .sp-palette.sp-pal-kompakt .sp-pal-kopf > div:first-child {width:auto;min-width:0}
+  .sp-wrap .sp-palette .sp-pal-header-actions,
+  .sp-wrap .sp-palette.sp-pal-kompakt .sp-pal-header-actions {width:auto}
+  .sp-wrap .sp-palette .sp-pal-header-actions :is([data-p-compact],[data-p-close]) {
+    min-width:44px;min-height:44px;
+  }
+  .sp-wrap .sp-palette .sp-suche {padding:1px 8px 4px}
+  .sp-wrap .sp-palette .sp-pal-filter {padding:2px 8px 5px}
+  .sp-wrap .sp-palette .sp-pal-ergebnis {padding:4px 8px 2px}
+  .sp-wrap .sp-palette .sp-zeichenabschnitt .sp-grp {margin-block:4px}
+  .sp-wrap .sp-palette .sp-syms {grid-template-columns:repeat(auto-fill,minmax(72px,1fr))}
+  .sp-wrap .sp-platzierleiste:not([hidden]) {
+    position:absolute;z-index:12;top:8px;left:8px;right:8px;
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:2px 3px 2px 9px;border:1px solid var(--line);border-radius:12px;
+    background:var(--bg-card);color:var(--text);font-size:12px;
+  }
+  .sp-wrap .sp-platzierhinweis {min-width:0;overflow-wrap:anywhere}
+  .sp-wrap .sp-buehne:has(.sp-platzierleiste:not([hidden])) .sp-kontextleiste {display:none}
+}
