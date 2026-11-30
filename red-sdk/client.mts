@@ -784,4 +784,4 @@ export async function receiveRedClipboard(key:Uint8Array,source:RedAppId,target:
  return result;
 }
 
-export * from './red-bit-contract.mjs';
+export * from './red-bit-contract.mts';

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRedBitStatus, parseRedBitQueuedJob, parseRedBitJobResult } from './red-bit-contract.mts';
+import { parseRedBitStatus, parseRedBitQueuedJob, parseRedBitJobResult } from './client.mts';
 
 const status = { version: 1, state: 'paused', hasTrack: true, canNext: false, canPrevious: true, controlsLocked: false, hasPlaybackError: false };
 const sessionId = 'session_' + 'a'.repeat(64);
