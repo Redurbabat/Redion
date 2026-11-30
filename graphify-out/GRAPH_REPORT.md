@@ -1,43 +1,43 @@
-# Graph Report - .pr232-graphify  (2026-11-25)
+# Graph Report - .integration-all-prs  (2026-11-30)
 
 ## Corpus Check
-- 1671 files · ~5,715,087 words
+- 1912 files · ~6,064,522 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 97 file(s) not represented in the graph (top: .css 69, (none) 9, .bat 9)
+- Unclassified: 38 file(s) not represented in the graph (top: (none) 13, .bat 9, .example 2)
 
 ## Summary
-- 16122 nodes · 22071 edges · 1663 communities (1058 shown, 605 thin omitted)
-- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 723 edges (avg confidence: 0.89)
+- 18379 nodes · 26860 edges · 1762 communities (1129 shown, 633 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 1042 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `faa0e0ec`
+- Built from commit: `b92d2d39`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- ref_node_path
+- playwright
 - react.js
 - types/index.ts
-- ref_node_path
+- ref_node_http
 - test87.mts
-- touch/index.ts
+- TabBar.tsx
 - test610.mts
 - RedionWidgets.swift
-- S
+- home-server.ts
 - i
-- Glyph
-- test597.mts
 - cx
+- test597.mts
+- Skeleton.tsx
 - _l
 - NavigationStack.tsx
 - pruefserver.ts
-- ref_node_test
+- redion-mcp-cloud-route.mts
 - cloud-router.ts
-- test635.mts
+- test651.mts
 - AppDelegate
 - test578.mts
-- kennung
+- abdruck
 - test431.mts
 - macos-desktop.test.cjs
 - native-sicherung.ts
@@ -48,7 +48,7 @@
 - test579.mts
 - test611.mts
 - ref_node_module
-- touch/index.ts
+- Card.tsx
 - test353.mts
 - karte.mts
 - benannte.mts
@@ -70,7 +70,7 @@
 - test108.mts
 - test614.mts
 - main.tsx
-- test184.mts
+- test186.mts
 - test177.mts
 - test245.mts
 - native-lifecycle-export.test.mjs
@@ -89,7 +89,7 @@
 - test297.mts
 - test427.mts
 - test586.mts
-- cl
+- werFragt
 - local-source.test.mts
 - test534.mts
 - test537.mts
@@ -100,7 +100,7 @@
 - auto-update.test.cjs
 - erstelle
 - with
-- random
+- ref_node_crypto
 - test403.mts
 - test522.mts
 - test587.mts
@@ -112,10 +112,10 @@
 - test404.mts
 - test623.mts
 - Toast.tsx
-- fp
+- b
 - with
 - erzeugen.mts
-- ref_node_crypto
+- bridge-client.mts
 - test106.mts
 - test344.mts
 - test357.mts
@@ -163,8 +163,8 @@
 - steps
 - electron.mts
 - alle.mts
-- test156.mts
-- ref_node_os
+- width
+- ref_node_path
 - test105.mts
 - test246.mts
 - test270.mts
@@ -182,12 +182,12 @@
 - test607.mts
 - cloud-tools.ts
 - erzeuge-babat-red-lernpaket.mts
-- windows-desktop.test.cjs
+- client.mts
 - ocr.mts
 - List.tsx
 - PROBLEME.md — was schiefging und wie es gelöst wurde
 - interface
-- test444.mts
+- test400.mts
 - test133.mts
 - test171.mts
 - test181.mts
@@ -284,11 +284,11 @@
 - test76.mts
 - test93.mts
 - test99.mts
-- Die Ansichten eines Dokuments — AFFiNEs zwei, Redions zwei, und die dritte
-- batterie-schaltplan.test.cjs
+- Die Umzugsliste der Premium-Schale (E272)
+- archiv-referenzen.mts
 - test111.mts
-- test113.mts
-- codemagic-dependency-versions.test.mjs
+- Ein Denkfehler, den der Prüflauf fand
+- ref_node_sqlite
 - test132.mts
 - test140.mts
 - test146.mts
@@ -311,7 +311,7 @@
 - test348.mts
 - test365.mts
 - test387.mts
-- test400.mts
+- red-sync-sqlite.mts
 - test405.mts
 - test410.mts
 - test418.mts
@@ -363,7 +363,7 @@
 - test470.mts
 - test473.mts
 - test535.mts
-- test563.mts
+- np
 - test565.mts
 - test568.mts
 - ENTSCHEIDUNGEN.md
@@ -395,7 +395,7 @@
 - test242.mts
 - Anhang C · Geschlossene Lücken in der Reihenfolge ihres Fundes
 - test275.mts
-- sync-readiness.test.mjs
+- adapter.ts
 - test293.mts
 - test301.mts
 - test307.mts
@@ -433,8 +433,8 @@
 - test642.mts
 - 5. Phasenberichte nach Masterauftrag §45
 - test91.mts
-- backup.ts
-- share-widget-xcode-build.test.mjs
+- types/backup.ts
+- CanvasAdapter
 - vergleiche-webstand.mjs
 - test116.mts
 - test134.mts
@@ -449,7 +449,7 @@
 - test215.mts
 - test226.mts
 - test231.mts
-- ref_node_http
+- test244.mts
 - test263.mts
 - test283.mts
 - test295.mts
@@ -478,21 +478,21 @@
 - test477.mts
 - test478.mts
 - test480.mts
-- Formeln — die ganze Wahrheit
+- createRedIdV2Client
 - Bündel 11 bis 24 — die Nachrichten zu den Commits
 - test500.mts
 - test503.mts
-- test507.mts
-- test531.mts
+- with
+- openRedStoreRecord
 - B. iPhone
 - Was Redion mehr kann als Notion
 - test95.mts
-- test620.mts
+- red-sync-sqlite.test.mts
 - schaltplan-pruefung.ts
 - staatskunde-trainer.ts
 - tsconfig.sw.json
 - scripts
-- abgleichen
+- .constructor
 - schematic-edit.ts
 - RedionDocumentInbox
 - CLAUDE.md
@@ -502,11 +502,11 @@
 - test155.mts
 - test162.mts
 - test169.mts
-- C. Was Formeln können — an echten Aufgaben
+- RedNativeSyncKeyPurpose
 - test173.mts
 - test175.mts
 - test176.mts
-- Teil 3 — Die 36 radikalen Ideen
+- Private Web-App-Anbindung (standardmässig aus)
 - test212.mts
 - test218.mts
 - test219.mts
@@ -535,7 +535,7 @@
 - test516.mts
 - test518.mts
 - test521.mts
-- test536.mts
+- red-sync-client.test.mts
 - test566.mts
 - test567.mts
 - test569.mts
@@ -543,16 +543,16 @@
 - test606.mts
 - test641.mts
 - test96.mts
-- spreadsheet.ts
+- createRedBrowserIdentity
 - 1. Filter-Bedingungen je Eigenschaftstyp
-- cx.ts
+- PullToRefresh.tsx
 - gedankenkarte.ts
 - sw.ts
 - global.d.ts
 - bedienung/spring.ts
 - desktop-shell.cts
 - with
-- test117.mts
+- RED Home Server – privater Betrieb (Entwurf)
 - test556.mts
 - test128.mts
 - test159.mts
@@ -561,16 +561,16 @@
 - test197.mts
 - test210.mts
 - test211.mts
-- native-mobile-document.test.mjs
+- with
 - test227.mts
 - test232.mts
 - test238.mts
 - with
 - messung-grosse-arbeitsbereiche.mts
 - test259.mts
-- test278.mts
+- redion-mcp-cloud-runtime.mts
 - test280.mts
-- Produktwelten und Lebensbereiche
+- Store
 - test284.mts
 - test288.mts
 - test314.mts
@@ -580,7 +580,7 @@
 - test334.mts
 - test385.mts
 - Das `.redion`-Format
-- test437.mts
+- red-bit-mcp-tools.ts
 - test501.mts
 - test502.mts
 - test504.mts
@@ -597,44 +597,44 @@
 - test540.mts
 - 2. Tastenkürzel für Windows
 - test545.mts
-- test551.mts
+- steps
 - cloud-mcp-runtime.yml
 - test254.mts
 - test629.mts
 - live-sync
-- test90.mts
+- red-bit-server-permissions.yml
 - e
 - formen.ts
 - tsconfig.bauen.json
-- VisualArtifacts
+- response-frames.mts
 - Teil II — Wie ich arbeite, und warum so
 - test281.mts
 - 52. TypeScript-Ziel und Code-Stil  **[Richtwert]**
 - Redion Plattform-Audit — der Bestand vor dem ersten GFX-Schritt
 - test300.mts
-- test429.mts
+- String
 - test542.mts
-- test430.mts
+- redion
 - Auftrag 01 — Das Menüband wird ruhig
 - J · Abgleich, Anhänge, Stücke
 - test527.mts
 - test528.mts
 - test123.mts
-- pr207-launcher.test.mjs
-- ja
+- test103.mts
+- AFFINE-GESAMTABGLEICH.md
 - useModal.ts
 - test554.mts
-- K · Import, Export, .redion, Sicherung
+- E123 · Der Wettlauf beim Zurückholen — abgelöste Arbeit muss abwartbar sein
 - RedionNativeDock
 - mitte
-- ea
+- RedAndroidClient
 - Teil III — Die Tage
 - estimate.ts
 - orb/geometry.ts
 - zustandsknopf.ts
 - sw.js
 - Automationen und Knöpfe — die vollständige Referenz
-- test639.mts
+- red-windows-sync-keys.cts
 - server/package.json
 - fassungen.ts
 - rechenweg.ts
@@ -646,11 +646,11 @@
 - lader.ts
 - ordnerkarte.ts
 - segment.ts
-- Drei Prüfläufe im selben Zug
+- OrbGriff
 - lies
 - p
 - ts-glob-pfad.test.mjs
-- ge
+- RED ION – gemeinsamer Master-Auftrag
 - gfx/shapes.ts
 - D · PDF-Schreibstudio und Ink
 - stroke.ts
@@ -664,7 +664,7 @@
 - context.ts
 - ki.ts
 - drucker.ts
-- kacheln.ts
+- Kachel
 - merkzeichen.ts
 - staffelei.ts
 - zustand.ts
@@ -682,9 +682,9 @@
 - sanitize.ts
 - schalter.ts
 - verlauf.ts
-- register/befehle.ts
+- Befehl
 - fachzeichen.ts
-- Die schärfere Prüfung ist die Datei, nicht der Bildschirm
+- steps
 - Den Redion-Server einrichten
 - tasten.ts
 - register/werkzeuge.ts
@@ -701,7 +701,7 @@
 - relais-kern.js
 - relais-vorlagen.js
 - relais-werkstatt.js
-- schaltplan.js
+- redion-mcp-cloud-page-tools.mts
 - schaltplan-pruefung.js
 - zeichenflaeche.js
 - chronik.js
@@ -736,7 +736,7 @@
 - aufgaben.js
 - formelheft.js
 - lernbilder.js
-- simulation.js
+- RedNativeClient
 - skizzen.js
 - elektro/start.js
 - ansicht/menue.js
@@ -804,7 +804,7 @@
 - colors.js
 - date.js
 - ids.js
-- objects.js
+- helpers/objects.js
 - plural.js
 - reporter.js
 - throttle.js
@@ -813,7 +813,7 @@
 - validierung.js
 - vergleich.js
 - zipdetails.js
-- ink/geometry.js
+- visual-blocks.ts
 - ink/shapes.js
 - stroke.js
 - thumbnail.js
@@ -1018,7 +1018,7 @@
 - colors.ts
 - date.ts
 - ids.ts
-- objects.ts
+- helpers/objects.ts
 - plural.ts
 - sicherheit.ts
 - spaltentyp.ts
@@ -1067,11 +1067,11 @@
 - eigenschaften.ts
 - einstellungen.ts
 - formeln.ts
-- module.ts
+- Bereich
 - seitenansichten.ts
 - symbole.ts
 - textstile.ts
-- verbindungen.ts
+- Verbindung
 - vorlagen.ts
 - backstage.ts
 - context-rail.ts
@@ -1108,9 +1108,9 @@
 - htmlDateien
 - inselDateien
 - srcDateien
-- .appendChild
 - UNIX_SCRIPT
 - WINDOWS_CSHARP
+- fachzeichen.js
 - RED Ion Cloud-MCP · Gratis-Betrieb und aktueller Nachweis
 - ordnerstruktur.mts
 - test654.mts
@@ -1119,20 +1119,19 @@
 - Das Aussehen des Tabellenblocks
 - Excel in Redion — was schon geht, was fehlt, was zuerst kommt
 - Redion UI-Komponenten — Bestandsaufnahme und Plan
-- Was Notion nicht kann
+- oauth.ts
 - E613 — Die Chronik kommt erst, wenn jemand sie öffnet (und die Decke bekommt ihre Begründung)
-- test651.mts
+- org.junit.Test
 - Die zwei Richtungen: holen und hochladen
 - 53. Code-Sprache und TypeScript  **[hart]**
 - 2. Phasen
-- Die Prüfläufe
 - Teil III — Daten, und warum sie das Wichtigste sind
-- esc
+- 30. Tests / Prüfungen  **[hart]**
 - Animationen und KI-Eingabe — 10. September 2026
 - Blocktypen — die Inventur
 - test553.mts
-- Ni
-- Zs
+- native-layout.test.mts
+- createCloudActions
 - test265.mts
 - Die vier Werkzeugleisten — das „Vorher" für W6
 - Codex-Übergabe: Redion-Zeichenstudio nach Goodnotes-Referenzen
@@ -1147,7 +1146,7 @@
 - Teil X — Wie gearbeitet wird
 - Die CSS-Namensräume von Redion
 - GitHub Actions: Fehlschläge ohne sichtbare Testschritte (8. November 2026)
-- A · Editor und Blockmodell
+- Purpose
 - F · Schaltplan, Fachzeichen, Elektro
 - E · Präsentationen / Folien
 - G · Gemeinsame räumliche Infrastruktur
@@ -1157,26 +1156,27 @@
 - RED Ion · Issues und Entwicklungsplan 2026
 - Redion iPhone ↔ Windows – Startprüfung ohne Datenrisiko
 - Mittlere Priorität
-- test205.mts
+- ref_node_assert
 - le
 - RED ION – iPhone UI: gezielter Layout-Fix (21.11.2026)
 - C · Gedankenkarte (Mindmap)
 - RED ION · OAuth-/MCP-Reparatur für ChatGPT
-- 5. Die Systeme A bis K — je die sieben Fragen des Auftrags
+- RedNativeIdentity.swift
 - 1. Datenbanken und Ansichten
 - Redion Workspace – Bestandsaufnahme und Umsetzungsplan
 - E639 — Die Pille wird eine Linse
 - E614 — Die Tafel als Behälter, und das Wort unter dem Zeichen (W2 + W3)
-- .load
+- RedionShareViewController
 - E408–E414 — Der Schimmer und die dreizehn Ansichten (5. September 2026)
 - SceneDelegate
 - Hohe Priorität
 - test645.mts
+- RedionNativeLibraryActions
 - UIKit
 - Teil II — Wie es gebaut ist
 - Die hundert Elektro-Punkte — Stand mit Belegen
 - Redion auf iPhone und Windows – Integrationsstand
-- 2. Die räumlichen Systeme — Priorität 1
+- red-store.ts
 - RedionPrivacyShield
 - redion-component-smith
 - redion-data-guardian
@@ -1196,8 +1196,8 @@
 - Redion iPhone – Export-Bestätigung und mobiles PDF-Menü
 - Redion iPhone – Schnellaktionen direkt am Appsymbol
 - iPhone ↔ Windows: erster eigener Redion-Sync-Server
-- Redion Windows – GitHub-Ordner automatisch übernehmen
 - Redion als echte Windows-Desktop-App
+- RED SDK – private app identity and ecosystem services
 - E103 · Ein PDF wird zu Seiten, auf die man schreiben kann
 - E611 — Das Auge sitzt an jedem Ordner, nicht nur im Regal
 - E195 · Das ganze Heft, und warum der Abschnitt seine Zeilen selbst trägt
@@ -1227,7 +1227,7 @@
 - Redion iPhone: Externe Links im nativen Safari-Fenster
 - Redion – Plattformstrategie macOS, Windows und iPhone
 - RED ION Live Sync – MCP → iPhone/Windows (23.11.2026)
-- Redion Windows – automatische, signierte Updates
+- Die Ansichten eines Dokuments — AFFiNEs zwei, Redions zwei, und die dritte
 - Workspace 2.0 — Bibliothek und Prüfbericht vom 24. Oktober 2026
 - Redion Workspace 2.0 – Seiteneditor: Sichtbare Werkzeuge
 - Redion Workspace 2.0 – Mobile Navigation: Zielvorschau
@@ -1253,8 +1253,10 @@
 - §57 · Wo die Leiste wirklich stand (E619/E620, 19. September 2026)
 - Die wandernde Linse — 20. September 2026 (E639)
 - test279.mts
+- RedNativeError
 - test541.mts
 - test646.mts
+- RedionWidgetEntry
 - li
 - Ir
 - 2026-09-08 · Dienstag — Der lange Tag: Formelheft, Stift-Dossier, Adern, Flüssigkeit, Leiste — und ein Killer
@@ -1280,7 +1282,7 @@
 - 2026-10-13 · Dienstag — Ein „ja“ für zwei Fragen: test274 mit Grund in seiner Ausnahmeliste, main auf den Stand der vier Antworten — und die Zielleiste im Bau
 - 2026-11-16 · Montag — Windows-Stiftstudio und Freihand im Stromkreis
 - 2026-11-18 · Mittwoch — RED Ion als freigegebene ChatGPT-Live-Steuerung
-- release-signed.mjs
+- RedionQuickWidget
 - Redion Agenten-Start
 - Redion-Animationen
 - Redion-Animationen
@@ -1298,7 +1300,7 @@
 - iOS-Systemintegrationen: archivierte Prüfberichte
 - Nachtrag — Abschnitt 7 B 5 (15. September 2026)
 - Nachtrag — Abschnitt 7 B 2 und der Rest von 7 C 2 (15. September 2026)
-- Redion iPhone: Capacitor-8-SPM-Vorprüfung vor nativer Installation
+- mcp-connector-vertrag.mts
 - Redion iPhone App 2.0 – UIKit-Statusleiste beim App-Wechsel
 - Redion iPhone 2.0 – sichtbaren Ausschnitt bei App-Rückkehr aktualisieren
 - RED Ion · ChatGPT-Live-Steuerung (E791)
@@ -1321,25 +1323,29 @@
 - E646 — Die Fläche wandert auch dann, wenn der Hauptfaden arbeitet
 - E651 — Ein Schalter, der Sicherheit verspricht und nicht gelesen wird
 - E188 · Ein Formelheft, das offen bleibt, während man zeichnet
-- E578 — Lesen heisst lesen. Auch mit der Tastatur, auch mit der Maus
+- RedionAffineHost
 - E171 · Eine Datei, die noch jemand zeigt, darf nicht mitgelöscht werden (L43)
 - E159 · Ein schwarzer Schatten auf schwarzem Grund (L58)
 - E162 · „Karten: 3, Lernstand 67 %" — für eine Prüfung ohne eine einzige Karte (L49)
 - E163 · Zwanzig bewertete Aufgaben, weg mit einem Klick (L49)
 - E603 — Die Ordnerkarte verwandelt sich nicht mehr unter der Maus
-- E626 — Bereiche bleiben getrennt, und jetzt weiss es jemand
+- base64url
 - E606 — Das Schreibfeld hält mehrere Formate
 - E588 — Die Tastatur schiebt das Dock nicht weg
 - E156 · Am Telefon fehlten die Ränder — an drei Stellen
 - E147 · Die Suche findet Dateinamen und Quellenangaben — und beide Suchen dieselben
-- FormulaErrorCode
+- red-bit-contract.mts
 - E734 — Lernkarten, die nachgerechnet werden — und eine Lernansicht, die keinen Stil hatte
 - L253 · Was der Elektro-Bogen nach der Übernahme offen lässt — 11. Oktober 2026
 - messungen.md
 - §58 · Die Strichprobe, die Kachel und der Radierer (E622–E624, 19. September 2026)
+- compilerOptions
+- schematic-undo.ts
+- red-native-apple.yml
+- red-sdk/package.json
 - bi
 - 2026-09-12 · Samstag — Redurs CSS-Sammlung, dann Office: fünf Bögen Animation, vier Bögen Word und PowerPoint — und zwei eigene Fehler
-- 2026-09-13 · Sonntag — Zwei Bögen am PowerPoint-Einleser: die Drehung, und kein zweiter Zeichner
+- RedAndroidShare
 - 2026-09-28 · Montag — Sechs Zweige in der Nacht, zusammengeführt bis zum Mittag — und fünf neue, bis das Wochenlimit alles anhielt
 - 2026-10-31 · Samstag — Erste Welle für den täglichen Gebrauch
 - 2026-11-15 · Sonntag — Der Schalter zeigt, wie er steht
@@ -1357,7 +1363,7 @@
 - Redion & eigenes UI-Kit: TypeScript-Prüfung unter Windows 11
 - Redion – sicherer Sync-Server in der nativen Windows-App
 - Redion – lokale Testauswertung (7. November 2026)
-- 13. Was davon unsere App anders macht
+- ablageD1
 - E599 — Der Feinschliff am freien Text
 - E136 · Drei Dinge, die dastanden und nicht funktionierten
 - E633 — Nur Tokens, die es gibt
@@ -1375,7 +1381,7 @@
 - E581 — Was Bedienung ist, gehört auf kein Papier
 - E649 — Ein `<svg>` ist kein `HTMLElement`, und `fokus.ts` wusste das
 - E116 · Der Weg daneben: zweimal geklickt, abgebrochen, lange gewartet
-- E181 · Dieselbe Frage, zwei Antworten (L50, L21, L30)
+- erstelle
 - E180 · Was die Ansicht verschweigt (L22)
 - E620 — Die Leiste wandert am Griff, und «unten» ist keine zwei Pixel mehr
 - E149 · Lernpfad und Arbeitssicht, endlich festgehalten
@@ -1396,7 +1402,7 @@
 - E152 · Die unverteilte Aufgabe war für niemanden da (§41)
 - E170 · Der Weg zu einer Blockart ist nicht sie selbst — der Rest von L41
 - E182 · Der Knopf, der den Export kennt (L26)
-- E575 — Was aufgeht, geht zu; was gleich bleibt, bleibt stehen
+- insertBefore
 - E590 — Drei rote Läufe, und einer davon war ein echter Fehler
 - E592 — Die Originaldatei geht unverändert wieder heraus (Bogen O5)
 - E601 — Das Auge sass auf dem Reiter
@@ -1415,14 +1421,15 @@
 - Die sechs Marken-Decken, nachgemessen — 19. September 2026 (E637)
 - test124.mts
 - Vorgaben — der Code, den Redur geschickt hat
-- pdf-lib/laden.ts
+- TestKeyBackend
+- PdfKopieDokument
 - 2026-09-07 · Montag — Der GoodNotes-Auftrag beginnt
 - Redion – Versionen und Änderungen
 - .agents/skills/redion-macos-desktop/SKILL.md
 - Die Werkzeugtafel (W1 … W6)
-- Teil I — Was Redion ist
+- RED Bit – separate Server-Lesefreigabe (Pilot)
 - Teil IX — Sicherheit ausserhalb des Browsers
-- Agenten-Workflow – Redion
+- Nacharbeit zur Master-Abnahme
 - Open-Source-Funktionen in RED ION
 - 3. Filter, Sortieren, Gruppieren
 - E137 · Drei Wege, die nach dem Start nicht mehr stimmten
@@ -1505,6 +1512,7 @@
 - Nachtrag — Abschnitt 7 B 7 und der Rest von 7 C 1 (15. September 2026)
 - Nachtrag — Abschnitt 7 C 1, der Rest (15. September 2026)
 - Nachtrag — Abschnitt 7 C 2, Grössenteil (15. September 2026)
+- RED Studio Desktop
 - 10. Hinein und heraus
 - 2. Formeln
 - P
@@ -1525,12 +1533,13 @@
 - E631 — Der Quelltext wird als Code gelesen, nicht als Prosa
 - E656 — Die KI bearbeitet Text, und das Alte bleibt holbar
 - ViewLayout
-- E711 — Die Suche wächst aus der Kapsel, die Meldungen stapeln sich: die Szenen 07 und 08 aus „Liquid Glass"
+- test602.mts
 - rgb
 - Phase 7 · Spreadsheet-MVP
 - Die Visionskarte · 28. August 2026
 - E419–E427 — Die dreizehn Ansichten, angesehen statt gelesen (5. September 2026)
-- Was dieser Tag über das Arbeiten gesagt hat
+- createRedLocalSearch
+- RedAndroidStore
 - 19. Zwei rote Wächter, und kein Fehler dahinter
 - 20. September 2026 — Der erste Ernstfall des Sweep-Werkzeugs (E662, `test553`)
 - 20. September 2026 — Die Lückenliste über sich selbst (E658, `test549`)
@@ -1550,7 +1559,7 @@
 - InkStroke
 - Store
 - PDF-STUDIO-2.md
-- RED-ION-MCP-ARCHITEKTUR.md
+- README.md
 - RED-ION-MCP-SICHERHEIT.md
 - 3. Der Schutzleiter
 - E659 — Die Doku zählt, was da ist
@@ -1573,6 +1582,9 @@
 - 25. September 2026 — Und eine Unterseite? Kennung weg, Fassungen weg, Favorit tot (Bogen 2, L212 Punkt 2)
 - §81 · Suche und Meldungen: Aufgehen, Staffel, gleitende Marke, Stapel, Fächer (E711, 28. September 2026)
 - §96 · Der Kopf: drei Türen, das Gestirn und die Lage der Suche (E727, E728, 6. Oktober 2026)
+- canvas.test.mts
+- test205.mts
+- visual-capture.cts
 - gleich
 - schematico-import.js
 - 01-sparkle-generate-site/notizen.md
@@ -1628,119 +1640,202 @@
 - io
 - ink.js
 - schematico-import.ts
+- RED ION V07 – MCP-Connector-Abgleich (23. November 2026)
+- incoming-share.test.mjs
+- test113.mts
+- test273.mts
+- test603.mts
+- aufgabenAus
+- test78.mts
+- test79.mts
+- RedAndroidSyncKeyBackend
+- redion
+- red-storage-check.test.mts
+- TypeScript-Migration
+- Ziel
+- DeleteButton
+- SearchBar
+- .urlSession
+- native-file-export.mjs
+- test313.mts
+- test465.mts
+- istVoll
+- red-windows-sync-keys-smoke.cts
+- workspace-editor.mts
+- RED ION
+- Entscheidungen aus dem Bau
+- steps
+- native-documents.mts
+- test479.mts
+- RedNativeIdentityTests
+- nvidia.cts
+- home-server.yml
+- AFFiNE Agent 1 – Editor
+- RED Ecosystem – Integrations- und Abnahmevertrag (Agent 05)
+- test127.mts
+- test220.mts
+- test524.mts
+- red-update-rehearsal.sh
+- elektro/batterie-labor-kern.js
+- 55. Bilder machen, nicht nur Code lesen  **[hart im Kern]**
+- backup.sh
+- RED Ion · Visual MCP im Windows-Quellstand
+- ohneKommentareGenau
+- native-export-feedback.test.mjs
+- native-safari-links.test.mjs
+- test195.mts
+- test250.mts
+- test253.mts
+- test255.mts
+- test543.mts
+- test544.mts
+- test547.mts
+- test555.mts
+- ui-motion-check.mts
+- Teil IV — Was im Browser läuft
+- Teil VII — Was aufgeschrieben wird
+- RED SDK – Integrationsplan für das Ökosystem
+- RED ION – 30 Verbesserungen: Umsetzung und Abnahme
+- createElement
+- 5. Der Radierer
+- vollInZeilen
+- handlung
+- test648.mts
+- jt
+- 2026-09-10 · Donnerstag — Ein einziger Push von Redur — die Bewegungsschicht kommt von aussen
+- rehearse-update.sh
+- update.sh
+- private-api
+- on
+- createRedIdClient
+- recovery-reset.sh
+- verify-backup.sh
+- E132 · Vierzigtausend Zeilen, die der Browser nie gesehen hat
+- TestStyle
+- Native Android RED ID
+- inspector.ts
+- gfx/objects.ts
+- PackageDescription
+- knoten
+- affine.js
+- exchange.js
+- inspector.js
+- affine.ts
+- exchange.ts
+- yamlUnter
 
 ## God Nodes (most connected - your core abstractions)
-1. `Entscheidungen aus der Funktionsplanung` - 640 edges
-2. `playwright` - 557 edges
+1. `Entscheidungen aus der Funktionsplanung` - 653 edges
+2. `playwright` - 569 edges
 3. `PROBLEME.md — was schiefging und wie es gelöst wurde` - 152 edges
 4. `Geprüft` - 140 edges
 5. `Teil III — Die Messungen vom 15. September 2026, zweiter Tag` - 136 edges
 6. `Weitere offene Lücken · in der Reihenfolge ihres Fundes` - 96 edges
 7. `E203 · Und die Schale selbst — sechzehn Emoji, die kein Bild je zeigte` - 95 edges
 8. `i()` - 81 edges
-9. `cx()` - 75 edges
-10. `n()` - 44 edges
+9. `cx()` - 76 edges
+10. `openHomeServer()` - 72 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Kleinster nächster Schritt (Vorschlag des Lesers)` --references--> `abgleichen()`  [INFERRED]
   doku/karte/sync.md → dienststand.mts
+- `6. Datenrisiken — gesammelt und nach §46 geordnet` --references--> `abgleichen()`  [INFERRED]
+  doku/REDION-PLATTFORM-AUDIT.md → dienststand.mts
 - `E710 · Die Fragen im Fenster des Touch Kits — was danach kommt` --references--> `useModal()`  [INFERRED]
   AUFGABEN.md → fremd/touch/overlay/useModal.ts
 - `Ein Denkfehler, den der Prüflauf fand` --references--> `bandAuf()`  [INFERRED]
   ENTSCHEIDUNGEN.md → pruefungen/lauf/test248.mts
 - `Ein Denkfehler, den der Prüflauf fand` --references--> `kalender()`  [INFERRED]
   ENTSCHEIDUNGEN.md → pruefungen/lauf/test335.mts
-- `Ein Denkfehler, den der Prüflauf fand` --references--> `termin()`  [INFERRED]
-  ENTSCHEIDUNGEN.md → pruefungen/lauf/test335.mts
 
 ## Import Cycles
 - 2-file cycle: `server/dateien.ts -> server/kern.ts -> server/dateien.ts`
 
-## Communities (1663 total, 605 thin omitted)
+## Communities (1762 total, 633 thin omitted)
 
-### Community 0 - "ref_node_path"
+### Community 0 - "playwright"
 Cohesion: 0.01
-Nodes (59): jsFehler, WURZEL, WURZEL, Spalte, WURZEL, Spalte, WURZEL, WURZEL (+51 more)
+Nodes (57): jsFehler, WURZEL, WURZEL, Spalte, WURZEL, Spalte, WURZEL, WURZEL (+49 more)
 
 ### Community 1 - "react.js"
-Cohesion: 0.04
-Nodes (96): ah(), ai(), ap(), Ar(), bh(), Bi(), bn(), Br() (+88 more)
+Cohesion: 0.03
+Nodes (112): ah(), ap(), Ar(), bh(), Bi(), Br(), bu(), ch() (+104 more)
 
 ### Community 2 - "types/index.ts"
-Cohesion: 0.11
-Nodes (32): E29 · Der Tabellenblock — was er ist und was er bewusst nicht ist, Phase 7a · Der Tabellenkern ohne Oberfläche · **erledigt**, CsvDialect, EnglishExcelFunctionName, EXCEL_SYNTAX_ACCEPTED, ExcelAliasMap, ExcelErrorCode, ExcelExportOptions (+24 more)
+Cohesion: 0.06
+Nodes (59): E29 · Der Tabellenblock — was er ist und was er bewusst nicht ist, E31 · Ein strenger Modus für die Formelmaschine, ~~5a — `spreadsheet.ts`, `formula.ts` und `excel.ts`~~ · erledigt, Phase 5 · Erste TypeScript-Typen · ◐ **grösstenteils erledigt**, Phase 7a · Der Tabellenkern ohne Oberfläche · **erledigt**, MetaEntry, StoreName, ParentTable (+51 more)
 
-### Community 3 - "ref_node_path"
+### Community 3 - "ref_node_http"
 Cohesion: 0.02
-Nodes (103): behaelter(), cssMitImports(), html, kb, lies(), s, schreiben, dateien (+95 more)
+Nodes (68): ERLAUBT, Band, server, TYP, WURZEL, fehler, server, TYP (+60 more)
 
 ### Community 4 - "test87.mts"
 Cohesion: 0.03
 Nodes (65): ablageJs, alleDateien(), alleQuellen, anders, aufloesen(), BASIS, bereich, doppelt (+57 more)
 
-### Community 5 - "touch/index.ts"
-Cohesion: 0.09
-Nodes (37): Badge(), BadgeAnchor(), BadgeAnchorProps, BadgeProps, BadgeTone, formatBadgeCount(), Pop, Phase (+29 more)
+### Community 5 - "TabBar.tsx"
+Cohesion: 0.08
+Nodes (30): Badge(), BadgeAnchor(), BadgeAnchorProps, BadgeProps, BadgeTone, formatBadgeCount(), Pop, Drag (+22 more)
 
 ### Community 6 - "test610.mts"
 Cohesion: 0.05
-Nodes (61): ablaufDateien, aktionen, aktionsDatei(), aktionsDateien, alleLaeufe, andereAufrufe, Aufgabe, aufgaben (+53 more)
+Nodes (37): ablaufDateien, aktionen, aktionsDateien, alleLaeufe, Aufgabe, aufgaben, AUFRUF, AUFRUFE (+29 more)
 
 ### Community 7 - "RedionWidgets.swift"
-Cohesion: 0.05
-Nodes (42): Anpassung an die gezeigten iPhone-Konzeptbilder, Bewusst noch nicht unterstützt, Gewünschter Ablauf, Native Architektur und Sicherheitsgrenzen, Redion iPhone – „Teilen → Redion“ und Startbildschirm-Widgets, Verifikation, Wichtige Build-Freigabe: noch Preview, RedionDestination (+34 more)
+Cohesion: 0.11
+Nodes (21): RedionDestination, RedionDestinationTile, .body, .icon, .url, RedionOrbitBackdrop, .body, .position (+13 more)
 
-### Community 8 - "S"
-Cohesion: 0.18
-Nodes (22): ae(), am(), bm(), ce(), E(), ee(), hn(), im() (+14 more)
+### Community 8 - "home-server.ts"
+Cohesion: 0.04
+Nodes (78): alsAntwort(), createLocalAiGateway(), parseLocalAiModels(), openHomeBlobs(), file(), missing(), allowed(), escape() (+70 more)
 
 ### Community 9 - "i"
-Cohesion: 0.10
-Nodes (62): a(), ac(), as(), s(), bs(), c(), _c(), cc() (+54 more)
+Cohesion: 0.09
+Nodes (69): a(), ac(), ae(), as(), bc(), bs(), c(), _c() (+61 more)
 
-### Community 10 - "Glyph"
-Cohesion: 0.06
-Nodes (52): ActionButton(), ButtonProps, ButtonShape, ButtonSize, IconButtonProps, FilterChip(), FilterChipProps, plainText() (+44 more)
+### Community 10 - "cx"
+Cohesion: 0.04
+Nodes (96): E721 — Ein Menü je Ding: Rechtsklick, „…", Tastatur und langes Drücken aus EINER Quelle, ActionButton(), ActionSheet(), ActionSheetAction, ActionSheetProps, Button(), ButtonProps, ButtonShape (+88 more)
 
 ### Community 11 - "test597.mts"
 Cohesion: 0.03
 Nodes (50): Auf, Bestand, entfOpfer, f7, fachDa, fehler, heft2, heftDa (+42 more)
 
-### Community 12 - "cx"
-Cohesion: 0.09
-Nodes (39): ActionSheet(), ActionSheetAction, ActionSheetProps, Dialog(), DialogAction, DialogButton(), DialogProps, ContextMenu() (+31 more)
+### Community 12 - "Skeleton.tsx"
+Cohesion: 0.28
+Nodes (8): cssLength(), Skeleton(), SkeletonGroup(), SkeletonGroupProps, skeletonLineWidths(), SkeletonProps, SkeletonText(), SkeletonTextProps
 
 ### Community 13 - "_l"
-Cohesion: 0.07
-Nodes (51): Datenbank, ca(), Aa(), al(), At(), bc(), da(), ds() (+43 more)
+Cohesion: 0.06
+Nodes (66): Datenbank, ca(), Aa(), al(), am(), At(), ba(), Be() (+58 more)
 
 ### Community 14 - "NavigationStack.tsx"
-Cohesion: 0.10
-Nodes (20): resolveSwipeBack(), SWIPE_BACK_EDGE, swipeBackFrame(), Action, Entry, Motion, NavigationStack(), NavigationStackProps (+12 more)
+Cohesion: 0.07
+Nodes (36): resolveSwipeBack(), SWIPE_BACK_EDGE, swipeBackFrame(), Action, Entry, Motion, NavigationStack(), clearFade() (+28 more)
 
 ### Community 15 - "pruefserver.ts"
-Cohesion: 0.09
-Nodes (36): E33 · Anhänge in der Wolke — Metadaten in D1, Bytes in R2, AUTH, RufOpt, verstoesse, ablageSpeicher(), blobsR2(), blobsSpeicher(), SCHLUESSEL (+28 more)
+Cohesion: 0.06
+Nodes (35): E33 · Anhänge in der Wolke — Metadaten in D1, Bytes in R2, AUTH, RufOpt, verstoesse, ablageSpeicher(), schluesselVon(), blobsR2(), blobsSpeicher() (+27 more)
 
-### Community 16 - "ref_node_test"
-Cohesion: 0.03
-Nodes (77): config, ignore, root, workflow, codemagic, root, scene, shortcuts (+69 more)
+### Community 16 - "redion-mcp-cloud-route.mts"
+Cohesion: 0.05
+Nodes (34): cloudFixture(), hidden(), fixture(), authorize(), rpc(), fixture(), createHomeMcpHub(), MCP_HUB_ROUTES (+26 more)
 
 ### Community 17 - "cloud-router.ts"
-Cohesion: 0.08
-Nodes (48): begrenztLesen(), ERLAUBT, onRequest(), passt(), rueckKopf(), ablageD1(), alsAntwort(), geplant() (+40 more)
+Cohesion: 0.06
+Nodes (51): begrenztLesen(), ERLAUBT, onRequest(), kopfZurueck(), passt(), rueckKopf(), grosseAnfrage, ignore (+43 more)
 
-### Community 18 - "test635.mts"
-Cohesion: 0.04
-Nodes (28): harness(), readFunction(), root, typescript@^5.9.3, context, math, source, code (+20 more)
+### Community 18 - "test651.mts"
+Cohesion: 0.03
+Nodes (49): harness(), readFunction(), root, api, source, assert, context, fs (+41 more)
 
 ### Community 20 - "test578.mts"
 Cohesion: 0.04
 Nodes (37): AUSGABEN, Befund, bestand, bloecke, buendel, css, einzel, glas (+29 more)
 
-### Community 21 - "kennung"
-Cohesion: 0.02
-Nodes (79): E702 — Flüssige Bewegung: die Federn des Touch Kits in Redions eigener Schale, grab, machToken(), original, zurueck, alles, fehler, machToken() (+71 more)
+### Community 21 - "abdruck"
+Cohesion: 0.03
+Nodes (54): grab, machToken(), original, zurueck, alles, fehler, machToken(), REPO (+46 more)
 
 ### Community 22 - "test431.mts"
 Cohesion: 0.10
@@ -1751,40 +1846,40 @@ Cohesion: 0.22
 Nodes (8): assert, fs, main, path, prepare, root, test, updater
 
 ### Community 24 - "native-sicherung.ts"
-Cohesion: 0.05
-Nodes (24): createIosShareInbox(), createIosShareReadiness(), shareBlockIds(), root, harness(), validIncomingShare(), createNativeDocumentInbox(), receive() (+16 more)
+Cohesion: 0.21
+Nodes (5): createIosShareReadiness(), exportAttachment(), receive(), saveBackup(), saveFile
 
 ### Community 25 - "test366.mts"
-Cohesion: 0.06
-Nodes (33): altEinzeln, dgA, dgB, dOhne, doppelt, durch, echt, einzeln() (+25 more)
+Cohesion: 0.05
+Nodes (35): altEinzeln, dgA, dgB, dOhne, doppelt, durch, echt, einzeln() (+27 more)
 
 ### Community 26 - "live.test.mts"
 Cohesion: 0.08
-Nodes (30): compareWindowsWeb(), expectedWebFiles(), build, classifyChange(), marker, fs, path, readRevision() (+22 more)
+Nodes (33): compareWindowsWeb(), expectedWebFiles(), build, classifyChange(), marker, fs, path, readRevision() (+25 more)
 
 ### Community 27 - "ref_node_child_process"
 Cohesion: 0.04
-Nodes (36): sources, packaged, powershell, root, scratch, dienst, fehlerstrom, gleich() (+28 more)
+Nodes (45): packaged, powershell, root, scratch, dienst, fehlerstrom, gleich(), leerOrdner (+37 more)
 
 ### Community 28 - "test109.mts"
 Cohesion: 0.05
 Nodes (36): ablauf, alleDateien(), alles, bekannt, bewiesen(), BUENDEL, Buendel, BuendelEintrag (+28 more)
 
 ### Community 29 - "test579.mts"
-Cohesion: 0.05
-Nodes (25): alleFehler, ALLEIN, f1, f10, f11, f6, f9, geholt1 (+17 more)
+Cohesion: 0.07
+Nodes (19): alleFehler, ALLEIN, f1, f10, f11, f6, f9, geholt1 (+11 more)
 
 ### Community 30 - "test611.mts"
 Cohesion: 0.05
-Nodes (21): aufrufeAbAnfassen, aufrufeImZug, aufrufeLos, downloads, einzeln, fehler, fingerBei, geaendertA (+13 more)
+Nodes (20): aufrufeAbAnfassen, aufrufeImZug, aufrufeLos, downloads, einzeln, fehler, fingerBei, geaendertA (+12 more)
 
 ### Community 31 - "ref_node_module"
 Cohesion: 0.03
-Nodes (45): { chromium }, REPO, require, { chromium }, fehler, require, WURZEL, { chromium } (+37 more)
+Nodes (54): { chromium }, REPO, require, { chromium }, fehler, require, WURZEL, { chromium } (+46 more)
 
-### Community 32 - "touch/index.ts"
+### Community 32 - "Card.tsx"
 Cohesion: 0.08
-Nodes (37): ButtonVariant, Card(), CARD_TILT_MAX, CardMedia, CardProps, CardTilt, cardTilt(), CardVariant (+29 more)
+Nodes (31): Card(), CARD_TILT_MAX, CardMedia, CardProps, CardTilt, cardTilt(), CardVariant, clampUnit() (+23 more)
 
 ### Community 33 - "test353.mts"
 Cohesion: 0.06
@@ -1792,7 +1887,7 @@ Nodes (33): bauen, e1, e2, e3, e3p, e4, echt, fehler (+25 more)
 
 ### Community 34 - "karte.mts"
 Cohesion: 0.08
-Nodes (33): backEdges, byKey, checkOnly, Core, coreEdges, coreNames, coreNote(), dupEdges (+25 more)
+Nodes (34): backEdges, byKey, checkOnly, Core, coreEdges, coreNames, coreNote(), dupEdges (+26 more)
 
 ### Community 35 - "benannte.mts"
 Cohesion: 0.07
@@ -1800,23 +1895,23 @@ Nodes (29): BEKANNT, Fund, funde, proDatei, roh, schreiben, Fund, funde (+21 mor
 
 ### Community 36 - "test342.mts"
 Cohesion: 0.06
-Nodes (29): anhang, Baum, bilder, BIN, crc32(), CRC_TAB, einzel, ELEKTRO (+21 more)
+Nodes (30): anhang, Baum, bilder, BIN, crc32(), CRC_TAB, einzel, ELEKTRO (+22 more)
 
 ### Community 37 - "NowPlaying.tsx"
 Cohesion: 0.09
-Nodes (33): Button(), IconButton(), artworkProps(), clamp01(), DEFAULT_LABELS, Drag, IDENTITY, NowPlaying() (+25 more)
+Nodes (37): artworkProps(), clamp01(), DEFAULT_LABELS, IDENTITY, NowPlaying(), clearMini(), endDrag(), finishCollapse() (+29 more)
 
 ### Community 38 - "Glass.tsx"
-Cohesion: 0.08
-Nodes (39): E703 — Glas, wo es passt: die Docks werden Glas, ein Schalter macht alles deckend, und die Bilder zeigen endlich echte Unschärfe, bakeGlassField(), corner(), GlassFieldOptions, roundedRectDistance(), filterPadding(), glassFilterMarkup(), GlassFilterOptions (+31 more)
+Cohesion: 0.06
+Nodes (45): E703 — Glas, wo es passt: die Docks werden Glas, ein Schalter macht alles deckend, und die Bilder zeigen endlich echte Unschärfe, bakeGlassField(), corner(), GlassFieldOptions, roundedRectDistance(), filterPadding(), glassFilterMarkup(), GlassFilterOptions (+37 more)
 
 ### Community 39 - "ref_node_url"
 Cohesion: 0.04
-Nodes (53): repo, createHomeShortcutRouter(), SHORTCUT_TABS, root, setup(), injectQuickActions(), plistCommands(), SHORTCUTS (+45 more)
+Nodes (51): repo, createHomeShortcutRouter(), SHORTCUT_TABS, root, setup(), root, injectQuickActions(), plistCommands() (+43 more)
 
 ### Community 40 - "test89.mts"
 Cohesion: 0.06
-Nodes (29): a, arten, b, c, cb, dbAlt, frisch, fuell (+21 more)
+Nodes (30): a, arten, b, c, cb, dbAlt, frisch, fuell (+22 more)
 
 ### Community 41 - "steps"
 Cohesion: 0.08
@@ -1831,20 +1926,20 @@ Cohesion: 0.07
 Nodes (21): FL_WZ, grund14(), jsFehler, lage13(), leer(), m14, mitte(), r14 (+13 more)
 
 ### Community 44 - "qd"
-Cohesion: 0.08
-Nodes (42): af(), Bd(), bt(), cf(), co(), $d(), df(), Dt() (+34 more)
+Cohesion: 0.12
+Nodes (28): Bd(), bt(), co(), $d(), Dt(), ef(), Et(), Fd() (+20 more)
 
 ### Community 45 - "test582.mts"
 Cohesion: 0.07
-Nodes (25): E714 — Rot zuerst, vier Inseln: ein Stilblatt ohne `<link>`, ein Wettlauf mit SwiftShader, der Keil als Fläche, vierzehn Werkzeuge, §84 · Rot zuerst, vier Inseln: Stilblatt, Wettlauf, Keil, Werkzeuge (E714, 3. Oktober 2026), blattSeite(), deckkraft(), Dekl, dokument(), farbwert(), gebraucht (+17 more)
+Nodes (26): E714 — Rot zuerst, vier Inseln: ein Stilblatt ohne `<link>`, ein Wettlauf mit SwiftShader, der Keil als Fläche, vierzehn Werkzeuge, §84 · Rot zuerst, vier Inseln: Stilblatt, Wettlauf, Keil, Werkzeuge (E714, 3. Oktober 2026), blattSeite(), deckkraft(), Dekl, dokument(), farbwert(), gebraucht (+18 more)
 
 ### Community 46 - "ji"
-Cohesion: 0.11
-Nodes (37): an(), au(), bu(), cu(), Du(), El(), eu(), Fu() (+29 more)
+Cohesion: 0.14
+Nodes (29): ai(), an(), au(), cu(), eu(), Fu(), gm(), gu() (+21 more)
 
 ### Community 47 - "kern.ts"
 Cohesion: 0.10
-Nodes (64): E35 · Rechte, die wirklich sperren — und Rechte, die wirklich erlauben, E54 · Web Push — und der Stoss trägt nichts, E722 — Fläche: eine Leiste je Arbeitskontext — das Whiteboard im Kasten bringt seine Werkzeuge in die eine Leiste unten, und eine Taste wirkt einmal, Ein Denkfehler, den der Prüflauf fand, Phase F — 54 Pixel statt 240: die Kontextkante, L59, stellen(), cn() (+56 more)
+Nodes (68): Nach E716 · Der Trenner zieht (6. Oktober 2026), E35 · Rechte, die wirklich sperren — und Rechte, die wirklich erlauben, E669 — Die angemeldeten Geräte gibt es jetzt wirklich, E716 — Der Trenner zieht wirklich: die Breite der Navigation wird dort abgeleitet, wo sie geschrieben wird, E76 · Erfolg heisst: es ist passiert, L59, setMeta(), base64AusBytes() (+60 more)
 
 ### Community 48 - "kopfzeilen.ts"
 Cohesion: 0.50
@@ -1855,8 +1950,8 @@ Cohesion: 0.06
 Nodes (30): REDION_WORKSPACE_ROOT, jobs, library, name, runs-on, steps, timeout-minutes, name (+22 more)
 
 ### Community 50 - "test131.mts"
-Cohesion: 0.10
-Nodes (22): E52 · Grenzen für Agenten — und der gefährliche Fall ist der unbeaufsichtigte, ablage, alles, felder, gesendet, gleich(), kopfObj, [kopfT, rumpfT, sigT] (+14 more)
+Cohesion: 0.09
+Nodes (24): E52 · Grenzen für Agenten — und der gefährliche Fall ist der unbeaufsichtigte, ablage, alles, felder, gesendet, gleich(), kopfObj, [kopfT, rumpfT, sigT] (+16 more)
 
 ### Community 51 - "test108.mts"
 Cohesion: 0.06
@@ -1867,12 +1962,12 @@ Cohesion: 0.09
 Nodes (22): allesZu(), Auf, fehler, finger(), fuehren(), GEOMETRIE, hinauf(), KOPF (+14 more)
 
 ### Community 53 - "main.tsx"
-Cohesion: 0.11
-Nodes (24): Toggle(), copyMotion(), copyTheme(), redionTheme(), startThemeMirror(), stopThemeMirror(), RedionDialogProps, Boundary (+16 more)
-
-### Community 54 - "test184.mts"
 Cohesion: 0.08
-Nodes (26): gefuellt(), machGeschuetztesPdf(), md5(), PAD, rc4(), einlesen, fehler, gleich() (+18 more)
+Nodes (31): Toggle(), copyMotion(), copyTheme(), redionTheme(), startThemeMirror(), stopThemeMirror(), haken(), RedionDialog() (+23 more)
+
+### Community 54 - "test186.mts"
+Cohesion: 0.08
+Nodes (27): gefuellt(), machGeschuetztesPdf(), objSchluessel(), md5(), PAD, rc4(), einlesen, fehler (+19 more)
 
 ### Community 55 - "test177.mts"
 Cohesion: 0.07
@@ -1882,12 +1977,8 @@ Nodes (24): abgleich, anders, BESTAND, EINZEL, fehler, gleich(), leser, lizenzPf
 Cohesion: 0.07
 Nodes (26): abstaende, DOPPELT_ERLAUBT, dunkel, fehlendeAbstaende, fehlendeRadien, fehlendeZeiten, fehler, gebraucht (+18 more)
 
-### Community 57 - "native-lifecycle-export.test.mjs"
-Cohesion: 0.11
-Nodes (10): basis64Scheiben(), runde(), startIosNativeFeel(), harness(), createNativeFileExporter(), safeFileName(), mockNative(), nativeHarness() (+2 more)
-
 ### Community 58 - "test185.mts"
-Cohesion: 0.08
+Cohesion: 0.07
 Nodes (27): alsText(), archiv, dateienJson, daten, eintraege, Eintrag, fehlendeBytes, fehler (+19 more)
 
 ### Community 59 - "test247.mts"
@@ -1900,34 +1991,34 @@ Nodes (13): alsWerkzeug, args, bericht(), MERK, nummern, nurRot, nurStand, offen
 
 ### Community 61 - "test625.mts"
 Cohesion: 0.08
-Nodes (12): Auf, bild(), fehler, gleich(), normal(), p(), plan(), planText() (+4 more)
+Nodes (14): Auf, bild(), dsResize, fehler, gleich(), normal(), p(), plan() (+6 more)
 
 ### Community 62 - "main.cjs"
-Cohesion: 0.13
-Nodes (12): { app, BrowserWindow, Menu, protocol, net, shell, dialog, ipcMain, screen, nativeTheme }, appMenu(), connectLocalSource(), disconnectLocalSource(), fs, lock, path, { pathToFileURL } (+4 more)
+Cohesion: 0.12
+Nodes (16): { app, BrowserWindow, Menu, protocol, net, shell, dialog, ipcMain, screen, nativeTheme }, appMenu(), arrangeWindow(), connectLocalSource(), disconnectLocalSource(), fs, launchWindow(), lock (+8 more)
 
 ### Community 63 - "Stepper.tsx"
-Cohesion: 0.26
-Nodes (11): clampTo(), decimalsOf(), precisionOf(), repeatInterval(), Roll, StepDirection, StepOptions, Stepper() (+3 more)
+Cohesion: 0.16
+Nodes (20): clampTo(), decimalsOf(), precisionOf(), repeatInterval(), Roll, StepDirection, StepOptions, Stepper() (+12 more)
 
 ### Community 64 - "with"
 Cohesion: 0.07
-Nodes (27): name, runs-on, steps, timeout-minutes, REDION_WORKSPACE_ROOT, jobs, document, name (+19 more)
+Nodes (29): image, container, name, runs-on, steps, timeout-minutes, REDION_WORKSPACE_ROOT, jobs (+21 more)
 
 ### Community 65 - "with"
 Cohesion: 0.07
-Nodes (27): name, runs-on, steps, timeout-minutes, REDION_WORKSPACE_ROOT, jobs, editor, name (+19 more)
+Nodes (29): image, container, name, runs-on, steps, timeout-minutes, REDION_WORKSPACE_ROOT, jobs (+21 more)
 
 ### Community 66 - "test272.mts"
 Cohesion: 0.07
-Nodes (22): bsQuelle, doppelt, fehler, geprueft, gesehen, indexHtml, kanteQuelle, moduleOhneGriff (+14 more)
+Nodes (25): bsQuelle, doppelt, fehler, geprueft, gesehen, indexHtml, kanteQuelle, moduleOhneGriff (+17 more)
 
 ### Community 67 - "compilerOptions"
 Cohesion: 0.07
 Nodes (27): compilerOptions, allowJs, allowSyntheticDefaultImports, esModuleInterop, exactOptionalPropertyTypes, forceConsistentCasingInFileNames, isolatedModules, jsx (+19 more)
 
 ### Community 68 - "install-native-glass-dock.test.mjs"
-Cohesion: 0.38
+Cohesion: 0.15
 Nodes (5): injectNativeGlassDock(), installNativeGlassDock(), installer, original, swift
 
 ### Community 69 - "test110.mts"
@@ -1944,23 +2035,23 @@ Nodes (25): amTelefon, aufforderung, bestaetigung, einzel, fehler, fertig, fokus
 
 ### Community 72 - "test586.mts"
 Cohesion: 0.05
-Nodes (29): E709 — Der Löschen-Knopf, der zerfliesst: überall, wo gelöscht wird, ein runder Knopf, der in „Löschen" und „Abbrechen" fliesst, Gefunden auf dem Weg, Gemessen, bevor gebaut wurde, Nachtrag, 3. Oktober 2026 — was die Läufe nach den zwei Korrekturen zeigten, und eine Durchsicht, Nachtrag, 5. Oktober 2026 — Durchsicht: der Name sagt, was weggeht; unter dem Zeiger ganz und lesbar; der Fokus fällt nicht auf den body, Warum?, Was kostet es?, Was war die Alternative? (+21 more)
+Nodes (30): E709 — Der Löschen-Knopf, der zerfliesst: überall, wo gelöscht wird, ein runder Knopf, der in „Löschen" und „Abbrechen" fliesst, Gefunden auf dem Weg, Gemessen, bevor gebaut wurde, Nachtrag, 3. Oktober 2026 — was die Läufe nach den zwei Korrekturen zeigten, und eine Durchsicht, Nachtrag, 5. Oktober 2026 — Durchsicht: der Name sagt, was weggeht; unter dem Zeiger ganz und lesbar; der Fokus fällt nicht auf den body, Warum?, Was kostet es?, Was war die Alternative? (+22 more)
 
-### Community 73 - "cl"
-Cohesion: 0.13
-Nodes (26): ba(), Be(), bl(), Ca(), cl(), dm(), hm(), ka() (+18 more)
+### Community 73 - "werFragt"
+Cohesion: 0.05
+Nodes (56): Bündel 19: der Server — server/, worker.ts, functions/, E54 · Web Push — und der Stoss trägt nichts, AI_ROUTES, handle(), object(), readJson(), reply(), createRedAppCenter() (+48 more)
 
 ### Community 74 - "local-source.test.mts"
-Cohesion: 0.14
-Nodes (20): configurationPath(), configuredSource(), copyTree(), fs, isSafeDirectory(), path, ROOT_FILES, safeFile() (+12 more)
+Cohesion: 0.10
+Nodes (22): createDiskDownloadSink(), abort(), configurationPath(), configuredSource(), copyTree(), fs, isSafeDirectory(), path (+14 more)
 
 ### Community 75 - "test534.mts"
 Cohesion: 0.12
 Nodes (8): alleVier, fehler, griff, griffHandy, orte, server, TYP, WURZEL
 
 ### Community 76 - "test537.mts"
-Cohesion: 0.09
-Nodes (20): alleDateien, bekannt, bereiche, bestand, Fund, gefunden, gehoertBereich, heimat (+12 more)
+Cohesion: 0.08
+Nodes (22): alleDateien, bekannt, bereiche, bestand, dateienUnter(), gehe(), Fund, gefunden (+14 more)
 
 ### Community 77 - "test564.mts"
 Cohesion: 0.08
@@ -1979,8 +2070,8 @@ Cohesion: 0.24
 Nodes (26): bo(), a(), c(), d(), f(), g(), h(), l() (+18 more)
 
 ### Community 81 - "auto-update.test.cjs"
-Cohesion: 0.15
-Nodes (12): startRedionAutoUpdates(), assert, { EventEmitter }, fs, os, path, test, fs (+4 more)
+Cohesion: 0.12
+Nodes (18): startRedionAutoUpdates(), assert, { EventEmitter }, fs, os, path, test, buildSignedWindowsRelease() (+10 more)
 
 ### Community 82 - "erstelle"
 Cohesion: 0.13
@@ -1990,9 +2081,9 @@ Nodes (18): beschriftungenNachziehen(), erstelle(), aktualisiere(), ergebnis(), 
 Cohesion: 0.08
 Nodes (24): jobs, mobile-nav, name, runs-on, steps, timeout-minutes, name, on (+16 more)
 
-### Community 84 - "random"
-Cohesion: 0.14
-Nodes (14): 6 · Zufallsfunktionen, Als Nächstes, Inhalt, Quellen, Sofort, in dieser Runde gebaut ✅, Teil 1 — Die zehn grössten Lücken, Teil 4 — Was unsere App davon schon kann, Teil 5 — Was wir als Nächstes bauen (+6 more)
+### Community 84 - "ref_node_crypto"
+Cohesion: 0.06
+Nodes (41): aad(), assertNoWal(), assessBackupAge(), checkDatabase(), createOfflineBackup(), Entry, fresh(), keyBytes() (+33 more)
 
 ### Community 85 - "test403.mts"
 Cohesion: 0.08
@@ -2003,8 +2094,8 @@ Cohesion: 0.08
 Nodes (21): breiteAn, fehler, gewaehlt, gleich(), p(), palettenZeilen, sackgassen, schalter (+13 more)
 
 ### Community 87 - "test587.mts"
-Cohesion: 0.09
-Nodes (13): alleFehler, ALLEIN, EINZEL, f11, f11g, geholt11, gleich(), nativ (+5 more)
+Cohesion: 0.08
+Nodes (15): alleFehler, ALLEIN, EINZEL, f11, f11g, geholt11, gleich(), nativ (+7 more)
 
 ### Community 88 - "islands.js"
 Cohesion: 0.20
@@ -2035,24 +2126,24 @@ Cohesion: 0.11
 Nodes (25): ALT, anfang, Auf, block, einstellungen(), einstOhneBewegung(), ende, fehler (+17 more)
 
 ### Community 95 - "Toast.tsx"
-Cohesion: 0.21
-Nodes (12): ToastEntry, ToastProvider(), ToastProviderProps, ToastView(), ToastApi, ToastContext, ToastOptions, useToast() (+4 more)
+Cohesion: 0.11
+Nodes (20): onPointerDown(), onPointerDown(), onPointerDown(), ToastEntry, ToastProvider(), ToastProviderProps, ToastView(), onPointerDown() (+12 more)
 
-### Community 96 - "fp"
-Cohesion: 0.13
-Nodes (18): b(), Bp(), em(), fp(), g(), Gp(), jp(), lp() (+10 more)
+### Community 96 - "b"
+Cohesion: 0.08
+Nodes (32): b(), bm(), Bp(), E(), em(), fp(), Gp(), hm() (+24 more)
 
 ### Community 97 - "with"
 Cohesion: 0.09
 Nodes (22): CSC_IDENTITY_AUTO_DISCOVERY, jobs, macos, env, runs-on, steps, timeout-minutes, name (+14 more)
 
 ### Community 98 - "erzeugen.mts"
-Cohesion: 0.13
-Nodes (19): Sechs Bildschirme, die über ihren Ort logen (L94), aufhellen(), Bild, block(), crc32(), crcTabelle, flaeche(), GROESSEN (+11 more)
+Cohesion: 0.12
+Nodes (20): Sechs Bildschirme, die über ihren Ort logen (L94), aufhellen(), Bild, block(), crc32(), crcTabelle, flaeche(), GROESSEN (+12 more)
 
-### Community 99 - "ref_node_crypto"
-Cohesion: 0.18
-Nodes (15): BridgeClient, clientIdentity(), discoveryPath(), readRecord(), createServer(), netAddress, serveHttp(), BridgeResponse (+7 more)
+### Community 99 - "bridge-client.mts"
+Cohesion: 0.15
+Nodes (17): BridgeClient, work(), work(), clientIdentity(), discoveryPath(), readRecord(), createServer(), netAddress (+9 more)
 
 ### Community 100 - "test106.mts"
 Cohesion: 0.09
@@ -2067,20 +2158,20 @@ Cohesion: 0.10
 Nodes (19): alleTitel(), crc32(), CRC_TAB, DRITTER, DRITTER64, fehler, gleich(), KURS (+11 more)
 
 ### Community 103 - "test530.mts"
-Cohesion: 0.10
-Nodes (16): ablageB, ablageC, echt, fehler, gleich(), p(), srv, standBeiA (+8 more)
+Cohesion: 0.08
+Nodes (25): abgleichen(), gelesen(), grundstock(), inhaltsStempel(), Stand, standQuelle(), WURZEL, E34 · Der Konto-Modus — anmelden ist nicht zustimmen (+17 more)
 
 ### Community 104 - "test576.mts"
-Cohesion: 0.10
+Cohesion: 0.09
 Nodes (18): alle, deckkraft(), Dekl, farbwert(), fremd, glas, istZier(), lesen() (+10 more)
 
 ### Community 105 - "with"
-Cohesion: 0.08
-Nodes (25): jobs, windows, name, on, pull_request, workflow_dispatch, permissions, contents (+17 more)
+Cohesion: 0.07
+Nodes (26): jobs, windows, name, on, pull_request, workflow_dispatch, permissions, contents (+18 more)
 
 ### Community 106 - "test347.mts"
-Cohesion: 0.11
-Nodes (16): P30 · Ein Zierstrich war als „zugedeckte Antwort" gebaut — sieben Stueck, ellipse(), fehler, gekritzel(), gleich(), kreis(), linie(), p() (+8 more)
+Cohesion: 0.10
+Nodes (17): P30 · Ein Zierstrich war als „zugedeckte Antwort" gebaut — sieben Stueck, ellipse(), fehler, gekritzel(), gleich(), kreis(), linie(), p() (+9 more)
 
 ### Community 107 - "test354.mts"
 Cohesion: 0.10
@@ -2096,23 +2187,23 @@ Nodes (19): angepasst, erfunden, fehler, galerie, gefiltert, katalog, mitSkript,
 
 ### Community 110 - "Entscheidungen aus der Funktionsplanung"
 Cohesion: 0.00
-Nodes (421): 1 · „Ausschnitt" und „Erkennen" ruhen SICHTBAR, 1 · CropBox und /Rotate wurden nie gefahren, 1. Das Gekritzel nahm mit, was daneben stand (§9, §51), 1 · Der Fehler: nach ein paar Minuten geht nichts mehr, 1 · Der Filter hing an der Abtastrate des Geräts, 1. Der Knopf lag unter der Zeichenschicht (der echte Fund), 1. Der Trefferkasten wird gemessen, 1 · Die Kapsel (+413 more)
+Nodes (433): 1 · „Ausschnitt" und „Erkennen" ruhen SICHTBAR, 1 · CropBox und /Rotate wurden nie gefahren, 1. Das Gekritzel nahm mit, was daneben stand (§9, §51), 1 · Der Fehler: nach ein paar Minuten geht nichts mehr, 1 · Der Filter hing an der Abtastrate des Geräts, 1. Der Knopf lag unter der Zeichenschicht (der echte Fund), 1. Der Trefferkasten wird gemessen, 1 · Die Kapsel (+425 more)
 
 ### Community 111 - "automation-contract.cts"
-Cohesion: 0.10
-Nodes (17): add(), block, bool, definition(), defs, fields, id, JsonSchema (+9 more)
+Cohesion: 0.11
+Nodes (14): add(), block, bool, defs, fields, id, JsonSchema, limit (+6 more)
 
 ### Community 112 - "with"
 Cohesion: 0.08
 Nodes (24): if, runs-on, steps, timeout-minutes, jobs, ios, name, on (+16 more)
 
 ### Community 113 - "package.json"
-Cohesion: 0.10
-Nodes (22): description, devDependencies, playwright@^1.56.1, react@19.3.0, react-dom@19.3.0, @types/node@^22.20.1, @types/react@19.3.0, @types/react-dom@19.3.0 (+14 more)
+Cohesion: 0.11
+Nodes (21): description, devDependencies, playwright@^1.56.1, react@19.3.0, @types/node@^22.20.1, @types/react@19.3.0, @types/react-dom@19.3.0, typescript@^5.9.3 (+13 more)
 
 ### Community 114 - "scripts"
-Cohesion: 0.07
-Nodes (27): scripts, bauen, bauen:inseln, bauen:ts, mcp:connector:export, pruefen, server, stand (+19 more)
+Cohesion: 0.06
+Nodes (31): scripts, bauen, bauen:inseln, bauen:ts, mcp:connector:export, pruefen, server, stand (+23 more)
 
 ### Community 115 - "test461.mts"
 Cohesion: 0.10
@@ -2135,8 +2226,8 @@ Cohesion: 0.10
 Nodes (13): angeboten, bestand, dateien, erlaubt, fehler, flucht(), ohneLeser, quellen (+5 more)
 
 ### Community 120 - "test572.mts"
-Cohesion: 0.10
-Nodes (16): bandBlock, bandCode, bandTs, gefunden, html, kernCode, kernJs, markenCode (+8 more)
+Cohesion: 0.09
+Nodes (17): bandBlock, bandCode, bandTs, gefunden, html, kernCode, kernJs, markenCode (+9 more)
 
 ### Community 121 - "test581.mts"
 Cohesion: 0.12
@@ -2159,7 +2250,7 @@ Cohesion: 0.11
 Nodes (14): bogen, druckQuelle, fehler, gleich(), halb, hinten, langsam, p() (+6 more)
 
 ### Community 126 - "test355.mts"
-Cohesion: 0.12
+Cohesion: 0.13
 Nodes (15): ALT, crc32(), CRC_TAB, fehler, gleich(), KAPUTT, p(), PNG (+7 more)
 
 ### Community 127 - "test412.mts"
@@ -2171,8 +2262,8 @@ Cohesion: 0.10
 Nodes (15): ablage, aktuelle, alsText, browserFehler, fremdKennung, inDreissig, jetzt, kennungen (+7 more)
 
 ### Community 129 - "test601.mts"
-Cohesion: 0.12
-Nodes (10): DREHUNG(), eigene, fehler, SCHEMATA, server, TYP, warte(), Wie (+2 more)
+Cohesion: 0.10
+Nodes (13): BESTAND(), DREHUNG(), eigene, fehler, KOPF(), SCHEMATA, server, TYP (+5 more)
 
 ### Community 130 - "test632.mts"
 Cohesion: 0.11
@@ -2187,7 +2278,7 @@ Cohesion: 0.12
 Nodes (15): [b3, b4, b5, b2], [c1, c2, c3, c4, c6], [d2, d4, d1], faelle, fehler, gleich(), gr, kleinP (+7 more)
 
 ### Community 133 - "test178.mts"
-Cohesion: 0.12
+Cohesion: 0.11
 Nodes (11): alsText(), fehler, gleich(), machPdf(), p(), PDF, quelle, server (+3 more)
 
 ### Community 134 - "test303.mts"
@@ -2199,16 +2290,16 @@ Cohesion: 0.12
 Nodes (12): fehler, gleich(), maxX, p(), Seite, server, strich(), TYP (+4 more)
 
 ### Community 136 - "test349.mts"
-Cohesion: 0.11
-Nodes (9): BILD, fehler, gleich(), mitte, p(), Seite, server, TYP (+1 more)
+Cohesion: 0.10
+Nodes (12): BILD, fehler, gleich(), mitte, p(), png(), chunk(), crc() (+4 more)
 
 ### Community 137 - "test388.mts"
 Cohesion: 0.11
 Nodes (17): alleSkripte, beimStart, davor, einzel, fehler, geholt, gleich(), html (+9 more)
 
 ### Community 138 - "test414.mts"
-Cohesion: 0.12
-Nodes (16): anzahl, bilderQuelle, breiten, fehler, grau, kontrast(), kosten, paare (+8 more)
+Cohesion: 0.10
+Nodes (18): anzahl, bilderQuelle, breiten, fehler, grau, kontrast(), hell(), teile() (+10 more)
 
 ### Community 139 - "test580.mts"
 Cohesion: 0.11
@@ -2223,8 +2314,8 @@ Cohesion: 0.13
 Nodes (17): electron, electron-builder, electron-updater, js-yaml, author, dependencies, electron-updater@6.8.10, js-yaml@4.1.0 (+9 more)
 
 ### Community 142 - "AutomationBridge"
-Cohesion: 0.10
-Nodes (13): Audit, AutomationBridge, canonical(), ClientGrant, defaults(), equal(), fingerprint(), Options (+5 more)
+Cohesion: 0.12
+Nodes (10): Audit, AutomationBridge, canonical(), ClientGrant, defaults(), equal(), fingerprint(), Options (+2 more)
 
 ### Community 143 - "build"
 Cohesion: 0.11
@@ -2242,13 +2333,13 @@ Nodes (17): bootstrap, call(), client, env, messages, nativeErrors, openApp(), o
 Cohesion: 0.12
 Nodes (15): alle, ALT, args, gescheitert, ladenAus(), LAUF, Lauf, mitAlt (+7 more)
 
-### Community 147 - "test156.mts"
-Cohesion: 0.03
-Nodes (51): output, root, fehler, gleich(), height(), p(), server, TYP (+43 more)
+### Community 147 - "width"
+Cohesion: 0.02
+Nodes (77): folder, repo, pictures, repo, capture, folder, repo, pictures (+69 more)
 
-### Community 148 - "ref_node_os"
-Cohesion: 0.03
-Nodes (41): Austausch, Einlesen, einlesenQuelle, hatUnzip, hatZipinfo, ordner, quelle, WURZEL (+33 more)
+### Community 148 - "ref_node_path"
+Cohesion: 0.01
+Nodes (107): behaelter(), cssMitImports(), html, kb, lies(), s, schreiben, dateien (+99 more)
 
 ### Community 149 - "test105.mts"
 Cohesion: 0.11
@@ -2263,8 +2354,8 @@ Cohesion: 0.11
 Nodes (15): attrappe, cfQuelle, fehler, geraeteAntwort, gleich(), ignore, kernQuelle, p() (+7 more)
 
 ### Community 152 - "test294.mts"
-Cohesion: 0.12
-Nodes (13): alles, erfunden, felder, gleich(), KEIN_SCHEMAFELD, namen, OHNE_MESSUNG, p() (+5 more)
+Cohesion: 0.11
+Nodes (17): alles, dbBereich(), lauf(), erfunden, felder, gleich(), KEIN_SCHEMAFELD, namen (+9 more)
 
 ### Community 153 - "test305.mts"
 Cohesion: 0.12
@@ -2311,56 +2402,56 @@ Cohesion: 0.12
 Nodes (11): antwort(), doppelt, fehler, karte(), normOhneAusgabe, pD, pS, server (+3 more)
 
 ### Community 164 - "cloud-tools.ts"
-Cohesion: 0.07
-Nodes (31): Abnahmetests, Aktualisierung des verbundenen ChatGPT-Connectors, Befund aus Live-Abfrage, ChatGPT-Web: bestehenden V07-Connector aktualisieren (23.11.2026), Diese 5 kanonischen Lesewerkzeuge fehlen in RED ION V07, Diese 6 registrierten Werkzeuge sind im aktuellen Server NICHT implementiert, Diese Signaturen stimmen nicht überein, In den bestehenden ChatGPT-App-Editor übernehmen (+23 more)
+Cohesion: 0.05
+Nodes (45): Args, Db, destructiveNames, documentId, idField, mindmapEditOperations, nameField, SCHEMATIC_ARTEN (+37 more)
 
 ### Community 165 - "erzeuge-babat-red-lernpaket.mts"
-Cohesion: 0.10
-Nodes (19): errors, root, server, types, dateien, eigenschaft(), eigenschaftsName(), eindeutig (+11 more)
+Cohesion: 0.14
+Nodes (15): dateien, eigenschaft(), eigenschaftsName(), eindeutig, Fundstelle, normalisiere(), paket, quarantäne (+7 more)
 
-### Community 166 - "windows-desktop.test.cjs"
-Cohesion: 0.18
-Nodes (9): launchWindow(), fs, path, resolveBundledAsset(), assert, fs, os, path (+1 more)
+### Community 166 - "client.mts"
+Cohesion: 0.05
+Nodes (41): RED Share – Zustellbestätigung und verschlüsselte JSON-Daten, scope, clipboardText(), decodeRedPairRequest(), decryptRedShare(), isShareMessage(), maxFileChunks, openRedClipboard() (+33 more)
 
 ### Community 167 - "ocr.mts"
 Cohesion: 0.07
 Nodes (28): antwort(), endung(), Feld, PORT, server, STANDARD_SPRACHEN, tesseract(), zerlege() (+20 more)
 
 ### Community 168 - "List.tsx"
-Cohesion: 0.17
-Nodes (16): flattenRows(), hasContent(), isTile(), List(), ListProps, ListRow(), ListRowPosition, ListRowProps (+8 more)
+Cohesion: 0.08
+Nodes (35): flattenRows(), hasContent(), isTile(), List(), ListProps, ListRowPosition, ListRowProps, ListRowTile (+27 more)
 
 ### Community 169 - "PROBLEME.md — was schiefging und wie es gelöst wurde"
 Cohesion: 0.01
-Nodes (150): P100 · Dieselbe Funktion zweimal — und E650 reparierte nur die eine, P101 · Sechs Zusagen grün, weil die Liste leer war, P102 · OHNE_FRAGE ist die Zahl 30, P103 · Der Punkt des breiten Füllers war ein Splitter — und der Wächter grün, P104 · Eine Gegenprobe, die gar nicht lief, P105 · Der Glätter hielt die Ecke, die Marke nicht — acht gleichmässige Punkte statt der Ecken, P106 · Frage 5 kam vor Frage 4 — 57 Karten in derselben Millisekunde, sortiert nach created, P107 · Der Graph der Karte malte „genannt“ als „benutzt“ (+142 more)
+Nodes (149): P100 · Dieselbe Funktion zweimal — und E650 reparierte nur die eine, P101 · Sechs Zusagen grün, weil die Liste leer war, P102 · OHNE_FRAGE ist die Zahl 30, P103 · Der Punkt des breiten Füllers war ein Splitter — und der Wächter grün, P104 · Eine Gegenprobe, die gar nicht lief, P105 · Der Glätter hielt die Ecke, die Marke nicht — acht gleichmässige Punkte statt der Ecken, P106 · Frage 5 kam vor Frage 4 — 57 Karten in derselben Millisekunde, sortiert nach created, P107 · Der Graph der Karte malte „genannt“ als „benutzt“ (+141 more)
 
 ### Community 170 - "interface"
 Cohesion: 0.12
 Nodes (16): author, name, interface, requires_local_executor, description, extensions, com.openai, capabilities (+8 more)
 
-### Community 171 - "test444.mts"
-Cohesion: 0.12
-Nodes (15): E745 — Die CI fährt den schnellen Lauf, der volle bleibt auf dem Rechner: `--schnell` heisst, was es verspricht, 11. Oktober 2026 · E745 · Die CI fährt den schnellen Lauf, der volle bleibt auf dem Rechner, §102 · Der schnelle Lauf: was ohne Browser läuft und wie lange (E745, L254, 11. Oktober 2026), P64 · Der Wächter klagte den Satz an, der von ihm handelt, inZeichenkette(), nurCode(), nurEchterCode(), ohneKommentare() (+7 more)
+### Community 171 - "test400.mts"
+Cohesion: 0.08
+Nodes (22): P64 · Der Wächter klagte den Satz an, der von ihm handelt, inZeichenkette(), nurCode(), nurCodeZeilentreu(), nurEchterCode(), ohneKommentare(), dateien, doppelt (+14 more)
 
 ### Community 172 - "test133.mts"
-Cohesion: 0.13
-Nodes (14): echt, fehler, gleich(), n, neu, p(), quelle, server (+6 more)
+Cohesion: 0.08
+Nodes (24): 2.1 Bestand, 2.2 Der vorhandene Kern — und wer ihn benutzt, 2.3 Echte Duplikate — jede mit Beleg, 2.4 Zwei Messungen — Strg+Z im Schaltplan und auf dem Blatt, 2.5 Was ein GFX-Kern für Redion heisst — und was nicht, 2.6 Datenrisiken je System, 2.7 Der kleinste nächste Schritt — in der Form von §26, 2. Die räumlichen Systeme — Priorität 1 (+16 more)
 
 ### Community 173 - "test171.mts"
 Cohesion: 0.12
 Nodes (15): a1Knopf, eingang1, eingang2, einXlsx, fehler, gleich(), mehrKnopf, mehrOds (+7 more)
 
 ### Community 174 - "test181.mts"
-Cohesion: 0.13
+Cohesion: 0.12
 Nodes (15): ablage, alsText(), einlesen, fehler, gleich(), kontext, leser, machPdf() (+7 more)
 
 ### Community 175 - "test274.mts"
 Cohesion: 0.12
-Nodes (11): dateien, entsteht(), ERLAUBT, gebunden, markup, ohneGrund, reserveMarkup, schale (+3 more)
+Nodes (13): alleQuellen(), geh(), dateien, entsteht(), ERLAUBT, gebunden, markup, ohneGrund (+5 more)
 
 ### Community 176 - "test333.mts"
-Cohesion: 0.13
-Nodes (15): E687 — Die drei Flächen teilen EINEN Verlauf: `GfxHistory` im Kern, alterWeg, beide, bereit(), fehler, gleich(), leeren(), nacheinander (+7 more)
+Cohesion: 0.14
+Nodes (14): alterWeg, beide, bereit(), fehler, gleich(), leeren(), nacheinander, neu() (+6 more)
 
 ### Community 177 - "test406.mts"
 Cohesion: 0.12
@@ -2379,7 +2470,7 @@ Cohesion: 0.12
 Nodes (15): claude, entText, entZeilen, genanntInKopf(), hoechste, index, kopfText, luecken (+7 more)
 
 ### Community 181 - "test584.mts"
-Cohesion: 0.13
+Cohesion: 0.09
 Nodes (15): ALTE, EIGENE, ERLAUBT, F584, funde, glockeMin, jsFehler, MARKENDATEIEN (+7 more)
 
 ### Community 182 - "test604.mts"
@@ -2396,15 +2487,15 @@ Nodes (16): compilerOptions, exactOptionalPropertyTypes, module, moduleResolutio
 
 ### Community 185 - "ERLEDIGTE-AUFGABEN.md"
 Cohesion: 0.01
-Nodes (139): 10. Oktober 2026 · E721 nach der Durchsicht — Decke, Ankunft, Stelle, Zeichen, Name, Meldung, 10. Oktober 2026 · E724 · Durchsicht: „✨ KI" ersetzt an der Stelle, 44 px am Finger, 10. Oktober 2026 · E725 — Bibliothek: eine Wahl je Kategorie, eine Suche mit Bereichen (Masterprompt #13), 10. Oktober 2026 · E726 — Der Kopf des Lernzentrums in einer Zeile (Masterprompt #1), 10. Oktober 2026 · E727, E728 (Nachtrag) · Die Durchsicht: ein Lader, der Vorleser hört den Stand, die achte Tür, 11. Oktober 2026 · Die Elektro-Simulation auf `main` — übertragen, nicht zusammengeführt (E730–E738), 11. Oktober 2026 · E725 nach der Durchsicht — ganze Namen, ein gleich breiter Kopf, Enter vor der Uhr, der Grund wie Escape, 11. Oktober 2026 · E726 nach der Durchsicht — Lernpfad, Breiten, Paar, Name, Chip (+131 more)
+Nodes (138): 10. Oktober 2026 · E721 nach der Durchsicht — Decke, Ankunft, Stelle, Zeichen, Name, Meldung, 10. Oktober 2026 · E724 · Durchsicht: „✨ KI" ersetzt an der Stelle, 44 px am Finger, 10. Oktober 2026 · E725 — Bibliothek: eine Wahl je Kategorie, eine Suche mit Bereichen (Masterprompt #13), 10. Oktober 2026 · E726 — Der Kopf des Lernzentrums in einer Zeile (Masterprompt #1), 10. Oktober 2026 · E727, E728 (Nachtrag) · Die Durchsicht: ein Lader, der Vorleser hört den Stand, die achte Tür, 11. Oktober 2026 · Die Elektro-Simulation auf `main` — übertragen, nicht zusammengeführt (E730–E738), 11. Oktober 2026 · E725 nach der Durchsicht — ganze Namen, ein gleich breiter Kopf, Enter vor der Uhr, der Grund wie Escape, 11. Oktober 2026 · E726 nach der Durchsicht — Lernpfad, Breiten, Paar, Name, Chip (+130 more)
 
 ### Community 186 - "test174.mts"
-Cohesion: 0.13
-Nodes (12): blattCode, blattQ, fehler, gleich(), markenQ, messungen, p(), raum (+4 more)
+Cohesion: 0.12
+Nodes (13): blattCode, blattQ, fehler, gleich(), markenQ, messungen, p(), raum (+5 more)
 
 ### Community 187 - "test201.mts"
-Cohesion: 0.13
-Nodes (12): check(), equal(), errors, FORM_ARTEN, markerNode, measurements, rectangleNode, ROOT (+4 more)
+Cohesion: 0.12
+Nodes (14): check(), draw(), punkte(), equal(), errors, FORM_ARTEN, markerNode, measurements (+6 more)
 
 ### Community 188 - "test202.mts"
 Cohesion: 0.13
@@ -2439,16 +2530,12 @@ Cohesion: 0.12
 Nodes (12): bauteil, fehler, form, hefte, herzform, kopf, nachher, server (+4 more)
 
 ### Community 196 - "test585.mts"
-Cohesion: 0.13
-Nodes (8): Auf, fehler, Flug, flugPruefen(), p(), server, TYP, WURZEL
+Cohesion: 0.12
+Nodes (9): Auf, aufmachen(), fehler, Flug, flugPruefen(), p(), server, TYP (+1 more)
 
 ### Community 197 - "test590.mts"
-Cohesion: 0.13
+Cohesion: 0.12
 Nodes (8): Auf, aufmachen(), einrichten(), fehler, Kasten, server, TYP, WURZEL
-
-### Community 198 - "NativeFiles"
-Cohesion: 0.14
-Nodes (4): extensions, NativeFiles, Output, Source
 
 ### Community 199 - "bilder.mts"
 Cohesion: 0.13
@@ -2507,19 +2594,19 @@ Cohesion: 0.13
 Nodes (11): auftraege, bauteil, fehler, ki, masken, server, stand, still (+3 more)
 
 ### Community 213 - "test482.mts"
-Cohesion: 0.14
-Nodes (11): ablage, ERSTE, fehler, gleich(), p(), pfadErste, pfadZweite, server (+3 more)
+Cohesion: 0.13
+Nodes (12): ablage, ERSTE, fehler, gleich(), machPdf(), p(), pfadErste, pfadZweite (+4 more)
 
 ### Community 214 - "test575.mts"
 Cohesion: 0.03
 Nodes (48): abgelegtDreieck, ablauf, ablaufKarte, alt, auswahlLeiste, blitz, code, diagramm (+40 more)
 
 ### Community 215 - "test593.mts"
-Cohesion: 0.16
-Nodes (10): Auf, fehler, markerAufK(), p(), server, TYP, umschalten(), werkzeuge() (+2 more)
+Cohesion: 0.14
+Nodes (11): Auf, aufmachen(), fehler, markerAufK(), p(), server, TYP, umschalten() (+3 more)
 
 ### Community 216 - "test595.mts"
-Cohesion: 0.14
+Cohesion: 0.12
 Nodes (7): BESTAND(), fehler, gemerkt(), k3, server, TYP, WURZEL
 
 ### Community 217 - "test626.mts"
@@ -2539,11 +2626,11 @@ Cohesion: 0.14
 Nodes (13): compilerOptions, baseUrl, checkJs, module, moduleResolution, paths, target, exclude (+5 more)
 
 ### Community 221 - "build.mts"
-Cohesion: 0.25
+Cohesion: 0.29
 Nodes (6): licenses, root, target, tunnelExe, tunnelSource, walk()
 
 ### Community 222 - "test180.mts"
-Cohesion: 0.16
+Cohesion: 0.15
 Nodes (12): abZurueckholen, alsText(), fehler, gleich(), machPdf(), p(), PDF, PDF_SUMME (+4 more)
 
 ### Community 223 - "test200.mts"
@@ -2615,16 +2702,16 @@ Cohesion: 0.14
 Nodes (13): ChangedPeriod, QueryLanguage, QueryToken, SearchClause, SearchClauseField, SearchDocument, SearchDocumentType, SearchMatch (+5 more)
 
 ### Community 240 - "test141.mts"
-Cohesion: 0.17
-Nodes (10): BREITEN, fehler, gleich(), imCss, imTs, lage, p(), server (+2 more)
+Cohesion: 0.15
+Nodes (12): BREITEN, fehler, gleich(), imCss, imTs, lage, p(), server (+4 more)
 
 ### Community 241 - "test145.mts"
 Cohesion: 0.17
 Nodes (12): e, fehler, gleich(), idb, kk, l, p(), quelle (+4 more)
 
 ### Community 242 - "tun"
-Cohesion: 0.29
-Nodes (8): E49 · Die Reiterpille wandert, statt zu springen, E721 — Ein Menü je Ding: Rechtsklick, „…", Tastatur und langes Drücken aus EINER Quelle, E749 — Die Zielleiste am Telefon: hinaufziehen, gleiten, loslassen (Zielleiste, Bogen 2), §105 · Die Ziele der unteren Reiter und L147 (E748, 13. Oktober 2026), Nach der Durchsicht (13. Oktober 2026), Nach der zweiten Durchsicht (13. Oktober 2026), offsetLeft(), tun()
+Cohesion: 0.50
+Nodes (5): §105 · Die Ziele der unteren Reiter und L147 (E748, 13. Oktober 2026), Nach der dritten Durchsicht (13. Oktober 2026), Nach der Durchsicht (13. Oktober 2026), Nach der zweiten Durchsicht (13. Oktober 2026), tun()
 
 ### Community 243 - "test161.mts"
 Cohesion: 0.18
@@ -2639,12 +2726,12 @@ Cohesion: 0.15
 Nodes (11): fehler, frage, hKaesten, kaesten, kleinster, nie, nieL, server (+3 more)
 
 ### Community 246 - "test285.mts"
-Cohesion: 0.17
-Nodes (7): fehler, gleich(), p(), PDF_HEX, server, TYP, WURZEL
+Cohesion: 0.12
+Nodes (11): desktopObjects, fehler, filter, gleich(), machPdf(), objectPanel, p(), PDF_HEX (+3 more)
 
 ### Community 247 - "test304.mts"
-Cohesion: 0.17
-Nodes (10): amTelefon, css, FENSTER, gleich(), p(), server, TYP, wo (+2 more)
+Cohesion: 0.15
+Nodes (11): amTelefon, bedingungVon(), css, FENSTER, gleich(), p(), server, TYP (+3 more)
 
 ### Community 248 - "test340.mts"
 Cohesion: 0.17
@@ -2655,8 +2742,8 @@ Cohesion: 0.17
 Nodes (8): fehler, FORM_ARTEN, gleich(), p(), Seite, server, TYP, WURZEL
 
 ### Community 250 - "test359.mts"
-Cohesion: 0.12
-Nodes (16): E748 — Was unter einem Reiter liegt, steht an EINER Stelle: `Register.navigation.ziele` (Zielleiste, Bogen 1) — und was oben unter „Heute ^" steht, leuchtet unten unter „Heute" (L147), 13. Oktober 2026 · E748 · Die Ziele der unteren Reiter aus einer Quelle (Zielleiste, Bogen 1) — und L147, Nach der dritten Durchsicht (13. Oktober 2026), bibJs, bibTs, fehler, gleich(), kopfSatz() (+8 more)
+Cohesion: 0.18
+Nodes (12): E748 — Was unter einem Reiter liegt, steht an EINER Stelle: `Register.navigation.ziele` (Zielleiste, Bogen 1) — und was oben unter „Heute ^" steht, leuchtet unten unter „Heute" (L147), bibJs, bibTs, fehler, gleich(), kopfSatz(), p(), reiterSetzen() (+4 more)
 
 ### Community 251 - "test367.mts"
 Cohesion: 0.17
@@ -2707,12 +2794,12 @@ Cohesion: 0.19
 Nodes (11): alle, fehler, gleich(), helligkeit(), kontrast(), p(), SCHEMATA, server (+3 more)
 
 ### Community 263 - "test596.mts"
-Cohesion: 0.17
+Cohesion: 0.14
 Nodes (9): ANSICHTEN, BESTAND(), fehler, FUENF, SCHEMATA, server, TYP, WURZEL (+1 more)
 
 ### Community 264 - "E203 · Und die Schale selbst — sechzehn Emoji, die kein Bild je zeigte"
 Cohesion: 0.02
-Nodes (91): 1 · Reiter und Fach überleben das Neuladen (L78 Punkt 3), 1 · Vollbild — und wieso es nicht dasselbe ist wie Fokus, 2 · Die Brücke zur grossen Suche (L77 Punkt 1), 2 · Volle Breite — es waren DREI Stellen, nicht zwei, 3 · Die Liste hört bei 92ch auf (L78 Punkt 6), 3 · Was gestrichen wurde, und warum das eine Entscheidung ist, 4 · L91 — die Kante bleibt fest, „Alle gelesen" statt „leeren" (L96) (+83 more)
+Nodes (89): 1 · Reiter und Fach überleben das Neuladen (L78 Punkt 3), 1 · Vollbild — und wieso es nicht dasselbe ist wie Fokus, 2 · Die Brücke zur grossen Suche (L77 Punkt 1), 2 · Volle Breite — es waren DREI Stellen, nicht zwei, 3 · Die Liste hört bei 92ch auf (L78 Punkt 6), 3 · Was gestrichen wurde, und warum das eine Entscheidung ist, 4 · L91 — die Kante bleibt fest, „Alle gelesen" statt „leeren" (L96) (+81 more)
 
 ### Community 265 - "test76.mts"
 Cohesion: 0.17
@@ -2726,25 +2813,25 @@ Nodes (9): darfRoh, echtesHole, gesperrtKopf, gleich(), kA, kaputt, KLEIN, kS (+
 Cohesion: 0.17
 Nodes (11): fassung, fehler, gleich(), html, p(), quelle, server, store (+3 more)
 
-### Community 268 - "Die Ansichten eines Dokuments — AFFiNEs zwei, Redions zwei, und die dritte"
-Cohesion: 0.05
-Nodes (37): Der Vollausbau (E691, 26. September 2026), Die Ansichten eines Dokuments — AFFiNEs zwei, Redions zwei, und die dritte, Die Kopfzeile aus Redurs Bild, Die Kurzform, Redions Stand daneben — vor E690, Was beim Umschalten mit dem Inhalt passiert, Was daraus geworden ist (E690, 26. September 2026), Was der Flächen-Modus zeigt (+29 more)
+### Community 268 - "Die Umzugsliste der Premium-Schale (E272)"
+Cohesion: 0.09
+Nodes (21): Acht Navigationseinträge werden gar nicht gezeichnet, Das Band hat drei verschiedene Grössen, Der Knopf „Zeitmesser" stand seit E268 nie da, Die Dedup-Karte (gemessen an den Griffen, nicht an den Namen), Die Gefahr, die einen eigenen Absatz braucht, Die Sektion „Senden" gibt es nicht, Die Umzugsliste der Premium-Schale (E272), Gebaut in Phase F — was daraus wurde (+13 more)
 
-### Community 269 - "batterie-schaltplan.test.cjs"
-Cohesion: 0.10
-Nodes (19): assert, context, fs, path, {test}, vm, vmContext, WURZEL (+11 more)
+### Community 269 - "archiv-referenzen.mts"
+Cohesion: 0.21
+Nodes (10): Archivbericht, AUSLASSEN, Fund, linkziel(), markdownVerweise(), Nennung, pruefeArchivreferenzen(), TEXTARTEN (+2 more)
 
 ### Community 270 - "test111.mts"
 Cohesion: 0.18
 Nodes (6): fehler, gleich(), p(), server, TYP, WURZEL
 
-### Community 271 - "test113.mts"
-Cohesion: 0.09
-Nodes (22): Nach E716 · Der Trenner zieht (6. Oktober 2026), E674 — Jedes Werkzeug merkt sich Farbe und Stärke, E716 — Der Trenner zieht wirklich: die Breite der Navigation wird dort abgeleitet, wo sie geschrieben wird, E717 — Der Seiteneditor ohne Stau: eine Meldung je Durchgang, gezeichnet wird, was nah ist, E761 — Die roten Wächter nach Codex: das Produkt repariert, wo der Wächter recht hat, E76 · Erfolg heisst: es ist passiert, Die Bögen E272–E379, matchMedia() (+14 more)
+### Community 271 - "Ein Denkfehler, den der Prüflauf fand"
+Cohesion: 0.06
+Nodes (36): Die schärfere Prüfung ist die Datei, nicht der Bildschirm, E49 · Die Reiterpille wandert, statt zu springen, E674 — Jedes Werkzeug merkt sich Farbe und Stärke, E717 — Der Seiteneditor ohne Stau: eine Meldung je Durchgang, gezeichnet wird, was nah ist, E722 — Fläche: eine Leiste je Arbeitskontext — das Whiteboard im Kasten bringt seine Werkzeuge in die eine Leiste unten, und eine Taste wirkt einmal, E749 — Die Zielleiste am Telefon: hinaufziehen, gleiten, loslassen (Zielleiste, Bogen 2), E761 — Die roten Wächter nach Codex: das Produkt repariert, wo der Wächter recht hat, Ein Denkfehler, den der Prüflauf fand (+28 more)
 
-### Community 272 - "codemagic-dependency-versions.test.mjs"
-Cohesion: 0.15
-Nodes (8): lockfile, manifest, repo, workflow, base, html, studio, wheel
+### Community 272 - "ref_node_sqlite"
+Cohesion: 0.08
+Nodes (31): setup(), cpuSample(), createHomeDashboard(), metrics(), json(), network(), temperature(), reviewRedGrants() (+23 more)
 
 ### Community 273 - "test132.mts"
 Cohesion: 0.20
@@ -2760,7 +2847,7 @@ Nodes (11): dienstTs, fehler, gleich(), idbTs, kz, mailTs, p(), schaleTs (+3 mor
 
 ### Community 276 - "Teil III — Die Messungen vom 15. September 2026, zweiter Tag"
 Cohesion: 0.02
-Nodes (90): §100 · Der Info-Streifen im Dunkeln (E742, 11. Oktober 2026), §101 · Die Linse auf „Heute" verblasst nach der Fahrt (E744, 11. Oktober 2026), §104 · Das Klemmenbrett und die Meldung „hängt an keiner Leitung" (E747, 11. Oktober 2026), §107 · Workspace-Bibliothek: echte Zustände statt Konzeptbilder (E753, 24. Oktober 2026), §108 · Klassisch wie am 13. Oktober, Liquid Glass im Glass Wheel (E757, 30. Oktober 2026), §109 · Die Gegenproben von test624 (E758, 31. Oktober 2026), §110 · Die roten Wächter nach Codex (E761, 30. Oktober 2026), §111 · Die Schaltplanfläche (E762, 31. Oktober 2026) (+82 more)
+Nodes (89): §100 · Der Info-Streifen im Dunkeln (E742, 11. Oktober 2026), §101 · Die Linse auf „Heute" verblasst nach der Fahrt (E744, 11. Oktober 2026), §104 · Das Klemmenbrett und die Meldung „hängt an keiner Leitung" (E747, 11. Oktober 2026), §107 · Workspace-Bibliothek: echte Zustände statt Konzeptbilder (E753, 24. Oktober 2026), §108 · Klassisch wie am 13. Oktober, Liquid Glass im Glass Wheel (E757, 30. Oktober 2026), §109 · Die Gegenproben von test624 (E758, 31. Oktober 2026), §110 · Die roten Wächter nach Codex (E761, 30. Oktober 2026), §111 · Die Schaltplanfläche (E762, 31. Oktober 2026) (+81 more)
 
 ### Community 277 - "test164.mts"
 Cohesion: 0.17
@@ -2803,15 +2890,15 @@ Cohesion: 0.18
 Nodes (11): abSet, agenten, fehler, gleich(), kalender, p(), quellDateien(), rufer (+3 more)
 
 ### Community 287 - "test298.mts"
-Cohesion: 0.17
-Nodes (9): alleCss, cssDateien, gefunden, gefunden2, gesetzt, ohneQuelle, stellen, tsDateien (+1 more)
+Cohesion: 0.14
+Nodes (12): alleCss, cssDateien, dateien(), lauf(), fremdCss, gefunden, gefunden2, gesetzt (+4 more)
 
 ### Community 288 - "test315.mts"
 Cohesion: 0.18
 Nodes (11): emb, fehler, gleich(), liste, ocr, p(), server, sicher (+3 more)
 
 ### Community 289 - "test320.mts"
-Cohesion: 0.20
+Cohesion: 0.18
 Nodes (11): alsText(), fehler, gleich(), laeuferText, machPdf(), p(), PDF, quelle (+3 more)
 
 ### Community 290 - "test324.mts"
@@ -2834,9 +2921,9 @@ Nodes (8): css, fehler, gleich(), js, p(), server, TYP, WURZEL
 Cohesion: 0.18
 Nodes (11): fehler, gleich(), HINTER_MEHR, markiert, namen, p(), SECHS, server (+3 more)
 
-### Community 295 - "test400.mts"
-Cohesion: 0.17
-Nodes (10): dateien, doppelt, eigenerHafen, gruppen, LAUF, mitServer, ports, schraeg (+2 more)
+### Community 295 - "red-sync-sqlite.mts"
+Cohesion: 0.10
+Nodes (28): Gewöhnliche Pull-Textkonflikte, Sichere Auflösung eines blockierten Text-Uploads, RedStoreKind, RedStoreResult, RedSyncAdapter, RedSyncConflict, RedSyncLocalItem, RedSyncScope (+20 more)
 
 ### Community 296 - "test405.mts"
 Cohesion: 0.18
@@ -2867,7 +2954,7 @@ Cohesion: 0.18
 Nodes (6): fehler, gleich(), p(), server, TYP, WURZEL
 
 ### Community 303 - "test559.mts"
-Cohesion: 0.18
+Cohesion: 0.17
 Nodes (10): alsText(), fehler, machPdf(), PDF, PDF_B64, PDF_SUMME, rohesSkript, server (+2 more)
 
 ### Community 304 - "test560.mts"
@@ -2916,15 +3003,15 @@ Nodes (9): a, fehlen, gleich(), imRegister, NAMEN, ohneWas, p(), rechne() (+1 mo
 
 ### Community 315 - "library.js"
 Cohesion: 0.05
-Nodes (22): Ba(), cs(), _e(), Et(), Gr(), hs(), _i(), jt() (+14 more)
+Nodes (28): Ba(), cs(), Da(), _e(), Ea(), Ei(), Gr(), hs() (+20 more)
 
 ### Community 316 - "test147.mts"
 Cohesion: 0.20
 Nodes (10): fehler, gleich(), idbQuelle, nt, p(), rn, server, TYP (+2 more)
 
 ### Community 317 - "test148.mts"
-Cohesion: 0.20
-Nodes (9): an, ex, fehler, gleich(), p(), server, TYP, WURZEL (+1 more)
+Cohesion: 0.05
+Nodes (29): an, ex, fehler, gleich(), p(), server, TYP, WURZEL (+21 more)
 
 ### Community 318 - "test157.mts"
 Cohesion: 0.20
@@ -2971,8 +3058,8 @@ Cohesion: 0.10
 Nodes (15): Der E552-Fallstrick, und wo er wirklich liegt, Der Widerspruch, im Wortlaut (E464), E612 — Das Schreibstudio wird ruhig, Ein Zeichen, dass da noch etwas ist, Gemessen, Gemessen, nicht geschätzt, Und zwei Funde im eigenen Wächter, Was entschieden wurde (+7 more)
 
 ### Community 329 - "Wie Redion innen aussieht"
-Cohesion: 0.05
-Nodes (39): `bereiche/` — die Produktbereiche, `core/` — dasselbe Fundament, schon migriert, Der Ausgangspunkt: warum überhaupt umbauen, Der Ereignisbus, Die Ablage, Die React-Inseln (E699), Die Schichten, Kein Bauschritt (+31 more)
+Cohesion: 0.12
+Nodes (16): `bereiche/` — die Produktbereiche, `core/` — dasselbe Fundament, schon migriert, Der Ausgangspunkt: warum überhaupt umbauen, Der Ereignisbus, Die Ablage, Die React-Inseln (E699), Die Schichten, Kein Bauschritt (+8 more)
 
 ### Community 330 - "test264.mts"
 Cohesion: 0.18
@@ -2987,8 +3074,8 @@ Cohesion: 0.24
 Nodes (8): aufraeumen(), fehler, gleich(), klick(), p(), server, TYP, WURZEL
 
 ### Community 333 - "test296.mts"
-Cohesion: 0.18
-Nodes (6): fehler, schale, server, TYP, WURZEL, z
+Cohesion: 0.17
+Nodes (8): fehler, schale, server, TYP, WURZEL, z, zaehle(), lauf()
 
 ### Community 334 - "test319.mts"
 Cohesion: 0.20
@@ -3042,9 +3129,9 @@ Nodes (7): fehler, gleich(), HEX, p(), server, TYP, WURZEL
 Cohesion: 0.22
 Nodes (8): fehler, gleich(), p(), probe(), server, stiftDeckung(), TYP, WURZEL
 
-### Community 347 - "test563.mts"
-Cohesion: 0.20
-Nodes (7): fehler, gleich(), innen, p(), server, TYP, WURZEL
+### Community 347 - "np"
+Cohesion: 0.09
+Nodes (42): af(), bn(), s(), cf(), df(), dl(), dn(), En() (+34 more)
 
 ### Community 348 - "test565.mts"
 Cohesion: 0.18
@@ -3055,8 +3142,8 @@ Cohesion: 0.18
 Nodes (4): fehler, server, TYP, WURZEL
 
 ### Community 350 - "ENTSCHEIDUNGEN.md"
-Cohesion: 0.05
-Nodes (40): E10 · Keine SQL-Engine im Browser als Pflicht, E11 · Formeln bleiben sicher, E12 · Sicherheit vor Komfort, E13 · Versionen werden ausgedünnt, nicht nur abgeschnitten, E14 · Zwei Tabs werden aufgefrischt, aber nicht vollständig zusammengeführt, E15 · Öffentliche Seiten dürfen private Daten nicht mitliefern, E16 · Dokumentation ist Teil des Produkts, E17 · Datenintegrität vor neuen Features (+32 more)
+Cohesion: 0.06
+Nodes (33): E10 · Keine SQL-Engine im Browser als Pflicht, E11 · Formeln bleiben sicher, E12 · Sicherheit vor Komfort, E13 · Versionen werden ausgedünnt, nicht nur abgeschnitten, E14 · Zwei Tabs werden aufgefrischt, aber nicht vollständig zusammengeführt, E15 · Öffentliche Seiten dürfen private Daten nicht mitliefern, E16 · Dokumentation ist Teil des Produkts, E17 · Datenintegrität vor neuen Features (+25 more)
 
 ### Community 351 - "test583.mts"
 Cohesion: 0.21
@@ -3071,16 +3158,16 @@ Cohesion: 0.20
 Nodes (9): einst, fehler, gleich(), konst, p(), server, store, TYP (+1 more)
 
 ### Community 354 - "Teil 2 — Die 21 konkreten Lücken im Detail"
-Cohesion: 0.10
-Nodes (21): 10 · Vollere Tabellenkalkulation, 11 · Freiere Layouts pro Ansicht, 12 · Bedingte Formatierung und visuelles Tabellenlayout, 13 · Automatische Relationen und Deduplizierung, 14 · Datenvalidierung und Constraints, 15 · Bessere KI-Aktionen in Datenbanken, 16 · Bessere Formel-Werkstatt, 17 · Leistung und Transparenz (+13 more)
+Cohesion: 0.05
+Nodes (39): 10 · Vollere Tabellenkalkulation, 11 · Freiere Layouts pro Ansicht, 12 · Bedingte Formatierung und visuelles Tabellenlayout, 13 · Automatische Relationen und Deduplizierung, 14 · Datenvalidierung und Constraints, 15 · Bessere KI-Aktionen in Datenbanken, 16 · Bessere Formel-Werkstatt, 17 · Leistung und Transparenz (+31 more)
 
 ### Community 355 - "reserve.js"
 Cohesion: 0.24
 Nodes (10): eintraege, filterKnoepfe, karte(), passt(), raster, STATUS_WORT, statusZeile, zeichnen() (+2 more)
 
 ### Community 356 - "Teil I — Die Messungen vom 14./15. September 2026"
-Cohesion: 0.05
-Nodes (37): 10. Grössen der Felder und Leisten, 11.1 Die Zahl der Prüfläufe — schon wieder nachgezogen, 11. Bau und Dienststand, 12. Prüflaufzahlen dieser Bögen, 1.1 Vorher — der Pauschalschalter (Stand E572), 1.2 Nachher — das Dock liest die Gruppenliste (E573), 1.3 Der geöffnete Zustand („···") — unverändert offen, 1.4 Ein Messfehler, der wie ein Fehler im Produkt aussah (+29 more)
+Cohesion: 0.07
+Nodes (29): 10. Grössen der Felder und Leisten, 11.1 Die Zahl der Prüfläufe — schon wieder nachgezogen, 11. Bau und Dienststand, 12. Prüflaufzahlen dieser Bögen, 1.1 Vorher — der Pauschalschalter (Stand E572), 1.2 Nachher — das Dock liest die Gruppenliste (E573), 1.3 Der geöffnete Zustand („···") — unverändert offen, 1.4 Ein Messfehler, der wie ein Fehler im Produkt aussah (+21 more)
 
 ### Community 357 - "compilerOptions"
 Cohesion: 0.18
@@ -3095,8 +3182,8 @@ Cohesion: 0.06
 Nodes (33): Bewegung und Glas (B1 … B3) — B1 ist gelandet (E695), Das Blockmenü mit gezeichneten Zeichen (nach E701), Das Material zum Ziehen auch am Zubehör und in den Einstellungen (L229, nach E706), Dauerhafte Regeln, Der Löschen-Knopf nach E709 (L230), Der Startweg nach E715 (3. Oktober), Der Stift nach E704 (S1 … S3) — Messung am Gerät zuerst (L227), Der Tropfen: was nach E712 offen ist (L233, 28. September 2026) (+25 more)
 
 ### Community 360 - "Sheet.tsx"
-Cohesion: 0.09
-Nodes (28): Phase, Sheet(), SheetProps, project(), selectSnapPoint(), SnapOptions, backgroundTransform(), Detent (+20 more)
+Cohesion: 0.07
+Nodes (44): 2 · `pointercancel` speicherte den Strich, E744 — Die Linse auf „Heute“ verblasst nach der Fahrt, Phase, Sheet(), atLargest(), cycle(), endDrag(), followFinger() (+36 more)
 
 ### Community 361 - "chronik.mts"
 Cohesion: 0.29
@@ -3139,8 +3226,8 @@ Cohesion: 0.22
 Nodes (9): el, fehler, fortschritt, gleich(), mk, p(), server, TYP (+1 more)
 
 ### Community 371 - "test199.mts"
-Cohesion: 0.06
-Nodes (25): helligkeit(), verhaeltnis(), WURZEL, BYTES, code, fehler, gleich(), p() (+17 more)
+Cohesion: 0.22
+Nodes (8): BYTES, code, fehler, gleich(), p(), server, TYP, WURZEL
 
 ### Community 372 - "test206.mts"
 Cohesion: 0.22
@@ -3155,7 +3242,7 @@ Cohesion: 0.22
 Nodes (8): fehler, gleich(), mitStoff, ohneStoff, p(), server, TYP, WURZEL
 
 ### Community 375 - "test228.mts"
-Cohesion: 0.24
+Cohesion: 0.22
 Nodes (9): alsText(), fehler, gleich(), machPdf(), p(), PDF, server, TYP (+1 more)
 
 ### Community 376 - "test242.mts"
@@ -3170,9 +3257,9 @@ Nodes (35): Anhang C · Geschlossene Lücken in der Reihenfolge ihres Fundes, L1
 Cohesion: 0.22
 Nodes (8): aw, fenster, gleich(), html, p(), quelle, sw, WURZEL
 
-### Community 379 - "sync-readiness.test.mjs"
-Cohesion: 0.29
-Nodes (10): valid(), assessSyncReadiness(), flag(), readLocalReadiness(), reportText(), root, here, root (+2 more)
+### Community 379 - "adapter.ts"
+Cohesion: 0.15
+Nodes (27): Gesture, icons, labels, View, allowedImage(), bounded(), bounds(), center() (+19 more)
 
 ### Community 380 - "test293.mts"
 Cohesion: 0.22
@@ -3199,8 +3286,8 @@ Cohesion: 0.22
 Nodes (7): fehler, gleich(), p(), server, TYP, unter(), WURZEL
 
 ### Community 386 - "test401.mts"
-Cohesion: 0.20
-Nodes (7): definiert, erfunden, mitRueckfall, namenlos, quelle, stile, WURZEL
+Cohesion: 0.15
+Nodes (11): definiert, erfunden, fremdstile, index, mitRueckfall, namenlos, quelle, sammeln() (+3 more)
 
 ### Community 387 - "test409.mts"
 Cohesion: 0.20
@@ -3295,12 +3382,12 @@ Cohesion: 0.24
 Nodes (7): gleich(), nahe(), p(), server, TEXTE, TYP, WURZEL
 
 ### Community 410 - "test588.mts"
-Cohesion: 0.20
-Nodes (5): Auf, fehler, server, TYP, WURZEL
+Cohesion: 0.17
+Nodes (6): Auf, aufmachen(), fehler, server, TYP, WURZEL
 
 ### Community 411 - "zugMit"
 Cohesion: 0.22
-Nodes (10): abweichungen(), gleich(), handlung(), leitungenVon(), oeffne(), p(), strg(), waehle() (+2 more)
+Nodes (7): abweichungen(), leitungenVon(), oeffne(), strg(), waehle(), Zug13, zugMit()
 
 ### Community 412 - "test633.mts"
 Cohesion: 0.22
@@ -3322,13 +3409,13 @@ Nodes (31): 1. Der Stand lief nicht, 1. Zweck und Leitplanken, 2. Geprüfter Red
 Cohesion: 0.22
 Nodes (7): fehler, gleich(), p(), quellen, server, TYP, WURZEL
 
-### Community 417 - "backup.ts"
+### Community 417 - "types/backup.ts"
 Cohesion: 0.16
-Nodes (28): Diese Typen sind gemessen, nicht erfunden, Was in `src/core/types/` steht, E27 · Code-Sprache — Deutsch für Menschen, Englisch für Code, ImportMode, ImportReport, MetaEntry, RedionPackage, RedionPackageData (+20 more)
+Nodes (30): Diese Typen sind gemessen, nicht erfunden, Was in `src/core/types/` steht, E27 · Code-Sprache — Deutsch für Menschen, Englisch für Code, ImportMode, ImportReport, RedionPackage, RedionPackageData, RedionPackageManifest (+22 more)
 
-### Community 418 - "share-widget-xcode-build.test.mjs"
-Cohesion: 0.22
-Nodes (7): groupExtension, groupHost, root, ruby, share, widget, yaml
+### Community 418 - "CanvasAdapter"
+Cohesion: 0.15
+Nodes (3): CanvasAdapter, BoardModel, Shape
 
 ### Community 419 - "vergleiche-webstand.mjs"
 Cohesion: 0.36
@@ -3386,9 +3473,9 @@ Nodes (8): ablageQuelle, fehler, gleich(), p(), quelle, server, TYP, WURZEL
 Cohesion: 0.25
 Nodes (6): fehler, gleich(), p(), server, TYP, WURZEL
 
-### Community 433 - "ref_node_http"
-Cohesion: 0.04
-Nodes (33): ERLAUBT, fehler, gleich(), p(), server, TYP, WURZEL, fehler (+25 more)
+### Community 433 - "test244.mts"
+Cohesion: 0.22
+Nodes (7): fehler, felder, server, tiefQuellen, TYP, unterstriche, WURZEL
 
 ### Community 434 - "test263.mts"
 Cohesion: 0.22
@@ -3467,8 +3554,8 @@ Cohesion: 0.25
 Nodes (6): gleich(), Lage, p(), server, TYP, WURZEL
 
 ### Community 453 - "A. Die vollständige Funktionsliste"
-Cohesion: 0.18
-Nodes (11): A.10 Variablen (2), A.1 Operatoren (18), A.2 Konstanten (4), A.3 Text (16), A.4 Bedingungen und Logik (7), A.5 Zahlen (24), A.6 Datum und Zeit (19), A.7 Listen (19) (+3 more)
+Cohesion: 0.07
+Nodes (29): A.10 Variablen (2), A.1 Operatoren (18), A.2 Konstanten (4), A.3 Text (16), A.4 Bedingungen und Logik (7), A.5 Zahlen (24), A.6 Datum und Zeit (19), A.7 Listen (19) (+21 more)
 
 ### Community 454 - "test445.mts"
 Cohesion: 0.25
@@ -3502,13 +3589,13 @@ Nodes (6): fehler, gleichWert(), p(), server, TYP, WURZEL
 Cohesion: 0.25
 Nodes (6): fehler, gleich(), p(), server, TYP, WURZEL
 
-### Community 462 - "Formeln — die ganze Wahrheit"
-Cohesion: 0.20
-Nodes (9): B. Wie die Zählung zustande kommt, D. Was Formeln nicht können — an echten Aufgaben, Die kurze Fassung, E. Die harten Grenzen der Sprache, F. Was unsere Formel-Maschine zusätzlich hat, Formeln — die ganze Wahrheit, G. Wie unsere Formel-Maschine innen aussieht, Inhalt (+1 more)
+### Community 462 - "createRedIdV2Client"
+Cohesion: 0.16
+Nodes (15): checkStoreResult(), createRedIdV2Client(), authenticated(), send(), loaded(), request(), rotate(), serial() (+7 more)
 
 ### Community 463 - "Bündel 11 bis 24 — die Nachrichten zu den Commits"
 Cohesion: 0.07
-Nodes (27): Bündel 11 bis 24 — die Nachrichten zu den Commits, Bündel 18: steuerung.ts — quell/ ist umgezogen, Bündel 19: der Server — server/, worker.ts, functions/, Bündel 20: die Wurzel — bauen, bruecke, sw und die Symbole, Bündel 21: die Prüfläufe — 35 Dateien von .mjs nach .mts, Bündel 22: die letzten 44 Prüfläufe — CommonJS wird ESM-TypeScript, Bündel 23: der Prüfläufer selbst — und drei Doppel, die niemand ausführte, Bündel 24: pruefungen/alt/ — die Fragen bleiben, die Dateien gehen (+19 more)
+Nodes (26): Bündel 11 bis 24 — die Nachrichten zu den Commits, Bündel 18: steuerung.ts — quell/ ist umgezogen, Bündel 20: die Wurzel — bauen, bruecke, sw und die Symbole, Bündel 21: die Prüfläufe — 35 Dateien von .mjs nach .mts, Bündel 22: die letzten 44 Prüfläufe — CommonJS wird ESM-TypeScript, Bündel 23: der Prüfläufer selbst — und drei Doppel, die niemand ausführte, Bündel 24: pruefungen/alt/ — die Fragen bleiben, die Dateien gehen, Bündel 28: der Start-Bildschirm sagt, ob gesichert ist — und die Sicherung sagt es ihm (+18 more)
 
 ### Community 464 - "test500.mts"
 Cohesion: 0.25
@@ -3518,13 +3605,13 @@ Nodes (6): fehler, gleich(), p(), server, TYP, WURZEL
 Cohesion: 0.25
 Nodes (7): fehler, gleich(), p(), server, TITEL, TYP, WURZEL
 
-### Community 466 - "test507.mts"
-Cohesion: 0.25
-Nodes (6): fehler, gleich(), p(), server, TYP, WURZEL
+### Community 466 - "with"
+Cohesion: 0.06
+Nodes (30): cancel-in-progress, group, CSC_IDENTITY_AUTO_DISCOVERY, jobs, preview, name, on, pull_request (+22 more)
 
-### Community 467 - "test531.mts"
-Cohesion: 0.25
-Nodes (6): fehler, gleich(), p(), server, TYPEN, WURZEL
+### Community 467 - "openRedStoreRecord"
+Cohesion: 0.15
+Nodes (18): createRedFiles(), asRecord(), assertActive(), checkWrite(), derive(), openChunk(), openManifest(), use() (+10 more)
 
 ### Community 468 - "B. iPhone"
 Cohesion: 0.07
@@ -3538,12 +3625,12 @@ Nodes (27): 11. Tempo, 12. Planen, 13. Ordnung halten, 14. Sicherheit, 15. Zusam
 Cohesion: 0.25
 Nodes (7): FAECHER_BIS, Fassung, gleich(), p(), server, TYP, WURZEL
 
-### Community 471 - "test620.mts"
-Cohesion: 0.20
-Nodes (7): grosseAnfrage, ignore, request, root, stream, worker, wrangler
+### Community 471 - "red-sync-sqlite.test.mts"
+Cohesion: 0.09
+Nodes (21): write(), cursor, id, localKey, other, remoteKey, scope, storePut() (+13 more)
 
 ### Community 472 - "schaltplan-pruefung.ts"
-Cohesion: 0.22
+Cohesion: 0.18
 Nodes (8): Planpruefung, PruefBauteil, PruefErgebnis, PruefHilfen, PruefMeldung, PruefNetz, PruefPunkt, PruefStufe
 
 ### Community 473 - "staatskunde-trainer.ts"
@@ -3555,20 +3642,20 @@ Cohesion: 0.22
 Nodes (8): compilerOptions, lib, outDir, removeComments, rootDir, //exclude, extends, include
 
 ### Community 475 - "scripts"
-Cohesion: 0.22
-Nodes (9): scripts, dist, dist:mac, prepare:app, release:signed, start, start:once, test (+1 more)
+Cohesion: 0.18
+Nodes (11): scripts, dist, dist:mac, prepare:app, preview:check, preview:exe, release:signed, start (+3 more)
 
-### Community 476 - "abgleichen"
-Cohesion: 0.23
-Nodes (11): abgleichen(), gelesen(), grundstock(), inhaltsStempel(), Stand, standQuelle(), WURZEL, 6. Datenrisiken — gesammelt und nach §46 geordnet (+3 more)
+### Community 476 - ".constructor"
+Cohesion: 0.13
+Nodes (13): AFFiNE Agent 2 – Zeichenfläche und Dock (Entwurf), Funktionsmatrix (implementiert im isolierten Prototyp, nicht als ausgelieferte App), Gesperrte Integrationsschritte, Schnittstelle, Tests, Untersuchung und Lizenz, CanvasCommand, DrawingDock (+5 more)
 
 ### Community 477 - "schematic-edit.ts"
-Cohesion: 0.22
-Nodes (25): allowedKeys(), checkFreeComponent(), checkFreeWire(), distSquared(), editSchematic(), fail(), grid(), ident() (+17 more)
+Cohesion: 0.19
+Nodes (28): allowedKeys(), checkFreeComponent(), distSquared(), editSchematic(), fail(), grid(), ident(), isRecord() (+20 more)
 
 ### Community 479 - "CLAUDE.md"
-Cohesion: 0.08
-Nodes (24): 18. Editor-Regeln  **[Richtwert]**, 19. Sicherheitsregeln Browser  **[hart]**, 20. Formel-Regeln  **[hart]**, 21. KI-Regeln  **[hart]**, 32. Doku-Regeln  **[hart]**, 33. README-Regeln  **[Richtwert]**, 34. Entscheidungen dokumentieren  **[hart]**, 35. Lücken dokumentieren  **[hart]** (+16 more)
+Cohesion: 0.12
+Nodes (15): 1. Wichtigste Grundregel  **[hart]**, 2. Projektidentität  **[hart]**, 3. Sprache und Stil  **[hart]**, 56. Die Chronik  **[hart]**, 57. Fremder Code  **[hart]**, CLAUDE.md — Regeln für Redion, Inhalt, Offene Fragen an Redur (+7 more)
 
 ### Community 480 - "test100.mts"
 Cohesion: 0.29
@@ -3594,9 +3681,9 @@ Nodes (7): fehler, gleich(), md, p(), server, TYP, WURZEL
 Cohesion: 0.29
 Nodes (7): b64, fehler, gleich(), p(), server, TYP, WURZEL
 
-### Community 486 - "C. Was Formeln können — an echten Aufgaben"
-Cohesion: 0.22
-Nodes (9): C. Was Formeln können — an echten Aufgaben, Fortschrittsbalken, Fristen und Zeiträume, Prüfen mit regulären Ausdrücken, Rechnen in der Zeile, Text bauen und zerlegen, Verschachtelte Logik ohne Klammerwald, Zusammengefasst: Formeln können … (+1 more)
+### Community 486 - "RedNativeSyncKeyPurpose"
+Cohesion: 0.16
+Nodes (9): RedNativeSyncKeyBackend, RedNativeSyncKeychainBackend, RedNativeSyncKeyPurpose, file, localSync, sync, RedNativeSyncKeyStore, RedNativeSyncKeysTests (+1 more)
 
 ### Community 487 - "test173.mts"
 Cohesion: 0.25
@@ -3610,9 +3697,9 @@ Nodes (6): fehler, gleich(), p(), server, TYP, WURZEL
 Cohesion: 0.29
 Nodes (7): fehler, gleich(), p(), quelle, server, TYP, WURZEL
 
-### Community 490 - "Teil 3 — Die 36 radikalen Ideen"
-Cohesion: 0.22
-Nodes (9): Der Kern, in den Worten der KI, Erweiterbarkeit und Daten hinein/hinaus, Fundament: wo die Daten liegen, KI, die wirklich arbeitet, Logik: was man mit den Daten machen kann, Menschen, Suchen und Verstehen, Teil 3 — Die 36 radikalen Ideen (+1 more)
+### Community 490 - "Private Web-App-Anbindung (standardmässig aus)"
+Cohesion: 0.07
+Nodes (28): Backup-Frische (Host), Echte Docker-Updateprobe in CI, Optionale feste SSD-Identität, Private Web-App-Anbindung (standardmässig aus), RED AI Gateway – lokaler Owner-Pilot, RED App Center, RED Automation – automatische Read-only-Prüfungen, RED Automation – Hintergrundhinweise und Kapazitätsprüfung (#259) (+20 more)
 
 ### Community 491 - "test212.mts"
 Cohesion: 0.29
@@ -3695,8 +3782,8 @@ Cohesion: 0.29
 Nodes (6): fehler, gleich(), p(), server, TYP, WURZEL
 
 ### Community 511 - "Bausteine"
-Cohesion: 0.22
-Nodes (8): Bausteine, In ein anderes Projekt übernehmen, Löschen in zwei Schritten (`DeleteButton`), Navigation & Übergänge (Schritt 4), Regeln (werden getestet), Touch Kit, Webseite, Skill und Praxistests (Schritt 6), Wo man es sieht und wie andere Projekte es bekommen
+Cohesion: 0.20
+Nodes (9): press(), Bausteine, In ein anderes Projekt übernehmen, Löschen in zwei Schritten (`DeleteButton`), Navigation & Übergänge (Schritt 4), Regeln (werden getestet), Touch Kit, Webseite, Skill und Praxistests (Schritt 6) (+1 more)
 
 ### Community 512 - "test495.mts"
 Cohesion: 0.29
@@ -3707,8 +3794,8 @@ Cohesion: 0.29
 Nodes (6): fehler, gleich(), p(), server, TYP, WURZEL
 
 ### Community 514 - "test506.mts"
-Cohesion: 0.29
-Nodes (6): fehler, gleich(), p(), server, TYP, WURZEL
+Cohesion: 0.25
+Nodes (7): aufbauen(), fehler, gleich(), p(), server, TYP, WURZEL
 
 ### Community 515 - "test514.mts"
 Cohesion: 0.29
@@ -3726,9 +3813,9 @@ Nodes (6): fehler, gleich(), p(), server, TYP, WURZEL
 Cohesion: 0.29
 Nodes (6): fehler, gleich(), p(), server, TYP, WURZEL
 
-### Community 519 - "test536.mts"
-Cohesion: 0.25
-Nodes (4): fehler, server, TYP, WURZEL
+### Community 519 - "red-sync-client.test.mts"
+Cohesion: 0.09
+Nodes (15): cursor, fixture(), id, key, scope, Value, createRedConfigContext(), createRedSyncCoordinator() (+7 more)
 
 ### Community 520 - "test566.mts"
 Cohesion: 0.25
@@ -3758,17 +3845,17 @@ Nodes (3): fehler, schalter, WURZEL
 Cohesion: 0.29
 Nodes (7): d, fehler, gleich(), p(), server, TYP, WURZEL
 
-### Community 527 - "spreadsheet.ts"
-Cohesion: 0.09
-Nodes (23): Der Unterschied, der die Architektur bestimmt, FormulaText, Done, err(), ID, ok(), Result, Cell (+15 more)
+### Community 527 - "createRedBrowserIdentity"
+Cohesion: 0.16
+Nodes (19): APPS, b64(), BrowserIdentity, createRedBrowserIdentity(), accept(), assertLive(), checkBase(), current() (+11 more)
 
 ### Community 528 - "1. Filter-Bedingungen je Eigenschaftstyp"
 Cohesion: 0.08
 Nodes (24): 1.10 Formel, 1.11 Rollup, 1.12 Laufende Nummer (ID), 1.13 Prüfung (Verification), 1.14 Knopf und Ort, 1.15 Zusammengesetzte Filter, 1.1 Text, Titel, URL, E-Mail, Telefon, 1.2 Zahl (+16 more)
 
-### Community 529 - "cx.ts"
-Cohesion: 0.15
-Nodes (12): ActivityIndicator(), ActivityIndicatorProps, ActivityIndicatorSize, PIXELS, SPOKE, spokeReveal(), spokes, TRAIL_OPACITY (+4 more)
+### Community 529 - "PullToRefresh.tsx"
+Cohesion: 0.13
+Nodes (22): ActivityIndicator(), ActivityIndicatorProps, ActivityIndicatorSize, PIXELS, SPOKE, spokeReveal(), spokes, TRAIL_OPACITY (+14 more)
 
 ### Community 530 - "gedankenkarte.ts"
 Cohesion: 0.25
@@ -3783,20 +3870,20 @@ Cohesion: 0.25
 Nodes (4): ID, ISODateTime, RedionIslandsApi, Window
 
 ### Community 533 - "bedienung/spring.ts"
-Cohesion: 0.25
+Cohesion: 0.18
 Nodes (7): PerceptualSpring, RedionSpring, SettleOptions, SpringParams, SpringPresetName, SpringSample, VelocityTracker
 
 ### Community 534 - "desktop-shell.cts"
-Cohesion: 0.25
-Nodes (3): Area, DESTINATIONS, WindowState
+Cohesion: 0.24
+Nodes (7): Area, defaultWindowBounds(), DESTINATIONS, fitWindowToWorkArea(), readWindowState(), windowLayout(), WindowState
 
 ### Community 535 - "with"
 Cohesion: 0.09
 Nodes (24): runs-on, steps, timeout-minutes, runs-on, steps, timeout-minutes, jobs, generated-stand-diagnostics (+16 more)
 
-### Community 536 - "test117.mts"
-Cohesion: 0.29
-Nodes (4): Band, server, TYP, WURZEL
+### Community 536 - "RED Home Server – privater Betrieb (Entwurf)"
+Cohesion: 0.08
+Nodes (20): Abnahme vor Produktion (noch offen), Erste Implementierung, Geräteverwaltung und schneller Abgleich, Lokaler Test, Optionaler MCP-Testbetrieb, RED Backup – verschlüsselte Offline-Sicherung, RED Ecosystem – App-Verwaltung, RED Home Server – privater Betrieb (Entwurf) (+12 more)
 
 ### Community 537 - "test556.mts"
 Cohesion: 0.22
@@ -3830,9 +3917,9 @@ Nodes (6): fehler, gleich(), p(), server, TYP, WURZEL
 Cohesion: 0.33
 Nodes (6): fehler, gleich(), p(), server, TYP, WURZEL
 
-### Community 545 - "native-mobile-document.test.mjs"
-Cohesion: 0.25
-Nodes (7): css, html, mobile, mobileRules, nextMedia, root, source
+### Community 545 - "with"
+Cohesion: 0.08
+Nodes (25): container, name, runs-on, steps, timeout-minutes, image, jobs, affine (+17 more)
 
 ### Community 546 - "test227.mts"
 Cohesion: 0.33
@@ -3851,24 +3938,24 @@ Cohesion: 0.08
 Nodes (24): runs-on, steps, timeout-minutes, jobs, connector, name, on, pull_request (+16 more)
 
 ### Community 550 - "messung-grosse-arbeitsbereiche.mts"
-Cohesion: 0.25
-Nodes (6): ergebnisse, mit50k, Satz, server, TYP, WURZEL
+Cohesion: 0.22
+Nodes (7): datensatz(), ergebnisse, mit50k, Satz, server, TYP, WURZEL
 
 ### Community 551 - "test259.mts"
 Cohesion: 0.29
 Nodes (4): fehler, server, TYP, WURZEL
 
-### Community 552 - "test278.mts"
-Cohesion: 0.29
-Nodes (5): boese, fehler, server, TYP, WURZEL
+### Community 552 - "redion-mcp-cloud-runtime.mts"
+Cohesion: 0.10
+Nodes (16): compiled, require, temporary, runtime, schema6(), ausgabe, b64(), nachweis() (+8 more)
 
 ### Community 553 - "test280.mts"
 Cohesion: 0.29
 Nodes (4): fehler, server, TYP, WURZEL
 
-### Community 554 - "Produktwelten und Lebensbereiche"
-Cohesion: 0.08
-Nodes (23): 10. Onboarding, 11. Integrationspunkte, 12. Bewusste Grenzen, 13. Aktueller Abnahmestand, 1. Das Modell in einem Satz, 2.1 Gemeinsamer Lotse: `Produktwelten`, 2.2 Lernwelt, 2.3 Arbeitswelt (+15 more)
+### Community 554 - "Store"
+Cohesion: 0.03
+Nodes (82): A · Editor und Blockmodell, Dateien, Datenmodell, Doku-Stand, Duplikate — je mit zwei Stellen und Zitat, Gemeinsam genutzt, Geometrie — was dieses System selbst rechnet, Kleinster nächster Schritt (Vorschlag des Lesers) (+74 more)
 
 ### Community 555 - "test284.mts"
 Cohesion: 0.29
@@ -3906,9 +3993,9 @@ Nodes (6): fehler, gleich(), p(), server, TYP, WURZEL
 Cohesion: 0.09
 Nodes (22): Aufbau eines `.redion`, Das `.redion`-Format, `dateien.json`, `daten.json`, Die Sätze, Die verschlüsselte Sicherung, Ein `.redion` ohne Redion öffnen, Einspielen (+14 more)
 
-### Community 565 - "test437.mts"
-Cohesion: 0.29
-Nodes (4): errors, root, server, types
+### Community 565 - "red-bit-mcp-tools.ts"
+Cohesion: 0.13
+Nodes (22): Diese Signaturen stimmen nicht überein, commands, conflict(), createRedBitMcpTools(), allowed(), call(), devices(), list() (+14 more)
 
 ### Community 566 - "test501.mts"
 Cohesion: 0.33
@@ -3974,9 +4061,9 @@ Nodes (22): 1.1 Basis, 1.2 Inline, 1.3 Medien, 1.4 Erweitert, 1.5 Das Slash-Men�
 Cohesion: 0.29
 Nodes (4): fehler, server, TYP, WURZEL
 
-### Community 582 - "test551.mts"
-Cohesion: 0.29
-Nodes (5): fehler, server, TYP, WURZEL, zuKlein
+### Community 582 - "steps"
+Cohesion: 0.08
+Nodes (24): jobs, tools, os, name, on, pull_request, push, permissions (+16 more)
 
 ### Community 583 - "cloud-mcp-runtime.yml"
 Cohesion: 0.09
@@ -3994,21 +4081,25 @@ Nodes (6): fehler, feld, gleich(), k1, p(), WURZEL
 Cohesion: 0.09
 Nodes (21): jobs, live-sync, name, runs-on, steps, timeout-minutes, name, on (+13 more)
 
-### Community 587 - "test90.mts"
-Cohesion: 0.29
-Nodes (4): fehler, server, TYP, WURZEL
+### Community 587 - "red-bit-server-permissions.yml"
+Cohesion: 0.09
+Nodes (23): runs-on, steps, timeout-minutes, jobs, dashboard-typecheck, permission-fixtures, name, on (+15 more)
 
 ### Community 588 - "e"
-Cohesion: 0.20
-Nodes (18): a(), as(), e(), i(), a(), l(), s(), is() (+10 more)
+Cohesion: 0.17
+Nodes (21): a(), as(), de(), e(), ee(), fe(), ge(), i() (+13 more)
 
 ### Community 589 - "formen.ts"
-Cohesion: 0.29
+Cohesion: 0.25
 Nodes (6): Feldregel, Form, Formart, Formen, Mangel, Satz
 
 ### Community 590 - "tsconfig.bauen.json"
 Cohesion: 0.29
 Nodes (5): extends, //include, extends, files, include
+
+### Community 591 - "response-frames.mts"
+Cohesion: 0.26
+Nodes (4): Artifact, ImageMetadata, MAX_IMAGE_BYTES, VisualArtifacts
 
 ### Community 592 - "Teil II — Wie ich arbeite, und warum so"
 Cohesion: 0.10
@@ -4023,32 +4114,32 @@ Cohesion: 0.10
 Nodes (20): 52.10 .redion-Typen, 52.11 Async-Regel in TypeScript, 52.12 Fehler-Typen, 52.13 DOM-Code in TypeScript, 52.14 Sichere HTML-Ausgabe, 52.15 Tests mit TypeScript, 52.16 Migrationsphasen, 52.17 Ziel wie BABAT-RED, aber Redion-Regeln bleiben (+12 more)
 
 ### Community 595 - "Redion Plattform-Audit — der Bestand vor dem ersten GFX-Schritt"
-Cohesion: 0.10
-Nodes (19): 0. Warum dieser Audit, und was er nicht ist, 1. Kurzbefund — zehn Sätze, 3.1 Was es gibt, 3.2 Der Widerspruch, 3. Erweiterungspunkte und die Plugin-Frage — Priorität 2 und 3, 4.1 Drei Wege, die nebeneinander stehen, 4.2 Was daran doppelt ist (Leser I, ungeprüft — die Gegenprüfer für I liefen nicht), 4.3 Die drei Risiken, die vor jedem CLI stehen (+11 more)
+Cohesion: 0.09
+Nodes (22): 0. Warum dieser Audit, und was er nicht ist, 1. Kurzbefund — zehn Sätze, 3.1 Was es gibt, 3.2 Der Widerspruch, 3. Erweiterungspunkte und die Plugin-Frage — Priorität 2 und 3, 4.1 Drei Wege, die nebeneinander stehen, 4.2 Was daran doppelt ist (Leser I, ungeprüft — die Gegenprüfer für I liefen nicht), 4.3 Die drei Risiken, die vor jedem CLI stehen (+14 more)
 
 ### Community 596 - "test300.mts"
 Cohesion: 0.33
 Nodes (6): fehler, gleich(), p(), server, TYP, WURZEL
 
-### Community 597 - "test429.mts"
-Cohesion: 0.29
-Nodes (4): errors, root, server, types
+### Community 597 - "String"
+Cohesion: 0.21
+Nodes (4): RedKeychainStore, RedNativeCredentialStore, RedNativeShare, RedNativeShareMessage
 
 ### Community 598 - "test542.mts"
 Cohesion: 0.29
 Nodes (4): fehler, server, TYP, WURZEL
 
-### Community 599 - "test430.mts"
-Cohesion: 0.33
-Nodes (4): errors, root, server, types
+### Community 599 - "redion"
+Cohesion: 0.09
+Nodes (22): create_host_path, context, dockerfile, REDION_ENABLE_MCP, REDION_ENABLE_REMINDER_SCHEDULER, REDION_ORIGIN, REDION_WEB_ORIGINS, build (+14 more)
 
 ### Community 600 - "Auftrag 01 — Das Menüband wird ruhig"
 Cohesion: 0.11
 Nodes (18): 10 · Was danach kommt, 1 · Was erreicht werden soll, 2 · Ausgangslage, nachgemessen, 3 · Der Fund: die Mechanik existiert schon, 4.1 Nur eine Datei, 4.2 Die Regel, 4.3 Warum kein JavaScript nötig ist, 4.4 Was ausdrücklich NICHT getan wird (+10 more)
 
 ### Community 601 - "J · Abgleich, Anhänge, Stücke"
-Cohesion: 0.16
-Nodes (18): Dateien, Datenmodell, Doku-Stand, Duplikate — je mit zwei Stellen und Zitat, Gemeinsam genutzt, Geometrie — was dieses System selbst rechnet, J · Abgleich, Anhänge, Stücke, Kleinster nächster Schritt (Vorschlag des Lesers) (+10 more)
+Cohesion: 0.18
+Nodes (16): Dateien, Datenmodell, Doku-Stand, Duplikate — je mit zwei Stellen und Zitat, Gemeinsam genutzt, Geometrie — was dieses System selbst rechnet, J · Abgleich, Anhänge, Stücke, Kleinster nächster Schritt (Vorschlag des Lesers) (+8 more)
 
 ### Community 602 - "test527.mts"
 Cohesion: 0.33
@@ -4062,37 +4153,37 @@ Nodes (4): fehler, server, TYP, WURZEL
 Cohesion: 0.33
 Nodes (3): abwehrend, jsFehler, WURZEL
 
-### Community 605 - "pr207-launcher.test.mjs"
-Cohesion: 0.33
-Nodes (5): check, launcher, live, pull, root
+### Community 605 - "test103.mts"
+Cohesion: 0.09
+Nodes (13): Austausch, Einlesen, einlesenQuelle, hatUnzip, hatZipinfo, ordner, quelle, schlussSaetze() (+5 more)
 
-### Community 606 - "ja"
-Cohesion: 0.40
-Nodes (5): Da(), Ea(), Ia(), ja(), Oa()
+### Community 606 - "AFFINE-GESAMTABGLEICH.md"
+Cohesion: 0.11
+Nodes (17): AFFiNE in Redion: Funktionsabgleich vom 26. November 2026, Primäre Quellen des Abgleichs, Prüfvertrag dieses Ausbaus, Was mit „alles“ gemeint sein kann, Übernahme von Quellcode und Diensten, Abnahme, Austausch und Grenzen, Bedienung (+9 more)
 
 ### Community 607 - "useModal.ts"
-Cohesion: 0.18
-Nodes (15): E710 — Die Fragen der Schale im Fenster des Touch Kits: in der Mitte, mit Feder und Glas, und eine Ebene für Fokus und Escape, 3. und 4. Oktober 2026 · E710 Nachtrag · Der Endbau im Browser, die erste Frage aus der Einzeldatei, CANDIDATES, tabbables(), trapTab(), counts, isInert(), setInertOutside() (+7 more)
+Cohesion: 0.15
+Nodes (14): E710 — Die Fragen der Schale im Fenster des Touch Kits: in der Mitte, mit Feder und Glas, und eine Ebene für Fokus und Escape, 3. und 4. Oktober 2026 · E710 Nachtrag · Der Endbau im Browser, die erste Frage aus der Einzeldatei, CANDIDATES, tabbables(), trapTab(), counts, isInert(), setInertOutside() (+6 more)
 
 ### Community 608 - "test554.mts"
 Cohesion: 0.33
 Nodes (4): fehler, server, TYP, WURZEL
 
-### Community 609 - "K · Import, Export, .redion, Sicherung"
-Cohesion: 0.12
-Nodes (18): Dateien, Datenmodell, Doku-Stand, Duplikate — je mit zwei Stellen und Zitat, Gemeinsam genutzt, Geometrie — was dieses System selbst rechnet, K · Import, Export, .redion, Sicherung, Kleinster nächster Schritt (Vorschlag des Lesers) (+10 more)
+### Community 609 - "E123 · Der Wettlauf beim Zurückholen — abgelöste Arbeit muss abwartbar sein"
+Cohesion: 0.29
+Nodes (8): Risiken, Damit ist L42 geschlossen, Die Behebung, E123 · Der Wettlauf beim Zurückholen — abgelöste Arbeit muss abwartbar sein, Gemessen, Warum es niemand gesehen hat, Was wirklich los war, settled()
 
 ### Community 611 - "mitte"
 Cohesion: 0.33
 Nodes (6): halten(), kartenSel(), mitte(), rechtsklick(), tastenMenue(), zu()
 
-### Community 612 - "ea"
-Cohesion: 0.11
-Nodes (27): Ct(), dh(), Do(), ea(), Eo(), _f(), fc(), gf() (+19 more)
+### Community 612 - "RedAndroidClient"
+Cohesion: 0.25
+Nodes (3): RedAndroidClient, HttpError, Transport
 
 ### Community 613 - "Teil III — Die Tage"
 Cohesion: 0.11
-Nodes (18): 2026-09-10 · Donnerstag — Ein einziger Push von Redur — die Bewegungsschicht kommt von aussen, 2026-10-21 · Mittwoch — Sicherheitsbranch und Laptop auf einen gemeinsamen Stand bringen, 2026-10-24 · Samstag — Workspace 2.0 beginnt mit der Dokumentbibliothek, 2026-10-29 · Donnerstag — Bestehende iPhone- und Windows-Apps sicher integrieren, Das grösste Problem, Das grösste Problem, Das grösste Problem, Das grösste Problem (+10 more)
+Nodes (19): 2026-09-13 · Sonntag — Zwei Bögen am PowerPoint-Einleser: die Drehung, und kein zweiter Zeichner, 2026-10-21 · Mittwoch — Sicherheitsbranch und Laptop auf einen gemeinsamen Stand bringen, 2026-10-24 · Samstag — Workspace 2.0 beginnt mit der Dokumentbibliothek, 2026-10-29 · Donnerstag — Bestehende iPhone- und Windows-Apps sicher integrieren, Das grösste Problem, Das grösste Problem, Das grösste Problem, Das grösste Problem (+11 more)
 
 ### Community 614 - "estimate.ts"
 Cohesion: 0.33
@@ -4114,9 +4205,9 @@ Nodes (3): alsAntwort(), beimFenster(), GRUNDSTOCK
 Cohesion: 0.12
 Nodes (16): 1.1 Auslöser-Logik, 1.2 Was Notion beim Auslöser „Eigenschaft bearbeitet" genauer kann, 1.3 Grenzen der Auslöser — alle belegt, 1. Auslöser für Datenbank-Automationen, 2.1 „E-Mail senden" im Einzelnen, 2.2 „Variablen festlegen" im Einzelnen, 2.3 Wo Erwähnungen und Formeln erlaubt sind, 2. Aktionen einer Datenbank-Automation (+8 more)
 
-### Community 619 - "test639.mts"
-Cohesion: 0.50
-Nodes (4): fehler, gleich(), p(), WURZEL
+### Community 619 - "red-windows-sync-keys.cts"
+Cohesion: 0.13
+Nodes (14): assert, scope, test, account(), apps, {createHash,randomBytes,timingSafeEqual}, createWindowsSyncKeyStore(), active() (+6 more)
 
 ### Community 620 - "server/package.json"
 Cohesion: 0.40
@@ -4162,10 +4253,6 @@ Nodes (4): FachAuftrag, FachGriff, FachStueck, Ordnerkarte
 Cohesion: 0.40
 Nodes (4): Segment, SegmentAuftrag, SegmentGriff, SegmentWahl
 
-### Community 631 - "Drei Prüfläufe im selben Zug"
-Cohesion: 0.25
-Nodes (5): Drei Prüfläufe im selben Zug, E132 · Vierzigtausend Zeilen, die der Browser nie gesehen hat, Was daraus für Prüfungen folgt, Orb, OrbGriff
-
 ### Community 632 - "lies"
 Cohesion: 0.50
 Nodes (4): code(), da(), lies(), liesJson()
@@ -4174,17 +4261,17 @@ Nodes (4): code(), da(), lies(), liesJson()
 Cohesion: 0.50
 Nodes (4): gefahrFarbe(), gleich(), p(), rotPruefen()
 
-### Community 635 - "ge"
-Cohesion: 0.50
-Nodes (5): de(), ee(), fe(), ge(), pe()
+### Community 635 - "RED ION – gemeinsamer Master-Auftrag"
+Cohesion: 0.10
+Nodes (21): Abnahme, Aktueller Prüffund, CI-Korrektur: strikte Typprüfung und Bibliotheksdiagnose, CI-Korrektur: Subpixel-Messfehler, CI-Korrektur: TypeScript-Quellen für DPAPI, CI-Korrektur: Windows-Paketgrenze, Editor-Regressionskorrektur, Gemeinsames Prüfgate (+13 more)
 
 ### Community 636 - "gfx/shapes.ts"
 Cohesion: 0.50
 Nodes (3): GfxForm, GfxShapes, ZeichenAngaben
 
 ### Community 637 - "D · PDF-Schreibstudio und Ink"
-Cohesion: 0.13
-Nodes (14): D · PDF-Schreibstudio und Ink, Dateien, Datenmodell, Doku-Stand, Duplikate — je mit zwei Stellen und Zitat, Gemeinsam genutzt, Geometrie — was dieses System selbst rechnet, Kleinster nächster Schritt (Vorschlag des Lesers) (+6 more)
+Cohesion: 0.12
+Nodes (16): D · PDF-Schreibstudio und Ink, Dateien, Datenmodell, Doku-Stand, Duplikate — je mit zwei Stellen und Zitat, Gemeinsam genutzt, Geometrie — was dieses System selbst rechnet, Kleinster nächster Schritt (Vorschlag des Lesers) (+8 more)
 
 ### Community 638 - "stroke.ts"
 Cohesion: 0.40
@@ -4199,7 +4286,7 @@ Cohesion: 0.50
 Nodes (3): NachbarHoerer, Nachbarn, Nachbarnachricht
 
 ### Community 641 - "umzuege.ts"
-Cohesion: 0.50
+Cohesion: 0.40
 Nodes (3): AblageFassung, Inhaltsumzug, Umzuege
 
 ### Community 643 - "pruefen.ts"
@@ -4226,8 +4313,8 @@ Nodes (3): KiAusgabe, KiBefehl, KiZiel
 Cohesion: 0.50
 Nodes (3): Drucker, DruckerGriff, DruckerZustand
 
-### Community 649 - "kacheln.ts"
-Cohesion: 0.50
+### Community 649 - "Kachel"
+Cohesion: 0.43
 Nodes (3): Kachel, KachelArt, Schnellkacheln
 
 ### Community 650 - "merkzeichen.ts"
@@ -4243,7 +4330,7 @@ Cohesion: 0.50
 Nodes (3): Zustand, ZustandArt, ZustandAuftrag
 
 ### Community 653 - "ueberlagerung/menue.ts"
-Cohesion: 0.50
+Cohesion: 0.47
 Nodes (3): Menue, MenueOptionen, TropfenKnopf
 
 ### Community 654 - "tsconfig.json"
@@ -4258,9 +4345,9 @@ Nodes (3): mitBeiden(), ohneZwilling, ueberschrieben()
 Cohesion: 0.67
 Nodes (3): bildpunkt(), mausZug(), zieheGenau()
 
-### Community 669 - "Die schärfere Prüfung ist die Datei, nicht der Bildschirm"
-Cohesion: 0.33
-Nodes (5): Die schärfere Prüfung ist die Datei, nicht der Bildschirm, childrenOf(), quelltext(), BandEintrag, BandReiter
+### Community 669 - "steps"
+Cohesion: 0.10
+Nodes (20): runs-on, steps, timeout-minutes, jobs, android, name, on, pull_request (+12 more)
 
 ### Community 670 - "Den Redion-Server einrichten"
 Cohesion: 0.12
@@ -4270,25 +4357,29 @@ Nodes (17): Den Redion-Server einrichten, Ohne Cloudflare, Rechte je Spalte, Sch
 Cohesion: 0.12
 Nodes (15): 1 · Verschieben, und zwar pfadgleich, 2 · Den Warnhinweis in den Kopf, 3 · Den Ordner in `tsconfig.bauen.json` eintragen, 4 · `window.X = X` → `(window as any).X = X`, 5 · Die Typfehler beheben, 6 · Aus `src/global.d.ts` streichen, 7 · Aus `pruefungen/js-bestand.json` streichen, 8 · Bauen und prüfen (+7 more)
 
-### Community 1105 - ".appendChild"
-Cohesion: 0.40
-Nodes (4): 4. Zurück und Vor stehen links, Die Knoten werden umgehängt, nicht neu gebaut, E51 · Dialoge werden an EINER Stelle zu Dialogen, Und ein roter Lauf, den E486 hinterlassen hat (§46)
+### Community 687 - "redion-mcp-cloud-page-tools.mts"
+Cohesion: 0.17
+Nodes (14): Schaltplan, Stromfluss, BUILTIN_BLOCK_TYPES, CloudBlockType, auditWiring(), componentParameterHints(), id(), measureOperatingPoint() (+6 more)
+
+### Community 799 - "visual-blocks.ts"
+Cohesion: 0.24
+Nodes (24): GfxObjects, InkGeometry, appendSheetMarks(), arr(), board(), choice(), color(), editNode() (+16 more)
 
 ### Community 1145 - "RED Ion Cloud-MCP · Gratis-Betrieb und aktueller Nachweis"
-Cohesion: 0.12
-Nodes (15): Aktuelle Einrichtungsgrenze, Bereits implementiert und lokal geprüft, Blockbasierte Seiten über MCP lesen (Erweiterung 23.11.2026), ChatGPT-Schreibrechte ausdrücklich freigeben, Cloud-Transport auf dem Worker (PR #211, 19.11.2026), Durchsuchbare Blockinhalte (23.11.2026), Fachzeichen über Cloud-MCP (Erweiterung 23.11.2026), RED Ion Cloud-MCP · Gratis-Betrieb und aktueller Nachweis (+7 more)
+Cohesion: 0.08
+Nodes (24): Prüfstand des ersten Umsetzungsschritts, Redion-Funktionsmatrix für PR #236, Aktuelle Einrichtungsgrenze, Bereits implementiert und lokal geprüft, Blockbasierte Seiten über MCP lesen (Erweiterung 23.11.2026), ChatGPT-Schreibrechte ausdrücklich freigeben, Cloud-Transport auf dem Worker (PR #211, 19.11.2026), Durchsuchbare Blockinhalte (23.11.2026) (+16 more)
 
 ### Community 1146 - "ordnerstruktur.mts"
-Cohesion: 0.06
-Nodes (37): E630 — Kein Lauf teilt mehr seinen Port, gleich(), PNG, pruefe(), seitenfehler, server, TYP, WURZEL (+29 more)
+Cohesion: 0.23
+Nodes (15): E630 — Kein Lauf teilt mehr seinen Port, repo, ANSICHTSORDNER, bauordnerPruefen(), erstelleBaum(), unterordner(), istOrdner(), LOKALE_BAUAUSGABEN (+7 more)
 
 ### Community 1147 - "test654.mts"
 Cohesion: 0.13
 Nodes (9): BEREICHE, fehler, gleich(), KENNUNGEN, p(), server, TYP, WOERTER (+1 more)
 
 ### Community 1148 - "test655.mts"
-Cohesion: 0.14
-Nodes (10): fehler, lagen(), p(), pruefeLagen(), REITER, Schale, SCHALEN, server (+2 more)
+Cohesion: 0.13
+Nodes (11): aufmachen(), fehler, lagen(), p(), pruefeLagen(), REITER, Schale, SCHALEN (+3 more)
 
 ### Community 1149 - "Was jetzt offen ist"
 Cohesion: 0.13
@@ -4299,24 +4390,24 @@ Cohesion: 0.13
 Nodes (14): 1 · Wer benutzt das, in welcher Lage?, 2 · Welcher Stil?, 3 · Welche Palette?, 4 · Welche Schrift?, 5 · Was ist das eine Element, an das man sich erinnert?, Das Aussehen des Tabellenblocks, Der Auswahlrahmen ist der Fokusring — beide zugleich geht nicht, Die eine Regel, die wichtiger ist als alles Gestalterische (+6 more)
 
 ### Community 1151 - "Excel in Redion — was schon geht, was fehlt, was zuerst kommt"
-Cohesion: 0.13
-Nodes (14): Das überraschende Ergebnis, Empfohlene Reihenfolge, Excel in Redion — was schon geht, was fehlt, was zuerst kommt, Offene Fragen für die Entscheidung, Was ausdrücklich nicht kommt, Was fehlt, Was Redion hat, das Excel nicht hat, Was schon da ist (+6 more)
+Cohesion: 0.12
+Nodes (16): Das überraschende Ergebnis, Der Unterschied, der die Architektur bestimmt, Empfohlene Reihenfolge, Excel in Redion — was schon geht, was fehlt, was zuerst kommt, Offene Fragen für die Entscheidung, Was ausdrücklich nicht kommt, Was fehlt, Was Redion hat, das Excel nicht hat (+8 more)
 
 ### Community 1152 - "Redion UI-Komponenten — Bestandsaufnahme und Plan"
 Cohesion: 0.13
 Nodes (14): 1. Der Standardspinner widerspricht E46, 2. „System | Hell | Dunkel" widerspricht den acht Schemata, 3. Der Uiverse-Code liegt mir nicht vor — ERLEDIGT am 6. September, Der ursprüngliche Absatz, Die Karte, Die Karte vom ersten Durchgang, Die Tabelle (Auftrag §20), Drei Konflikte, die Redur entscheiden muss (+6 more)
 
-### Community 1153 - "Was Notion nicht kann"
-Cohesion: 0.11
-Nodes (17): 10. Was beim Kündigen oder Herunterstufen passiert, 11. Was Notion nicht kann, weil es ein Server-Dienst ist, 1. Harte Zahlen — die Grenzen der API, 2. Was Formeln nicht können, 3. Was Datenbanken und Ansichten nicht können, 4. Was Automationen nicht können, 5. Was die Notion-KI selbst nicht kann, 6. Was offline nicht geht (+9 more)
+### Community 1153 - "oauth.ts"
+Cohesion: 0.06
+Nodes (53): 10. Was beim Kündigen oder Herunterstufen passiert, 11. Was Notion nicht kann, weil es ein Server-Dienst ist, 12. Was Excel und Airtable können und Notion nicht, 13. Was davon unsere App anders macht, 1. Harte Zahlen — die Grenzen der API, 2. Was Formeln nicht können, 3. Was Datenbanken und Ansichten nicht können, 4. Was Automationen nicht können (+45 more)
 
 ### Community 1154 - "E613 — Die Chronik kommt erst, wenn jemand sie öffnet (und die Decke bekommt ihre Begründung)"
 Cohesion: 0.13
 Nodes (15): E613 — Die Chronik kommt erst, wenn jemand sie öffnet (und die Decke bekommt ihre Begründung), E615 — Der Stift öffnet den Blick in den Ordner (L180), Ein Fund im Nachbarlauf, der teurer war als der Bogen, Gemessen, Gemessen, Und der dritte Punkt an derselben Stelle, Und die ehrliche Hälfte: die Decke steht jetzt auf 2700, Und zum vierten Mal in einer Woche: eine Zusage, die Prosa liest (+7 more)
 
-### Community 1155 - "test651.mts"
+### Community 1155 - "org.junit.Test"
 Cohesion: 0.13
-Nodes (11): d1, d2, d3, d4, d5, d6, d7, lang (+3 more)
+Nodes (3): Proof, RedAndroidClientTest, RedAndroidClient.Store
 
 ### Community 1156 - "Die zwei Richtungen: holen und hochladen"
 Cohesion: 0.13
@@ -4330,17 +4421,13 @@ Nodes (14): 53.1 Was englisch wird, 53.2 Was deutsch bleibt, 53.3 Die zwei harte
 Cohesion: 0.14
 Nodes (13): 1. Die Vorlage in einem Absatz, 2. Phasen, 3. Was NICHT übernommen wird — und warum, 4. Risiken, Amdion-Übernahme — der Plan des Premium-Umbaus, Phase 1 — Designsprache und Shell-Look (Token, App-Leisten-Optik, Ikonenschiene, Karten), Phase 2 — Quick Create „＋ Neu" und Paletten-Feinschliff, Phase 3 — Heute- und Lernwelt-Mikrodetails (+5 more)
 
-### Community 1159 - "Die Prüfläufe"
-Cohesion: 0.14
-Nodes (13): `alt/` — gibt es nicht mehr, Die fünf Läufe, die man nicht abschwächen darf, Die Prüfläufe, Einen neuen Lauf schreiben, `test103` — die Grenzen des ZIP-Packers, `test104` — die verschlüsselte Sicherung, `test106` — die deutschen Excel-Namen, `test96` und `test100` — die Sicherung (+5 more)
-
 ### Community 1160 - "Teil III — Daten, und warum sie das Wichtigste sind"
 Cohesion: 0.15
 Nodes (13): 10. IndexedDB-Regeln  **[hart]**, 11. Backup-Regeln  **[hart]**, 12. .redion-Format dokumentieren  **[Richtwert]**, 13. Export- und Import-Regeln  **[hart]**, 14. Datei- und Anhangsregeln  **[hart]**, 15. Versionsregeln  **[hart]**, 16. Multi-Tab-Regeln  **[hart]**, 17. Datenmodell-Regeln  **[hart]** (+5 more)
 
-### Community 1161 - "esc"
-Cohesion: 0.15
-Nodes (13): 28. PWA- und Offline-Regeln  **[hart]**, 29. Einzeldatei-Regeln  **[hart]**, 30. Tests / Prüfungen  **[hart]**, 31. Die Prüfläufe, die man kennen muss  **[Richtwert]**, Der volle Lauf läuft in Stücken, Die Befehle, Teil VI — Ausliefern und Prüfen, Wann welche Prüfung Pflicht ist (+5 more)
+### Community 1161 - "30. Tests / Prüfungen  **[hart]**"
+Cohesion: 0.25
+Nodes (8): 28. PWA- und Offline-Regeln  **[hart]**, 29. Einzeldatei-Regeln  **[hart]**, 30. Tests / Prüfungen  **[hart]**, 31. Die Prüfläufe, die man kennen muss  **[Richtwert]**, Der volle Lauf läuft in Stücken, Die Befehle, Teil VI — Ausliefern und Prüfen, Wann welche Prüfung Pflicht ist
 
 ### Community 1162 - "Animationen und KI-Eingabe — 10. September 2026"
 Cohesion: 0.15
@@ -4353,6 +4440,14 @@ Nodes (12): Aktionen (11), Bausteine ohne Menüeintrag, Blocktypen — die Inven
 ### Community 1164 - "test553.mts"
 Cohesion: 0.15
 Nodes (11): E662 — Der Sweep nennt den Schuldigen, nicht sein ganzes Stück, 20. September 2026 · E662 · Der Sweep nennt den Schuldigen, nicht sein ganzes Stück, alles, drei, ECHT, einer, FREMD, MEHRERE (+3 more)
+
+### Community 1165 - "native-layout.test.mts"
+Cohesion: 0.17
+Nodes (9): root, installIosNativeLayout(), installIosSearchControls(), IOS_DOCUMENT_POLISH_CSS, IOS_DRAWING_POLISH_CSS, IOS_LAYOUT_CSS, IOS_LAYOUT_STYLE_ID, IOS_LEARNING_POLISH_CSS (+1 more)
+
+### Community 1166 - "createCloudActions"
+Cohesion: 0.18
+Nodes (19): archiveFlag(), createCloudActions(), embedding(), expected(), inScope(), page(), role(), update() (+11 more)
 
 ### Community 1167 - "test265.mts"
 Cohesion: 0.15
@@ -4410,9 +4505,9 @@ Nodes (10): Apple-inspirierte Navigation (21. Oktober 2026), Das Verzeichnis, Di
 Cohesion: 0.18
 Nodes (10): Aktueller Review-Stand, Beobachtete Fakten, Getrennte Arbeitspakete, jeweils eigener PR, GitHub Actions: Fehlschläge ohne sichtbare Testschritte (8. November 2026), Nachprüfungen für den Repository-Eigentümer, Neuer Befund aus erfolgreich abgerufenen CI-Protokollen (8. November 2026), Schutzgrenzen, Stand der Typkorrekturen (8. November 2026, separate Draft-PRs) (+2 more)
 
-### Community 1181 - "A · Editor und Blockmodell"
+### Community 1181 - "Purpose"
 Cohesion: 0.18
-Nodes (11): A · Editor und Blockmodell, Dateien, Datenmodell, Doku-Stand, Duplikate — je mit zwei Stellen und Zitat, Gemeinsam genutzt, Geometrie — was dieses System selbst rechnet, Kleinster nächster Schritt (Vorschlag des Lesers) (+3 more)
+Nodes (8): RedAndroidSyncKeys, Backend, Purpose, file, localSync, sync, RedAndroidSyncKeysTest, RedAndroidSyncKeys.Backend
 
 ### Community 1182 - "F · Schaltplan, Fachzeichen, Elektro"
 Cohesion: 0.18
@@ -4450,9 +4545,9 @@ Nodes (10): Das richtige Cloudflare-Konto ermitteln – nur lesend, Ein Befehl a
 Cohesion: 0.18
 Nodes (11): L14 · ZIP64 / Dateien über 4 GB, L15 · ~~Bedingte Formatierung~~ — GESCHLOSSEN, L16 · Automationen erweitern, L17 · ~~Dashboards und Pivot ausbauen~~ — GESCHLOSSEN, L18 · XLSX und ODS, L19 · ~~Fehlende oder ungeprüfte Blocktypen~~ — GESCHLOSSEN, L20 · Markdown- und Tastenkürzel, L21 · ~~Vollständige Verschlüsselung~~ — GESCHLOSSEN (+3 more)
 
-### Community 1191 - "test205.mts"
-Cohesion: 0.10
-Nodes (12): draht, drahtB, einhundertEins, gleich(), neuerServer, p(), quelle, UMWELT (+4 more)
+### Community 1191 - "ref_node_assert"
+Cohesion: 0.04
+Nodes (41): checkPrivateConnection(), E702 — Flüssige Bewegung: die Federn des Touch Kits in Redions eigener Schale, startIosNativeFeel(), closest(), harness(), config, ignore, root (+33 more)
 
 ### Community 1192 - "le"
 Cohesion: 0.22
@@ -4463,16 +4558,16 @@ Cohesion: 0.20
 Nodes (9): Abnahme, Befund aus sieben iPhone-Screenshots, Korrektur nach iPhone-Test: NUR originale iOS-Tab-Bar (21.11.2026), Mobiler Browser-Vertrag, Native System-Tab-Bar aus PR #214 (integriert in PR #216), Quellenregel E28, RED ION – iPhone UI: gezielter Layout-Fix (21.11.2026), Separater laufender PR #214 (+1 more)
 
 ### Community 1194 - "C · Gedankenkarte (Mindmap)"
-Cohesion: 0.20
-Nodes (10): C · Gedankenkarte (Mindmap), Dateien, Datenmodell, Doku-Stand, Gemeinsam genutzt, Geometrie — was dieses System selbst rechnet, Kleinster nächster Schritt (Vorschlag des Lesers), Prüfläufe (+2 more)
+Cohesion: 0.18
+Nodes (11): C · Gedankenkarte (Mindmap), Dateien, Datenmodell, Doku-Stand, Duplikate — je mit zwei Stellen und Zitat, Gemeinsam genutzt, Geometrie — was dieses System selbst rechnet, Kleinster nächster Schritt (Vorschlag des Lesers) (+3 more)
 
 ### Community 1195 - "RED ION · OAuth-/MCP-Reparatur für ChatGPT"
 Cohesion: 0.20
 Nodes (9): Abgleich der Windows-App (vorbereitet, standardmässig AUS), Aktuelle Datenbank und Rückwärtskompatibilität, Betroffene Dateien, ChatGPT nach der Freigabe verbinden, Geprüfter Stand am 19. November 2026, abends, Nachgewiesene Fehler und Änderungen, Produktionsänderung zur Freigabe, Prüfung (+1 more)
 
-### Community 1196 - "5. Die Systeme A bis K — je die sieben Fragen des Auftrags"
-Cohesion: 0.20
-Nodes (10): 5. Die Systeme A bis K — je die sieben Fragen des Auftrags, A · Editor und Blockmodell, B · Whiteboard / Zeichenfläche, D · PDF-Schreibstudio und Ink, E · Präsentationen / Folien, F · Schaltplan, Fachzeichen, Elektro, G · Gemeinsame räumliche Infrastruktur, H · Register, Erweiterungspunkte, Automationen (+2 more)
+### Community 1196 - "RedNativeIdentity.swift"
+Cohesion: 0.16
+Nodes (11): CoreGraphics, CoreImage, Android-Paket und erster externer Pilot, Apple-Paket, Noch zu implementieren, RedNativeIdentity, RedNativeProof, RedNativeShareInbox (+3 more)
 
 ### Community 1197 - "1. Datenbanken und Ansichten"
 Cohesion: 0.20
@@ -4487,16 +4582,16 @@ Cohesion: 0.20
 Nodes (10): Der Filterbereich ist genau das Element, Die Dehnung ist der Weg, Die eine Zeile, an der alles hing, E639 — Die Pille wird eine Linse, Ohne Bewegung, ohne Brechung, Redion hatte die Hälfte davon schon, Was im Video wirklich passiert, Was noch aussteht (+2 more)
 
 ### Community 1200 - "E614 — Die Tafel als Behälter, und das Wort unter dem Zeichen (W2 + W3)"
-Cohesion: 0.20
-Nodes (10): Die drei Andockstellen statt eines zweiten Weges (§8), Die Entscheidung, die der Auftrag nicht vorhergesehen hat, E614 — Die Tafel als Behälter, und das Wort unter dem Zeichen (W2 + W3), Ein Fund im eigenen Wächter, und einer beim Hinsehen, Gemessen, Und die zweite, die den Bogen überhaupt möglich macht: `display:contents`, Und ein roter Lauf, der schon auf `main` rot war, W2 baut keine Gestaltung — und das ist das Gefährliche daran (+2 more)
-
-### Community 1201 - ".load"
-Cohesion: 0.29
-Nodes (3): E71 · Ein Lesefehler ist kein leerer Bestand, E72 · Heilen heisst auffüllen, nicht überschreiben, RedionShareViewController
+Cohesion: 0.07
+Nodes (27): Die Alternative, und warum sie nicht gewählt wurde, Die drei Andockstellen statt eines zweiten Weges (§8), Die Entscheidung, die der Auftrag nicht vorhergesehen hat, Die Regel beschreibt einen Mechanismus, den es hier nicht gibt, Die zweite Tür war grösser als die erste, E578 — Lesen heisst lesen. Auch mit der Tastatur, auch mit der Maus, E614 — Die Tafel als Behälter, und das Wort unter dem Zeichen (W2 + W3), E626 — Bereiche bleiben getrennt, und jetzt weiss es jemand (+19 more)
 
 ### Community 1202 - "E408–E414 — Der Schimmer und die dreizehn Ansichten (5. September 2026)"
 Cohesion: 0.20
 Nodes (10): E408–E414 — Der Schimmer und die dreizehn Ansichten (5. September 2026), E408 — Ein Schimmer, der sagt „hier kommt noch Text nach", E409 — Die Ansichten bekommen die Breite, die da ist, E410 — Der Kalender zeigt Zeitspannen, E411 — Werte auf Karten sagen, wovon sie handeln, E412 — Eine Zahl sagt, wovon sie handelt, E413 — Der Zeitstrahl zeigt Spannen und liest sich, E414 — Das Diagramm zeigt etwas (+2 more)
+
+### Community 1203 - "SceneDelegate"
+Cohesion: 0.08
+Nodes (13): Anpassung an die gezeigten iPhone-Konzeptbilder, Bewusst noch nicht unterstützt, Gewünschter Ablauf, Native Architektur und Sicherheitsgrenzen, Redion iPhone – „Teilen → Redion“ und Startbildschirm-Widgets, Verifikation, Wichtige Build-Freigabe: noch Preview, Abnahme (+5 more)
 
 ### Community 1204 - "Hohe Priorität"
 Cohesion: 0.20
@@ -4507,8 +4602,8 @@ Cohesion: 0.20
 Nodes (6): adresse, fehler, kinder, mime, server, WURZEL
 
 ### Community 1207 - "UIKit"
-Cohesion: 0.25
-Nodes (4): Capacitor, UIKit, UniformTypeIdentifiers, WebKit
+Cohesion: 0.28
+Nodes (4): Capacitor, redionBridgeWebView(), UIKit, WebKit
 
 ### Community 1208 - "Teil II — Wie es gebaut ist"
 Cohesion: 0.22
@@ -4519,12 +4614,12 @@ Cohesion: 0.22
 Nodes (8): 11–40 · Schaltplan zeichnen ✅, 1–10 · Fachzeichen ✅, 41–50 · PDF ✅, 51–60 · Aufgaben zu Schaltungen ✅, 61–90 · Rechnen ✅, 91–100 · Lernen, prüfen, arbeiten ✅, Die hundert Elektro-Punkte — Stand mit Belegen, Was bewusst NICHT gebaut ist
 
 ### Community 1210 - "Redion auf iPhone und Windows – Integrationsstand"
-Cohesion: 0.22
+Cohesion: 0.29
 Nodes (7): Bisheriger Abschlussbefund, Einspielen auf deine bestehenden Geräte, Native Vertrauensgrenze, Nicht fertig / externe Voraussetzungen, Prüfen und bauen, Redion auf iPhone und Windows – Integrationsstand, Was dieser Bogen umsetzt
 
-### Community 1211 - "2. Die räumlichen Systeme — Priorität 1"
+### Community 1211 - "red-store.ts"
 Cohesion: 0.22
-Nodes (9): 2.1 Bestand, 2.2 Der vorhandene Kern — und wer ihn benutzt, 2.3 Echte Duplikate — jede mit Beleg, 2.4 Zwei Messungen — Strg+Z im Schaltplan und auf dem Blatt, 2.5 Was ein GFX-Kern für Redion heisst — und was nicht, 2.6 Datenrisiken je System, 2.7 Der kleinste nächste Schritt — in der Form von §26, 2. Die räumlichen Systeme — Priorität 1 (+1 more)
+Nodes (14): app(), body(), prepareRedStoreChanges(), readRedStoreChanges(), createRedStore(), envelope(), identifier(), kind() (+6 more)
 
 ### Community 1213 - "redion-component-smith"
 Cohesion: 0.25
@@ -4568,7 +4663,7 @@ Nodes (6): Arbeitsvertrag, Pruefhinweise, redion-workspace-architect, Vorher les
 
 ### Community 1223 - "AFFiNE-Funktionen in Redion"
 Cohesion: 0.25
-Nodes (7): Abnahme der bisherigen Grundfunktionen, Abnahme der Dock-Ablage und Rahmenauswahl, Abnahme der Grössenänderung, Abnahme der Werkzeugpaletten und Vorlagen, Abnahme frei platzierter Gedankenkarten, AFFiNE-Funktionen in Redion, Flächenwerkzeuge ausprobieren
+Nodes (8): Abnahme der bisherigen Grundfunktionen, Abnahme der Dock-Ablage und Rahmenauswahl, Abnahme der Grössenänderung, Abnahme der Werkzeugpaletten und Vorlagen, Abnahme frei platzierter Gedankenkarten, AFFiNE-Funktionen in Redion, Flächenwerkzeuge ausprobieren, Weiterer Ausbau
 
 ### Community 1224 - "Redion Premium – die ruhige Studio-Schale"
 Cohesion: 0.25
@@ -4595,16 +4690,16 @@ Cohesion: 0.25
 Nodes (7): Grenzen, iPhone-Abnahme, Redion iPhone – Schnellaktionen direkt am Appsymbol, Sichtbar neue iPhone-Funktion, Technisch, Tests, Vorsicht bei Capacitor-Vorlagen
 
 ### Community 1230 - "iPhone ↔ Windows: erster eigener Redion-Sync-Server"
-Cohesion: 0.25
-Nodes (6): Erst mit Testdaten abnehmen, dann bewusst einschalten, iPhone ↔ Windows: erster eigener Redion-Sync-Server, Offizielle Grundlagen, Vor einer Einrichtung mit echten Daten, Was schon funktioniert – und was fehlt, Zwei Sicherheitstore – nicht einfach abschalten
+Cohesion: 0.29
+Nodes (5): Erst mit Testdaten abnehmen, dann bewusst einschalten, iPhone ↔ Windows: erster eigener Redion-Sync-Server, Offizielle Grundlagen, Vor einer Einrichtung mit echten Daten, Was schon funktioniert – und was fehlt
 
-### Community 1231 - "Redion Windows – GitHub-Ordner automatisch übernehmen"
-Cohesion: 0.25
-Nodes (6): Einmal einrichten, Redion Windows – GitHub-Ordner automatisch übernehmen, Sicherheit, Speicher und Fehlerfälle, Technisch überprüfen, Versionsregeln, Was wirklich aktualisiert werden kann
+### Community 1231 - "Redion als echte Windows-Desktop-App"
+Cohesion: 0.08
+Nodes (21): Aktueller Status: Quellcode vorbereitet, Verteilung noch ausstehend, Entwickler: lokaler Build bleibt wie bisher, Herausgeber: Updatefähige signierte Release erstellen, Redion Windows – automatische, signierte Updates, Technische Schalter (fail closed), Tests und Abnahme, Was sich für den Benutzer ändert, Lokaler Speicher und Identität (+13 more)
 
-### Community 1232 - "Redion als echte Windows-Desktop-App"
-Cohesion: 0.25
-Nodes (8): Lokaler Speicher und Identität, Offene Freigabepunkte, Redion als echte Windows-Desktop-App, Sicherheit, Vom iPhone / Safari auf den Laptop wechseln, Was das ist, Windows 10/11 – lokal bauen, Windows-Live: Änderungen im Redion-Ordner automatisch übernehmen
+### Community 1232 - "RED SDK – private app identity and ecosystem services"
+Cohesion: 0.11
+Nodes (15): receiveRedClipboard(), RedClipboardAckTransport, RedClipboardInboxAdapter, Android: isolated sync-key pilot, Native Android SDK, Native Apple SDK, RED Bit private MCP contract (v1 pilot), RED SDK – private app identity and ecosystem services (+7 more)
 
 ### Community 1233 - "E103 · Ein PDF wird zu Seiten, auf die man schreiben kann"
 Cohesion: 0.25
@@ -4722,9 +4817,9 @@ Nodes (6): Abnahmekriterien, Bestand, nicht Vermutung, Naechste Schritte, Redion
 Cohesion: 0.29
 Nodes (6): Einrichtung auf iPhone und Windows, Freigabe, Funktionsumfang dieses PRs, Kosten und Hintergrundgrenzen, RED ION Live Sync – MCP → iPhone/Windows (23.11.2026), Änderungen
 
-### Community 1263 - "Redion Windows – automatische, signierte Updates"
-Cohesion: 0.29
-Nodes (7): Aktueller Status: Quellcode vorbereitet, Verteilung noch ausstehend, Entwickler: lokaler Build bleibt wie bisher, Herausgeber: Updatefähige signierte Release erstellen, Redion Windows – automatische, signierte Updates, Technische Schalter (fail closed), Tests und Abnahme, Was sich für den Benutzer ändert
+### Community 1263 - "Die Ansichten eines Dokuments — AFFiNEs zwei, Redions zwei, und die dritte"
+Cohesion: 0.12
+Nodes (16): Der Vollausbau (E691, 26. September 2026), Die Ansichten eines Dokuments — AFFiNEs zwei, Redions zwei, und die dritte, Die Kopfzeile aus Redurs Bild, Die Kurzform, Redions Stand daneben — vor E690, Was beim Umschalten mit dem Inhalt passiert, Was daraus geworden ist (E690, 26. September 2026), Was der Flächen-Modus zeigt (+8 more)
 
 ### Community 1264 - "Workspace 2.0 — Bibliothek und Prüfbericht vom 24. Oktober 2026"
 Cohesion: 0.29
@@ -4826,6 +4921,10 @@ Nodes (7): Der Fehler, der wie ein Balken aussah, Der Übergang ohne Anlass, Die
 Cohesion: 0.29
 Nodes (4): fehler, server, TYP, WURZEL
 
+### Community 1289 - "RedNativeError"
+Cohesion: 0.12
+Nodes (14): RedNativeError, busy, http, invalidApp, invalidOrigin, invalidProof, invalidResponse, keychain (+6 more)
+
 ### Community 1290 - "test541.mts"
 Cohesion: 0.29
 Nodes (4): fehler, server, TYP, WURZEL
@@ -4833,6 +4932,10 @@ Nodes (4): fehler, server, TYP, WURZEL
 ### Community 1291 - "test646.mts"
 Cohesion: 0.29
 Nodes (5): adresse, fehler, mime, server, WURZEL
+
+### Community 1292 - "RedionWidgetEntry"
+Cohesion: 0.30
+Nodes (3): RedionLockProvider, RedionWidgetEntry, RedionWidgetProvider
 
 ### Community 1293 - "li"
 Cohesion: 0.38
@@ -4934,13 +5037,13 @@ Nodes (7): 2026-11-16 · Montag — Windows-Stiftstudio und Freihand im Stromkre
 Cohesion: 0.29
 Nodes (7): 2026-11-18 · Mittwoch — RED Ion als freigegebene ChatGPT-Live-Steuerung, Das grösste Problem, Das Interessanteste, das Redur wollte, Massnahmen an den Daten, Was gearbeitet wurde, Was Redur geschrieben hat, Zahlen des Tages
 
-### Community 1318 - "release-signed.mjs"
-Cohesion: 0.43
-Nodes (6): buildSignedWindowsRelease(), pkg, project, releaseConfiguration(), require, validateSignedInstaller()
+### Community 1318 - "RedionQuickWidget"
+Cohesion: 0.15
+Nodes (11): RedionLockView, .body, .content, RedionLockWidget, .body, RedionQuickWidget, .body, .configuration (+3 more)
 
 ### Community 1319 - "Redion Agenten-Start"
-Cohesion: 0.33
-Nodes (5): Graphify Wissensgraph, Plattformziel, Redion Agenten-Start, Skill-Verzeichnis, Wichtige bestehende Workspace-Arbeiten
+Cohesion: 0.29
+Nodes (7): Arbeitsregeln, Graphify Wissensgraph, Lesereihenfolge für jeden Auftrag, Plattformziel, Redion Agenten-Start, Skill-Verzeichnis, Wichtige bestehende Workspace-Arbeiten
 
 ### Community 1320 - "Redion-Animationen"
 Cohesion: 0.33
@@ -4979,7 +5082,7 @@ Cohesion: 0.33
 Nodes (5): Abnahme nach dem Codemagic-Build, Prüfungen, Redion iPhone: Datenschutz im App-Umschalter, Strikte Trennung von Website und iPhone, Was diese Änderung macht
 
 ### Community 1329 - "Redion iOS – Share Sheet erst nach dem tatsächlichen App-Start öffnen"
-Cohesion: 0.33
+Cohesion: 0.29
 Nodes (5): Behebung (nur iOS-nativ), Grenzen / Datenschutz, Redion iOS – Share Sheet erst nach dem tatsächlichen App-Start öffnen, Tests, Ursache
 
 ### Community 1330 - "Redion – Webversion und iPhone-App bleiben zusammen"
@@ -5006,9 +5109,9 @@ Nodes (6): B 5 war zu, bevor der Bogen begann, Nachtrag — Abschnitt 7 B 5 (15.
 Cohesion: 0.33
 Nodes (6): Der erste Satz war es nicht — und das Mass sagte, er sei es, Der zweite Satz von B 2 war erfüllt, Nachtrag — Abschnitt 7 B 2 und der Rest von 7 C 2 (15. September 2026), Offen aus 7 B, Prüfstand dieses Bogens, Was aus 7 C 2 offen bleibt
 
-### Community 1336 - "Redion iPhone: Capacitor-8-SPM-Vorprüfung vor nativer Installation"
-Cohesion: 0.33
-Nodes (5): Abnahme, Ausgangslage, Diagnose nach dem Startbildschirm-Schritt, Neue Prüfungen, Redion iPhone: Capacitor-8-SPM-Vorprüfung vor nativer Installation
+### Community 1336 - "mcp-connector-vertrag.mts"
+Cohesion: 0.23
+Nodes (11): CLOUD_TOOLS, visibleCloudTools(), canonicalMcpJson(), CLOUD_MCP_PROTOCOL_VERSIONS, CLOUD_MCP_SERVER_INFO, McpPrincipal, compareConnectorContract(), main() (+3 more)
 
 ### Community 1337 - "Redion iPhone App 2.0 – UIKit-Statusleiste beim App-Wechsel"
 Cohesion: 0.33
@@ -5098,9 +5201,9 @@ Nodes (6): Der Wächter, Der zweite Fehler war der schlimmere, Die Sperre sitzt 
 Cohesion: 0.33
 Nodes (5): Der zweite Weg hinein, E188 · Ein Formelheft, das offen bleibt, während man zeichnet, Und zwei Fehler in den Prüfungen selbst, Vier Fehler, gefunden durch Hinsehen und Messen, Zwei Hefte in einem
 
-### Community 1359 - "E578 — Lesen heisst lesen. Auch mit der Tastatur, auch mit der Maus"
-Cohesion: 0.33
-Nodes (6): Die Alternative, und warum sie nicht gewählt wurde, Die zweite Tür war grösser als die erste, E578 — Lesen heisst lesen. Auch mit der Tastatur, auch mit der Maus, Entschieden, Was ausdrücklich NICHT mitrepariert wurde, Was gemessen wurde
+### Community 1359 - "RedionAffineHost"
+Cohesion: 0.14
+Nodes (5): RedionAffineEditor, RedionAffineBlock, RedionAffineEditor, RedionAffineHost, RedionAffineSnapshot
 
 ### Community 1360 - "E171 · Eine Datei, die noch jemand zeigt, darf nicht mitgelöscht werden (L43)"
 Cohesion: 0.33
@@ -5122,9 +5225,9 @@ Nodes (6): Die Gegenproben (§55.2), E163 · Zwanzig bewertete Aufgaben, weg mit
 Cohesion: 0.33
 Nodes (6): Die Lehre, und sie ist die dritte in dieser Reihe, E603 — Die Ordnerkarte verwandelt sich nicht mehr unter der Maus, Geprüft, Gezählt, was beim blossen Darüberfahren passierte, Und die Tastatur?, Was entschieden wurde
 
-### Community 1365 - "E626 — Bereiche bleiben getrennt, und jetzt weiss es jemand"
-Cohesion: 0.33
-Nodes (6): Die Regel beschreibt einen Mechanismus, den es hier nicht gibt, E626 — Bereiche bleiben getrennt, und jetzt weiss es jemand, Gemessen, Und L150s Kernannahme war falsch, Warum nichts verschoben wurde, Was der Lauf misst — und was nicht
+### Community 1365 - "base64url"
+Cohesion: 0.24
+Nodes (9): base64url(), contextBytes(), createRedDeviceKeyTransfer(), active(), derive(), createRedShareKeyExchange(), derive(), unbase64url() (+1 more)
 
 ### Community 1366 - "E606 — Das Schreibfeld hält mehrere Formate"
 Cohesion: 0.33
@@ -5142,9 +5245,9 @@ Nodes (6): Drittens: im Dokumentmodus fehlte der Rand ganz, E156 · Am Telefon f
 Cohesion: 0.33
 Nodes (6): E147 · Die Suche findet Dateinamen und Quellenangaben — und beide Suchen dieselben, Erst nachgemessen, und L55 dabei halb widerlegt, Kann die Suite rot werden?, Nachtrag: eine Prüfung, die ich nicht auf dem Zettel hatte, Und der Teil, der ohne den vorigen nichts genützt hätte, Was gebaut wurde
 
-### Community 1370 - "FormulaErrorCode"
-Cohesion: 0.33
-Nodes (6): E31 · Ein strenger Modus für die Formelmaschine, ~~5a — `spreadsheet.ts`, `formula.ts` und `excel.ts`~~ · erledigt, Phase 5 · Erste TypeScript-Typen · ◐ **grösstenteils erledigt**, FormulaErrorCode, FormulaValue, CellValue
+### Community 1370 - "red-bit-contract.mts"
+Cohesion: 0.24
+Nodes (14): flag(), invalid(), JobState, parseRedBitJobResult(), parseRedBitQueuedJob(), parseRedBitStatus(), record(), RedBitJobMode (+6 more)
 
 ### Community 1371 - "E734 — Lernkarten, die nachgerechnet werden — und eine Lernansicht, die keinen Stil hatte"
 Cohesion: 0.33
@@ -5162,6 +5265,22 @@ Nodes (5): 23. September 2026 · E697 · Farbwahl und Schreibfluss, MESSUNGEN.md
 Cohesion: 0.33
 Nodes (6): §58 · Die Strichprobe, die Kachel und der Radierer (E622–E624, 19. September 2026), Der Radierer (E624), Was die Kachel kostet (E623), Was die Läufe dazu sagen, Was die Strichprobe zeigte (E623), Wo «unten» steht (E622)
 
+### Community 1375 - "compilerOptions"
+Cohesion: 0.12
+Nodes (15): compilerOptions, declaration, exactOptionalPropertyTypes, lib, module, moduleResolution, noUncheckedIndexedAccess, outDir (+7 more)
+
+### Community 1376 - "schematic-undo.ts"
+Cohesion: 0.28
+Nodes (14): bounded(), contextKeys, createUndoCheckpoint(), Data, digest(), parseBlock(), record(), undoCandidate() (+6 more)
+
+### Community 1377 - "red-native-apple.yml"
+Cohesion: 0.13
+Nodes (14): jobs, swift, name, on, pull_request, workflow_dispatch, permissions, contents (+6 more)
+
+### Community 1378 - "red-sdk/package.json"
+Cohesion: 0.13
+Nodes (14): import, types, description, engines, node, exports, ./browser, files (+6 more)
+
 ### Community 1379 - "bi"
 Cohesion: 0.47
 Nodes (6): ai(), bi(), ii(), mi(), wi(), yi()
@@ -5169,10 +5288,6 @@ Nodes (6): ai(), bi(), ii(), mi(), wi(), yi()
 ### Community 1380 - "2026-09-12 · Samstag — Redurs CSS-Sammlung, dann Office: fünf Bögen Animation, vier Bögen Word und PowerPoint — und zwei eigene Fehler"
 Cohesion: 0.33
 Nodes (6): 2026-09-12 · Samstag — Redurs CSS-Sammlung, dann Office: fünf Bögen Animation, vier Bögen Word und PowerPoint — und zwei eigene Fehler, Das grösste Problem, Das Interessanteste, das Redur wollte, Was gearbeitet wurde, Was Redur geschrieben hat, Zahlen des Tages
-
-### Community 1381 - "2026-09-13 · Sonntag — Zwei Bögen am PowerPoint-Einleser: die Drehung, und kein zweiter Zeichner"
-Cohesion: 0.33
-Nodes (6): 2026-09-13 · Sonntag — Zwei Bögen am PowerPoint-Einleser: die Drehung, und kein zweiter Zeichner, Das grösste Problem, Das Interessanteste, das Redur wollte, Massnahmen an den Daten, Was gearbeitet wurde, Zahlen des Tages
 
 ### Community 1382 - "2026-09-28 · Montag — Sechs Zweige in der Nacht, zusammengeführt bis zum Mittag — und fünf neue, bis das Wochenlimit alles anhielt"
 Cohesion: 0.33
@@ -5191,8 +5306,8 @@ Cohesion: 0.33
 Nodes (6): nsis, allowToChangeInstallationDirectory, createDesktopShortcut, createStartMenuShortcut, oneClick, perMachine
 
 ### Community 1386 - "Redion Agenten-Start"
-Cohesion: 0.40
-Nodes (4): Plattformziel, Redion Agenten-Start, Skill-Verzeichnis, Wichtige bestehende Workspace-Arbeiten
+Cohesion: 0.33
+Nodes (6): Arbeitsregeln, Lesereihenfolge für jeden Auftrag, Plattformziel, Redion Agenten-Start, Skill-Verzeichnis, Wichtige bestehende Workspace-Arbeiten
 
 ### Community 1387 - "Teil VIII — Oberfläche für Menschen"
 Cohesion: 0.40
@@ -5242,9 +5357,9 @@ Nodes (4): Redion – sicherer Sync-Server in der nativen Windows-App, Tests, Wa
 Cohesion: 0.40
 Nodes (4): Ausgefuehrte Tests, Befund und naechste Schritte, Redion – lokale Testauswertung (7. November 2026), Testbasis
 
-### Community 1399 - "13. Was davon unsere App anders macht"
-Cohesion: 0.40
-Nodes (5): 13. Was davon unsere App anders macht, Und wo Notion uns voraus ist — ebenso ehrlich, Was Notion und wir gleichermassen nicht können, strich(), zufall()
+### Community 1399 - "ablageD1"
+Cohesion: 0.27
+Nodes (5): fixture(), ablageD1(), pruefe(), woTeil(), schluesselVergessen()
 
 ### Community 1400 - "E599 — Der Feinschliff am freien Text"
 Cohesion: 0.40
@@ -5314,9 +5429,9 @@ Nodes (5): Der erste: `test272`, Der zweite: `test290`, E649 — Ein `<svg>` ist
 Cohesion: 0.40
 Nodes (5): Der Fortschritts-Melder verstummte, E116 · Der Weg daneben: zweimal geklickt, abgebrochen, lange gewartet, Scheitert es, bleibt nichts stehen, „Seite 80 von 1", Zwei Klicks, eine Dateileiche
 
-### Community 1417 - "E181 · Dieselbe Frage, zwei Antworten (L50, L21, L30)"
-Cohesion: 0.40
-Nodes (5): Der Fund, Der grosse Kern bleibt ungebaut, Die Antwort steht jetzt einmal da, E181 · Dieselbe Frage, zwei Antworten (L50, L21, L30), Zwei Lücken nebenbei, beide durch Hinsehen
+### Community 1417 - "erstelle"
+Cohesion: 0.28
+Nodes (11): beschriftungenNachziehen(), erstelle(), aktualisiere(), ergebnis(), lastAnzeige(), messung(), wirksameLast(), gruppenFuer() (+3 more)
 
 ### Community 1418 - "E180 · Was die Ansicht verschweigt (L22)"
 Cohesion: 0.40
@@ -5398,9 +5513,9 @@ Nodes (5): E170 · Der Weg zu einer Blockart ist nicht sie selbst — der Rest v
 Cohesion: 0.40
 Nodes (5): E182 · Der Knopf, der den Export kennt (L26), Ein HTML-Leser, nicht zwei, Eine Grenze, die es geben muss, Was die Prüfung misst, Was jetzt dasteht
 
-### Community 1438 - "E575 — Was aufgeht, geht zu; was gleich bleibt, bleibt stehen"
-Cohesion: 0.40
-Nodes (5): E575 — Was aufgeht, geht zu; was gleich bleibt, bleibt stehen, Ein Feld, das aufgeht, muss auch wieder zugehen, Ein Fund nebenbei: die Messung las die falsche Leiste, Ein Klick darf die Leiste nicht neu aufbauen, Eine Sortierbewegung ist keine Attributänderung
+### Community 1438 - "insertBefore"
+Cohesion: 0.18
+Nodes (11): Die Knoten werden umgehängt, nicht neu gebaut, E575 — Was aufgeht, geht zu; was gleich bleibt, bleibt stehen, Ein Feld, das aufgeht, muss auch wieder zugehen, Ein Fund nebenbei: die Messung las die falsche Leiste, Ein Klick darf die Leiste nicht neu aufbauen, Eine Sortierbewegung ist keine Attributänderung, 16. September 2026 · E614 · Die Tafel als Behälter, und das Wort unter dem Zeichen (W2 + W3), insertBefore() (+3 more)
 
 ### Community 1439 - "E590 — Drei rote Läufe, und einer davon war ein echter Fehler"
 Cohesion: 0.40
@@ -5470,8 +5585,12 @@ Nodes (5): Die 46 hatte Vorrang — und war unschuldig, Die sechs Marken-Decken,
 Cohesion: 0.40
 Nodes (4): Die eine Regel, die auch hier gilt, Vorgaben — der Code, den Redur geschickt hat, Warum sie nicht bei den Originalen liegen, Was hier liegt
 
-### Community 1458 - "pdf-lib/laden.ts"
-Cohesion: 0.40
+### Community 1457 - "TestKeyBackend"
+Cohesion: 0.26
+Nodes (5): CryptoKit, Foundation, TestKeyBackend, RedNativeIdentity, XCTest
+
+### Community 1458 - "PdfKopieDokument"
+Cohesion: 0.14
 Nodes (4): PdfKopieDokument, PdfKopieSeite, PdfLibApi, PdfOriginal
 
 ### Community 1459 - "2026-09-07 · Montag — Der GoodNotes-Auftrag beginnt"
@@ -5486,17 +5605,17 @@ Nodes (4): 2026.8.3 – bisheriger Ausgangsstand, 2026.8.4 – 31. Oktober 2026,
 Cohesion: 0.50
 Nodes (4): Die Bögen, in der Reihenfolge, Die drei Grenzen, die dabei gelten, Die Werkzeugtafel (W1 … W6), Wo die Leiste steht — ERLEDIGT am 19. September (E619/E620/E621)
 
-### Community 1463 - "Teil I — Was Redion ist"
-Cohesion: 0.50
-Nodes (4): 1. Wichtigste Grundregel  **[hart]**, 2. Projektidentität  **[hart]**, 3. Sprache und Stil  **[hart]**, Teil I — Was Redion ist
+### Community 1463 - "RED Bit – separate Server-Lesefreigabe (Pilot)"
+Cohesion: 0.17
+Nodes (11): Abnahme und nächste Schritte, Aktivierung und Ablauf, Dashboard-Musiksteuerung, Durchgängige Integration und Geräteabnahme, KI-Freigaben im Dashboard, MCP-Aufträge, MCP-Delegation und Remote-Werkzeuge, RED Bit – separate Server-Lesefreigabe (Pilot) (+3 more)
 
 ### Community 1464 - "Teil IX — Sicherheit ausserhalb des Browsers"
 Cohesion: 0.50
 Nodes (4): 40. Server-Sicherheitsregeln  **[hart]**, 41. Bridge-Regeln  **[hart]**, 42. Secrets-Regeln  **[hart]**, Teil IX — Sicherheit ausserhalb des Browsers
 
-### Community 1465 - "Agenten-Workflow – Redion"
-Cohesion: 0.50
-Nodes (3): Agenten-Workflow – Redion, Skills, Workspace-Review
+### Community 1465 - "Nacharbeit zur Master-Abnahme"
+Cohesion: 0.17
+Nodes (12): Ausbauplan (offen), Durchgängige RED Home Server-Regression, Erste Bausteine, Lokalen Sync-Bestand ausdrücklich öffnen, Lokaler SQLite-Sync-Adapter (Pilot), Nacharbeit zur Master-Abnahme, RED Developer Check, RED Files – lokaler Disk-Sink (+4 more)
 
 ### Community 1466 - "Open-Source-Funktionen in RED ION"
 Cohesion: 0.50
@@ -5750,6 +5869,10 @@ Nodes (3): Drei rote Läufe, die nicht von hier kommen, Nachtrag — Abschnitt 7
 Cohesion: 0.67
 Nodes (3): Nachtrag — Abschnitt 7 C 2, Grössenteil (15. September 2026), Offen aus 7 C, Prüfstand dieses Bogens
 
+### Community 1548 - "RED Studio Desktop"
+Cohesion: 0.17
+Nodes (12): Desktop panel sizing, Elektro-Messwertinspektor und Taster, Gleichzeitige Desktop-Bauteilbibliothek und Inspektor, macOS-inspiriertes Windows-Design, PDF-Seitennavigator, PDF-Zeichenobjekte, Phase 1, RED Studio Desktop (+4 more)
+
 ### Community 1549 - "10. Hinein und heraus"
 Cohesion: 0.67
 Nodes (3): 10. Hinein und heraus, Herausgeben, Hereinholen
@@ -5759,8 +5882,8 @@ Cohesion: 0.67
 Nodes (3): 2. Formeln, Eigene Funktionen, Formel-Werkstatt
 
 ### Community 1551 - "P"
-Cohesion: 0.67
-Nodes (3): 2 · Die Stiftreihe, E770 — Die Schaltplanfläche aus Redurs ZIP, 1:1, P
+Cohesion: 0.50
+Nodes (4): Schalterkombinationen mit MCP prüfen, 2 · Die Stiftreihe, E770 — Die Schaltplanfläche aus Redurs ZIP, 1:1, P
 
 ### Community 1552 - "E574 — Das Lineal gehört auch dem Stift, die Pastelle dem Zettel"
 Cohesion: 0.67
@@ -5830,9 +5953,9 @@ Nodes (3): E656 — Die KI bearbeitet Text, und das Alte bleibt holbar, Vorkehru
 Cohesion: 0.67
 Nodes (3): E65 · Dieselbe Zahl an zwei Stellen, zum dritten Mal an einem Tag, E66 · Ein Typ, der lügt, ist schlimmer als keiner, ViewLayout
 
-### Community 1569 - "E711 — Die Suche wächst aus der Kapsel, die Meldungen stapeln sich: die Szenen 07 und 08 aus „Liquid Glass""
-Cohesion: 0.67
-Nodes (3): E711 — Die Suche wächst aus der Kapsel, die Meldungen stapeln sich: die Szenen 07 und 08 aus „Liquid Glass", Nachtrag — die Durchsicht (4. und 5. Oktober 2026), Nachtrag — die sechste Durchsicht (5. Oktober 2026, abends)
+### Community 1569 - "test602.mts"
+Cohesion: 0.17
+Nodes (6): staffelei(), fehler, Offen, Tuer, Wahl, WURZEL
 
 ### Community 1570 - "rgb"
 Cohesion: 0.67
@@ -5850,9 +5973,9 @@ Nodes (3): Die Visionskarte · 28. August 2026, Nachtrag: Redurs Zielbild-Poster
 Cohesion: 0.67
 Nodes (3): E419–E427 — Die dreizehn Ansichten, angesehen statt gelesen (5. September 2026), Und was Bilder gefunden haben, das keine Zahl finden konnte, Was dieser Durchgang über das Prüfen gesagt hat
 
-### Community 1574 - "Was dieser Tag über das Arbeiten gesagt hat"
-Cohesion: 0.67
-Nodes (3): Was dieser Tag über das Arbeiten gesagt hat, wert(), Code
+### Community 1574 - "createRedLocalSearch"
+Cohesion: 0.30
+Nodes (6): createRedLocalSearch(), active(), index(), normalizeSearch(), searchEntry(), searchKind()
 
 ### Community 1576 - "19. Zwei rote Wächter, und kein Fehler dahinter"
 Cohesion: 0.67
@@ -5890,25 +6013,281 @@ Nodes (3): 20. September 2026 — Was die KI jetzt bauen kann (E655, `test547`),
 Cohesion: 0.67
 Nodes (3): §55 · Was ein Stiftname kostet (E617, 17. September 2026), Und `bilder.mts` konnte den Zustand gar nicht zeigen, Und der Fehler, den das Bild gefunden hat
 
+### Community 1595 - "README.md"
+Cohesion: 0.17
+Nodes (6): Befehle, RED ION – Ordnerstruktur und Build-Ausgaben, Schutz der Build-Ausgaben, Soll-Struktur, Wo Änderungen hingehören, Desktop-MCP-Architektur
+
+### Community 1618 - "canvas.test.mts"
+Cohesion: 0.20
+Nodes (9): CanvasApi, compiled, dir, {model:m}, root, sources, Window, CanvasOptions (+1 more)
+
+### Community 1619 - "test205.mts"
+Cohesion: 0.20
+Nodes (9): draht, drahtB, einhundertEins, gleich(), neuerServer, p(), quelle, UMWELT (+1 more)
+
+### Community 1620 - "visual-capture.cts"
+Cohesion: 0.24
+Nodes (3): Rect, rect(), VisualCapture
+
+### Community 1676 - "RED ION V07 – MCP-Connector-Abgleich (23. November 2026)"
+Cohesion: 0.20
+Nodes (9): Abnahmetests, Aktualisierung des verbundenen ChatGPT-Connectors, Befund aus Live-Abfrage, ChatGPT-Web: bestehenden V07-Connector aktualisieren (23.11.2026), Diese 5 kanonischen Lesewerkzeuge fehlen in RED ION V07, Diese 6 registrierten Werkzeuge sind im aktuellen Server NICHT implementiert, In den bestehenden ChatGPT-App-Editor übernehmen, RED ION V07 – MCP-Connector-Abgleich (23. November 2026) (+1 more)
+
+### Community 1677 - "incoming-share.test.mjs"
+Cohesion: 0.33
+Nodes (4): createIosShareInbox(), shareBlockIds(), harness(), validIncomingShare()
+
+### Community 1678 - "test113.mts"
+Cohesion: 0.22
+Nodes (7): erledigt, FAELLE, gleich(), K, maschine, p(), WURZEL
+
+### Community 1679 - "test273.mts"
+Cohesion: 0.22
+Nodes (7): alles, fehler, geraet(), machToken(), manifest, REPO, TYP
+
+### Community 1680 - "test603.mts"
+Cohesion: 0.20
+Nodes (5): ort(), fehler, Offen, Wahl, WURZEL
+
+### Community 1681 - "aufgabenAus"
+Cohesion: 0.24
+Nodes (10): aktionsDatei(), aufgabenAus(), ausDoppelt(), einmischen(), einzug(), jobsJeDatei, lies(), mitFortsetzung() (+2 more)
+
+### Community 1682 - "test78.mts"
+Cohesion: 0.22
+Nodes (8): alles, { chromium }, fehler, geraet(), machToken(), REPO, require, TYP
+
+### Community 1683 - "test79.mts"
+Cohesion: 0.22
+Nodes (7): geheim, gesehen, hoch(), jetzt, konto(), ruf(), z2
+
+### Community 1685 - "redion"
+Cohesion: 0.22
+Nodes (8): REDION_VAULT_KEY_FILE, environment, secrets, file, secrets, redion_vault_key, services, redion
+
+### Community 1686 - "red-storage-check.test.mts"
+Cohesion: 0.39
+Nodes (7): Block, blocks(), cryptProtected(), protectedBranch(), walk(), expectedStorageMount(), noNestedMounts()
+
+### Community 1687 - "TypeScript-Migration"
+Cohesion: 0.22
+Nodes (9): Die eine Regel, Die Phasen, Die zwei Regeln beim Umziehen einer Datei, TypeScript-Migration, Warum diese Reihenfolge, Was das für die Werkzeuge heisst, Was diese Migration nicht ist, Wo der neue Code liegt (+1 more)
+
+### Community 1688 - "Ziel"
+Cohesion: 0.22
+Nodes (3): 13. Oktober 2026 · E748 · Die Ziele der unteren Reiter aus einer Quelle (Zielleiste, Bogen 1) — und L147, Eintrag, Ziel
+
+### Community 1689 - "DeleteButton"
+Cohesion: 0.42
+Nodes (9): DeleteButton(), close(), measure(), onConfirm(), onKeyDown(), onPairBlur(), onTriggerClick(), setOpen() (+1 more)
+
+### Community 1690 - "SearchBar"
+Cohesion: 0.36
+Nodes (7): SearchBar(), cancel(), clear(), leave(), onKeyDown(), setText(), settle()
+
+### Community 1692 - "native-file-export.mjs"
+Cohesion: 0.44
+Nodes (5): basis64Scheiben(), runde(), createNativeFileExporter(), safeFileName(), mockNative()
+
+### Community 1693 - "test313.mts"
+Cohesion: 0.25
+Nodes (8): dienst, fehler, gleich(), p(), quellJs, server, TYP, WURZEL
+
+### Community 1694 - "test465.mts"
+Cohesion: 0.25
+Nodes (6): fehler, gleich(), p(), server, TYP, WURZEL
+
+### Community 1695 - "istVoll"
+Cohesion: 0.25
+Nodes (9): andereAufrufe, behauptetAlle(), falscheBehauptung, fremdeSkripte, istOrchestrator(), istVoll(), vollJobs, wieDieShell() (+1 more)
+
+### Community 1696 - "red-windows-sync-keys-smoke.cts"
+Cohesion: 0.22
+Nodes (8): {app,safeStorage}, assert, fs, keys, os, path, profile, root
+
+### Community 1697 - "workspace-editor.mts"
+Cohesion: 0.22
+Nodes (6): baseline, capture, repo, root, screens, useWebkit
+
+### Community 1698 - "RED ION"
+Cohesion: 0.22
+Nodes (9): Architektur, Dokumentation, Entwicklung, Funktionen, Neue isolierte Entwicklungsbausteine, RED ION, Roadmap, Schnellstart (+1 more)
+
+### Community 1699 - "Entscheidungen aus dem Bau"
+Cohesion: 0.25
+Nodes (7): E18 · Keine CSP im Dokument — wegen `file://`, E19 · Die Schonfrist beim Sichtbarmachen des Papierkorbs, E20 · Keine Marke ändert Rechte oder stellt Schlüssel aus, E21 · Kataloge werden geladen und befragt, Schnittstellen nachgesehen, E22 · Die Einstellungen im Register sind ein eigener Umbauschritt, E23 · Die 62 Integrationen brauchen einen Server, Entscheidungen aus dem Bau
+
+### Community 1700 - "steps"
+Cohesion: 0.25
+Nodes (8): steps, name, run, uses, with, working-directory, fetch-depth, node-version
+
+### Community 1701 - "native-documents.mts"
+Cohesion: 0.29
+Nodes (5): createNativeDocumentInbox(), receive(), Fs, Payload, validateDocument()
+
+### Community 1702 - "test479.mts"
+Cohesion: 0.25
+Nodes (4): fehler, server, TYP, WURZEL
+
+### Community 1704 - "nvidia.cts"
+Cohesion: 0.36
+Nodes (7): Message, NVIDIA_CHAT_PATH, nvidiaChat(), readPayload(), responseHeaders, validContentPart(), validMessage()
+
+### Community 1705 - "home-server.yml"
+Cohesion: 0.33
+Nodes (5): expected_check(), storage-check.sh script, name, permissions, contents
+
+### Community 1706 - "AFFiNE Agent 1 – Editor"
+Cohesion: 0.29
+Nodes (6): AFFiNE Agent 1 – Editor, Funktionsmatrix, Tests, Upstream und Lizenz, Vertrag, Zusammenführung
+
+### Community 1707 - "RED Ecosystem – Integrations- und Abnahmevertrag (Agent 05)"
+Cohesion: 0.29
+Nodes (6): Feste Ausgangsbasis und Nachweise, Installations- und Abnahmereihenfolge, Offene Schnittstellen für den Koordinator, Prüfstand dieser Änderung, RED Ecosystem – Integrations- und Abnahmevertrag (Agent 05), Schnittstellen und Grenzen
+
+### Community 1708 - "test127.mts"
+Cohesion: 0.33
+Nodes (3): helligkeit(), verhaeltnis(), WURZEL
+
+### Community 1709 - "test220.mts"
+Cohesion: 0.33
+Nodes (6): fehler, gleich(), p(), server, TYP, WURZEL
+
+### Community 1710 - "test524.mts"
+Cohesion: 0.29
+Nodes (4): errors, root, server, types
+
+### Community 1711 - "red-update-rehearsal.sh"
+Cohesion: 0.29
+Nodes (6): REDION_BACKUP_KEY_PATH, REDION_BACKUP_PATH, REDION_DATA_DIR, REDION_REHEARSAL_ROOT, REDION_VAULT_KEY_PATH, red-update-rehearsal.sh script
+
+### Community 1712 - "elektro/batterie-labor-kern.js"
+Cohesion: 0.48
+Nodes (5): ausPlan(), gleichung(), lastAusPlan(), maximalfluss(), pruefen()
+
+### Community 1713 - "55. Bilder machen, nicht nur Code lesen  **[hart im Kern]**"
+Cohesion: 0.33
+Nodes (6): 55.1 Warum das keine Kür ist, 55.2 Und die Lehre daraus für Prüfungen, 55.3 Ein Bild, wenn es etwas zu sehen gibt, 55.4 Die Bilder gehen nie auf GitHub, 55. Bilder machen, nicht nur Code lesen  **[hart im Kern]**, Teil XII — Hinsehen
+
+### Community 1714 - "backup.sh"
+Cohesion: 0.33
+Nodes (4): REDION_BACKUP_DIR, REDION_BACKUP_KEY_PATH, REDION_DATA_DIR, backup.sh script
+
+### Community 1715 - "RED Ion · Visual MCP im Windows-Quellstand"
+Cohesion: 0.33
+Nodes (5): Gezielter Nachweis, Implementiert, Neue lokale Windows-Testpakete, RED Ion · Visual MCP im Windows-Quellstand, Weiter offen
+
+### Community 1716 - "ohneKommentareGenau"
+Cohesion: 0.40
+Nodes (6): E745 — Die CI fährt den schnellen Lauf, der volle bleibt auf dem Rechner: `--schnell` heisst, was es verspricht, 11. Oktober 2026 · E745 · Die CI fährt den schnellen Lauf, der volle bleibt auf dem Rechner, §102 · Der schnelle Lauf: was ohne Browser läuft und wie lange (E745, L254, 11. Oktober 2026), ohneKommentareGenau(), schablone(), schreib()
+
+### Community 1718 - "native-safari-links.test.mjs"
+Cohesion: 0.60
+Nodes (3): enableIosSafariLinks(), safariTargetForClick(), harness()
+
+### Community 1719 - "test195.mts"
+Cohesion: 0.33
+Nodes (4): fehler, server, TYP, WURZEL
+
+### Community 1720 - "test250.mts"
+Cohesion: 0.33
+Nodes (4): fehler, server, TYP, WURZEL
+
+### Community 1721 - "test253.mts"
+Cohesion: 0.33
+Nodes (4): fehler, server, TYP, WURZEL
+
+### Community 1722 - "test255.mts"
+Cohesion: 0.33
+Nodes (4): fehler, server, TYP, WURZEL
+
+### Community 1723 - "test543.mts"
+Cohesion: 0.33
+Nodes (4): fehler, server, TYP, WURZEL
+
+### Community 1724 - "test544.mts"
+Cohesion: 0.33
+Nodes (4): fehler, server, TYP, WURZEL
+
+### Community 1725 - "test547.mts"
+Cohesion: 0.33
+Nodes (4): fehler, server, TYP, WURZEL
+
+### Community 1726 - "test555.mts"
+Cohesion: 0.33
+Nodes (4): fehler, server, TYP, WURZEL
+
+### Community 1727 - "ui-motion-check.mts"
+Cohesion: 0.33
+Nodes (4): cssDateien, index, root, styles
+
+### Community 1728 - "Teil IV — Was im Browser läuft"
+Cohesion: 0.40
+Nodes (5): 18. Editor-Regeln  **[Richtwert]**, 19. Sicherheitsregeln Browser  **[hart]**, 20. Formel-Regeln  **[hart]**, 21. KI-Regeln  **[hart]**, Teil IV — Was im Browser läuft
+
+### Community 1729 - "Teil VII — Was aufgeschrieben wird"
+Cohesion: 0.40
+Nodes (5): 32. Doku-Regeln  **[hart]**, 33. README-Regeln  **[Richtwert]**, 34. Entscheidungen dokumentieren  **[hart]**, 35. Lücken dokumentieren  **[hart]**, Teil VII — Was aufgeschrieben wird
+
+### Community 1730 - "RED SDK – Integrationsplan für das Ökosystem"
+Cohesion: 0.40
+Nodes (4): Browser-Piloten: SDK 0.5.0, RED SDK – Integrationsplan für das Ökosystem, Vertrag pro App, Weitere Pilot-PRs
+
+### Community 1731 - "RED ION – 30 Verbesserungen: Umsetzung und Abnahme"
+Cohesion: 0.40
+Nodes (4): MCP-Release-Gate, Nachweis Master Development 2.0 – MCP-Vertragsversion, RED ION – 30 Verbesserungen: Umsetzung und Abnahme, Ziel 26 – Windows-Build-Artefakte wiederverwenden
+
+### Community 1733 - "5. Der Radierer"
+Cohesion: 0.40
+Nodes (5): 5.1 Vorher, 5.2 Ein Fund beim Bauen: der grösste Kreis wurde gestaucht, 5.3 Nachher (E576), 5.4 Und eine Spezifitätsmessung nebenbei, 5. Der Radierer
+
+### Community 1734 - "vollInZeilen"
+Cohesion: 0.70
+Nodes (5): zeileDazu(), befehleIn(), glatt(), nurAusgabe(), vollInZeilen
+
+### Community 1735 - "handlung"
+Cohesion: 0.40
+Nodes (4): gleich(), handlung(), p(), zustand()
+
+### Community 1737 - "jt"
+Cohesion: 0.40
+Nodes (5): Et(), jt(), qt(), Ut(), Vt()
+
+### Community 1738 - "2026-09-10 · Donnerstag — Ein einziger Push von Redur — die Bewegungsschicht kommt von aussen"
+Cohesion: 0.40
+Nodes (5): 2026-09-10 · Donnerstag — Ein einziger Push von Redur — die Bewegungsschicht kommt von aussen, Das grösste Problem, Das Interessanteste, das Redur wollte, Was gearbeitet wurde, Zahlen des Tages
+
+### Community 1741 - "private-api"
+Cohesion: 0.50
+Nodes (4): jobs, private-api, runs-on, timeout-minutes
+
+### Community 1742 - "on"
+Cohesion: 0.50
+Nodes (4): on, pull_request, workflow_dispatch, paths
+
+### Community 1746 - "E132 · Vierzigtausend Zeilen, die der Browser nie gesehen hat"
+Cohesion: 0.67
+Nodes (3): Drei Prüfläufe im selben Zug, E132 · Vierzigtausend Zeilen, die der Browser nie gesehen hat, Was daraus für Prüfungen folgt
+
 ## Knowledge Gaps
-- **14 isolated node(s):** `WebKit`, `UniformTypeIdentifiers`, `WidgetKit`, `SwiftUI`, `.position` (+9 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 11627 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **605 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **44 isolated node(s):** `REDION_DATA_DIR`, `REDION_BACKUP_DIR`, `REDION_BACKUP_KEY_PATH`, `REDION_DATA_DIR`, `REDION_MAX_BACKUP_AGE_HOURS` (+39 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 12406 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **633 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Entscheidungen aus der Funktionsplanung` connect `Entscheidungen aus der Funktionsplanung` to `types/index.ts`, `P`, `pruefserver.ts`, `E574 — Das Lineal gehört auch dem Stift, die Pastelle dem Zettel`, `E591 — Ein Lineal, dessen Griff man nicht erreicht, ist kein Werkzeug`, `E125 · Ink V2 erweitert den Dokumentraum, nicht die Zahl der Zeichenmaschinen`, `E602 — Nicht das Auge weicht, sondern der Reiter`, `kennung`, `E114 · `rows` heisst an zwei Blockarten etwas anderes`, `E117 · Ein Ausdruck mit einer Grenze, die sich meldet`, `E143 · Die leere Wand stand auch vor vollen Regalen`, `E202 · Die Lernwelt bekommt Redions Zeichen — und zwei rote Läufe waren schon rot`, `E579 — Ein Raster, das hier überlagert und dort schiebt, ist kein Platz`, `E580 — Was ausserhalb des Bildes steht, muss sich selbst melden`, `E583 — Die Kopie zeigt, was das Original zeigt`, `E622 — «Unten in der Mitte» klebt am Fenster, nicht am Blattfuss`, `E631 — Der Quelltext wird als Code gelesen, nicht als Prosa`, `E656 — Die KI bearbeitet Text, und das Alte bleibt holbar`, `ViewLayout`, `E711 — Die Suche wächst aus der Kapsel, die Meldungen stapeln sich: die Szenen 07 und 08 aus „Liquid Glass"`, `rgb`, `Glass.tsx`, `test582.mts`, `kern.ts`, `test131.mts`, `3. Der Schutzleiter`, `E659 — Die Doku zählt, was da ist`, `E134 · Papiervorlagen — fünf Muster, kein zweites Dokumentformat`, `E140 · Vier Knöpfe ohne Umlaut — und die Prüfung, die das künftig sieht`, `E139 · Die Palette konnte hingehen, aber nichts anlegen`, `E175 · Eine Kennung ist keine Abfrage (L23)`, `E186 · Ein Menü, das mit dem Arbeitsbereich wächst`, `E584 — Ein Pfeil, der keine Linie ist, und ein rundes Rechteck, das rund aussieht`, `E621 — Die Leiste sagt, dass sie eine Leiste ist`, `E666 — „Erinnerung" führt zu einer Erinnerung`, `E813 · Das untere Dock ist eine Kapsel, und das Zeichen steht über dem Wort`, `test586.mts`, `E83 · Ziehen am Telefon — und zwei Altfehler, die die neue Prüfung fand`, `.appendChild`, `test203.mts`, `useModal.ts`, `K · Import, Export, .redion, Sicherung`, `test344.mts`, `E194 · Redions eigenes Formelbuch, mit den Seitenzahlen des gedruckten`, `Drei Prüfläufe im selben Zug`, `ordnerstruktur.mts`, `E613 — Die Chronik kommt erst, wenn jemand sie öffnet (und die Decke bekommt ihre Begründung)`, `esc`, `E737 — Mehrteilige Bauteile hatten gar keine Messwerte am Plan`, `test553.mts`, `E607 — Die Gedankenkarte: Knoten als HTML, Linien als SVG`, `test352.mts`, `E736 — Der ideale Übertrager — und die Schwelle, die zufällig GMIN war`, `test444.mts`, `E651 — Ein Schalter, der Sicherheit verspricht und nicht gelesen wird`, `E639 — Die Pille wird eine Linse`, `E614 — Die Tafel als Behälter, und das Wort unter dem Zeichen (W2 + W3)`, `test333.mts`, `.load`, `Geprüft`, `test225.mts`, `E103 · Ein PDF wird zu Seiten, auf die man schreiben kann`, `E611 — Das Auge sitzt an jedem Ordner, nicht nur im Regal`, `E195 · Das ganze Heft, und warum der Abschnitt seine Zeilen selbst trägt`, `E610 — Der Ablagename folgt dem Inhalt, nicht der Nummer`, `E187 · Der Strom fliesst wirklich — eine Simulation, die rechnet`, `E172 · Ein Spaltenschlüssel aus lauter Ziffern (L36)`, `E618 — Die Tafel wird ein Kasten (W4, dritter Teil)`, `E636 — Ein Prüflauf mit tausend Hertz`, `E160 · Ein Katalog, den niemand liest, wird still falsch (L51 Teil 2)`, `E616 — Die Strichstärke sagt, wie dick sie ist (W4, erster Teil)`, `ohneSchablonen`, `test359.mts`, `tun`, `E628 — Die Gedankenkarte bekommt Griffe, Verbindungen, Formen und Vorlagen`, `E148 · Vier Sachen, die nur das Hinsehen fand — und die Ursache darunter`, `E138 · Das Whiteboard ist eine Fläche, kein Fenster`, `E617 — Die Stiftkacheln tragen ihren Namen (W4, zweiter Teil)`, `E164 · Ein Pfad, der ordnet — und einer, der nur so aussieht (L49)`, `E167 · Der Fuss der Seitenleiste, und was dort NICHT hingehört (L58)`, `E637 — Erst nachsehen, dann eintragen`, `E185 · Das Dashboard sieht über den eigenen Rand (L17)`, `E735 — Der FI misst wirklich — und 13 stumme Zeichen bekommen Verhalten`, `E635 — Wer im ersten Bild misst, misst das Anfangsbild`, `E158 · Sechs Bereiche standen in keinem Katalog (L51, §5 Regel 2)`, `E120 · Einrückung ist Struktur`, `E193 · In den Plan tippen, und der einzige Massstab dafür`, `E595 — Die Originaldatei geht unverändert wieder heraus, und der geänderte Absatz kommt darin an (Bogen O7)`, `E161 · Der Weg zurück in die Besprechung — und drei Sachen, die dabei auffielen (L57, §44)`, `E165 · Ein Knopf, der aussieht, als täte er nichts — und die Farbe mitnimmt (L40)`, `E166 · Zwanzig Apps, zwei Listen (L58, CLAUDE.md §5 Regel 2)`, `E192 · Drei Aufgaben, die den Schaltplan lesen`, `E203 · Und die Schale selbst — sechzehn Emoji, die kein Bild je zeigte`, `test113.mts`, `test469.mts`, `E144 · Drei Sachen, die L54 als fehlend festgehalten hat`, `E153 · Wer sich einen Namen gab, verlor seine Aufgabenliste`, `E572 — Zeichenstudio: Referenzbilder, Dock-Bewegung und vollständiger Arbeitsplan`, `E573 — Der Zeiger gehört dem Blatt, der Platz dem Stilblatt`, `E643 — Der Wächter gegen Port-Kollisionen kannte nur eine Schreibweise`, `E593 — Die Rückspur zum `<a:t>` (Bogen O5b)`, `E587 — Zwei Striche in derselben Richtung sind ein Bild`, `E150 · Der Dienst hinter „⌁ Erkennen" liegt jetzt bei`, `test248.mts`, `E176 · Was wäre, wenn (L28)`, `E638 — Tot war nicht die Regel, sondern das, worauf sie zeigte`, `E107 · Der Text im PDF ist auffindbar`, `E640 — Der Grund sitzt, der Wechsel fliegt`, `E646 — Die Fläche wandert auch dann, wenn der Hauptfaden arbeitet`, `E188 · Ein Formelheft, das offen bleibt, während man zeichnet`, `E578 — Lesen heisst lesen. Auch mit der Tastatur, auch mit der Maus`, `E171 · Eine Datei, die noch jemand zeigt, darf nicht mitgelöscht werden (L43)`, `E159 · Ein schwarzer Schatten auf schwarzem Grund (L58)`, `E162 · „Karten: 3, Lernstand 67 %" — für eine Prüfung ohne eine einzige Karte (L49)`, `E163 · Zwanzig bewertete Aufgaben, weg mit einem Klick (L49)`, `E603 — Die Ordnerkarte verwandelt sich nicht mehr unter der Maus`, `E626 — Bereiche bleiben getrennt, und jetzt weiss es jemand`, `E606 — Das Schreibfeld hält mehrere Formate`, `E588 — Die Tastatur schiebt das Dock nicht weg`, `E156 · Am Telefon fehlten die Ränder — an drei Stellen`, `E147 · Die Suche findet Dateinamen und Quellenangaben — und beide Suchen dieselben`, `FormulaErrorCode`, `E734 — Lernkarten, die nachgerechnet werden — und eine Lernansicht, die keinen Stil hatte`, `ENTSCHEIDUNGEN.md`, `test583.mts`, `E599 — Der Feinschliff am freien Text`, `E136 · Drei Dinge, die dastanden und nicht funktionierten`, `E633 — Nur Tokens, die es gibt`, `E118 · Drei Wege, die ins Leere führten`, `E647 — Dieselbe Feder für die Werkzeugleiste, und L204 ist zu`, `E642 — Sechsundsiebzig Regeln, die nie zum Zug kamen`, `E178 · Spalten aufräumen, mit Vorschau (L27)`, `E625 — Der Dock-Effekt gilt auch ohne Studio`, `E190 · Zwei Bilder, die mehr erklären als ein Absatz`, `E577 — Was sich bewegt, ist das Zeichen. Und zwei Zeichen waren eines`, `E598 — Die Stilregel, die das Schreibfeld umgerechnet hat`, `E586 — Ein Pfeil aus einer Schrift ist kein Zeichen`, `E105 · Ein Verweis führt wirklich hin`, `E189 · Aufgaben, die sich selbst erzeugen`, `E581 — Was Bedienung ist, gehört auf kein Papier`, `E649 — Ein `<svg>` ist kein `HTMLElement`, und `fokus.ts` wusste das`, `E116 · Der Weg daneben: zweimal geklickt, abgebrochen, lange gewartet`, `E181 · Dieselbe Frage, zwei Antworten (L50, L21, L30)`, `E180 · Was die Ansicht verschweigt (L22)`, `E620 — Die Leiste wandert am Griff, und «unten» ist keine zwei Pixel mehr`, `E149 · Lernpfad und Arbeitssicht, endlich festgehalten`, `E641 — Was das Design-System an der Linse auszusetzen hat`, `E174 · Die Kennungen überleben den Quelltext-Rundlauf (L40)`, `E177 · Öffentlich, ohne dass Privates mitgeht (L31)`, `E589 — Neunzehn Zeichnungen, die nicht im Register standen`, `E650 — `String.replace` trifft das erste Vorkommen, nicht das markierte`, `E155 · Der Weg zurück zur Quelle (§44)`, `E169 · Was im Journal steht, war für den Workspace nicht da (L50)`, `E609 — Die Ordnerkachel steht wieder genau wie vorher`, `E596 — Ein Wächter hing 56 Commits zurück`, `E623 — Die Strichprobe zeigt den Strich, und die Deckung steht nur noch einmal`, `E576 — Der Radierer: sichtbar, einfach, mit Gedächtnis`, `E100 · Das A4-Blatt: schreiben und malen auf demselben Papier`, `E145 · Eine Lücke, die es nicht gab`, `E151 · Am Telefon stand der Startknopf 188 Pixel unter der Falz`, `E152 · Die unverteilte Aufgabe war für niemanden da (§41)`, `E170 · Der Weg zu einer Blockart ist nicht sie selbst — der Rest von L41`, `E182 · Der Knopf, der den Export kennt (L26)`, `E575 — Was aufgeht, geht zu; was gleich bleibt, bleibt stehen`, `E590 — Drei rote Läufe, und einer davon war ein echter Fehler`, `E592 — Die Originaldatei geht unverändert wieder heraus (Bogen O5)`, `backup.ts`, `E601 — Das Auge sass auf dem Reiter`, `E619 — Im Studio bleibt der Dock, und der Platz-Knopf hört auf zu lügen`, `E634 — Zwei Zusagen, die den Stand von gestern halten`, `E137 · Drei Wege, die nach dem Start nicht mehr stimmten`, `E645 — Ein Wächter zählte das ganze Haus, gemeint war ein Zimmer`, `E119 · Die Frage an jede Blockart — und was sie NICHT beantwortet`, `E110 · Ein geschütztes PDF fragt nach seinem Passwort`, `E109 · Die Präsentation kennt die neuen Blöcke — L38 geschlossen`, `E115 · Wer merkt, wann eine Zeichenschicht aufhört zu leben`, `E644 — Erst wiederherstellen, dann beobachten`, `E652 — Das Teure war gebaut, das Billige fehlte`, `E141 · Der PDF-Arbeitsplatz am Telefon: 211 von 1059 Pixeln`, `E104 · Beim Einlesen steht das Notizblatt gleich daneben`, `E624 — Der Radierer bekommt seine Grösse auch ohne Studio, und den Haken`, `E605 — Ein Tipp auf leeres Papier schreibt schon`, `E594 — Die fünf Messlatten`, `E111 · Das Manifest der Sicherung log — gefunden im Archiv selbst`, `E604 — Die Kachel bleibt, wie sie in `main` steht`, `E113 · „Quelltext ansehen" war ein Löschknopf`, `E733 — Ein Pfeil bei Gleichstrom, zwei bei Wechselstrom — und der Fehler, den erst das Bild fand`, `E142 · Weisse Schrift auf weissem Grund — und der Farbwert, der fehlte`, `E585 — Drei von vier Zahlen im Stilblatt waren Zierde`, `E157 · Ein Prüflauf, der wartet, sieht aus wie einer, der rechnet`, `E106 · Die Seitenbilder kommen aus dem Original zurück`, `E101 · Schriftgrösse und Schriftart je Block`, `E108 · Eine beschriebene Seite lässt sich weitergeben`, `E112 · Ein Dateiname ist kein HTML — drei Löcher aus derselben Familie`, `E135 · Die Lernwelt rechnete falsch — zwei Ursachen, sieben falsche Zahlen`, `E146 · Der Knopf „Geteilt öffnen" tat etwas, und man sah es nicht`, `E154 · Der Obsidian-Rundlauf, endlich einmal ganz durchgelaufen (§43)`, `E173 · Eine PDF-Seite feiner rechnen (L37)`, `E179 · Zwei Regressionen, die der volle Lauf gefunden hat`, `E183 · Die Liste rollte, ohne es zu zeigen`, `E191 · Fachzeichen auf dem PDF, und ein Ausschnitt als Lernkarte`, `E582 — Zwei rote Wächter, und kein Fehler dahinter`, `abgleichen`, `E648 — Der vorausgeschickte Frame ging an niemanden`?**
-  _High betweenness centrality (0.129) - this node is a cross-community bridge._
-- **What connects `WebKit`, `UniformTypeIdentifiers`, `WidgetKit` to the rest of the system?**
-  _14 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `ref_node_path` be split into smaller, more focused modules?**
-  _Cohesion score 0.013422818791946308 - nodes in this community are weakly interconnected._
-- **Why does `playwright` connect `ref_node_path` to `ref_node_path`, `test597.mts`, `pruefserver.ts`, `ref_node_test`, `test635.mts`, `kennung`, `test431.mts`, `native-sicherung.ts`, `test366.mts`, `ref_node_child_process`, `test579.mts`, `test611.mts`, `ref_node_module`, `test353.mts`, `test342.mts`, `ref_node_url`, `test302.mts`, `test598.mts`, `test582.mts`, `test614.mts`, `test184.mts`, `test177.mts`, `test245.mts`, `test185.mts`, `test247.mts`, `test625.mts`, `test272.mts`, `test427.mts`, `test586.mts`, `test534.mts`, `test600.mts`, `test613.mts`, `test403.mts`, `test522.mts`, `test587.mts`, `test143.mts`, `test209.mts`, `test404.mts`, `test623.mts`, `test344.mts`, `test357.mts`, `test530.mts`, `test576.mts`, `test347.mts`, `test363.mts`, `test426.mts`, `package.json`, `test461.mts`, `test413.mts`, `test192.mts`, `test346.mts`, `test411.mts`, `test572.mts`, `test581.mts`, `test628.mts`, `test310.mts`, `test343.mts`, `test355.mts`, `test412.mts`, `test601.mts`, `test632.mts`, `test130.mts`, `test178.mts`, `test303.mts`, `test345.mts`, `test349.mts`, `test388.mts`, `test414.mts`, `test580.mts`, `test608.mts`, `electron.mts`, `test156.mts`, `ref_node_os`, `test270.mts`, `test305.mts`, `test352.mts`, `test364.mts`, `test422.mts`, `test432.mts`, `test589.mts`, `test592.mts`, `test594.mts`, `test599.mts`, `test607.mts`, `erzeuge-babat-red-lernpaket.mts`, `ocr.mts`, `test444.mts`, `test133.mts`, `test171.mts`, `test181.mts`, `test333.mts`, `test406.mts`, `test435.mts`, `test447.mts`, `test584.mts`, `test604.mts`, `test174.mts`, `test201.mts`, `test202.mts`, `test235.mts`, `test335.mts`, `test360.mts`, `test361.mts`, `test362.mts`, `test417.mts`, `test433.mts`, `test585.mts`, `test590.mts`, `bilder.mts`, `test114.mts`, `test139.mts`, `test326.mts`, `test368.mts`, `test396.mts`, `test421.mts`, `test423.mts`, `test434.mts`, `test482.mts`, `test575.mts`, `test593.mts`, `test595.mts`, `test626.mts`, `test180.mts`, `test200.mts`, `test309.mts`, `test316.mts`, `test338.mts`, `test341.mts`, `test350.mts`, `test397.mts`, `test408.mts`, `test425.mts`, `test439.mts`, `test441.mts`, `test460.mts`, `test561.mts`, `test562.mts`, `test612.mts`, `test141.mts`, `test145.mts`, `test161.mts`, `test182.mts`, `test243.mts`, `test285.mts`, `test304.mts`, `test340.mts`, `test351.mts`, `test359.mts`, `test369.mts`, `test386.mts`, `test395.mts`, `test416.mts`, `test419.mts`, `test440.mts`, `test449.mts`, `test456.mts`, `test474.mts`, `test476.mts`, `test510.mts`, `test596.mts`, `test76.mts`, `test99.mts`, `test111.mts`, `test132.mts`, `test140.mts`, `test146.mts`, `test164.mts`, `test167.mts`, `test191.mts`, `test208.mts`, `test221.mts`, `test239.mts`, `test240.mts`, `test267.mts`, `test277.mts`, `test291.mts`, `test315.mts`, `test320.mts`, `test324.mts`, `test336.mts`, `test348.mts`, `test365.mts`, `test387.mts`, `test405.mts`, `test418.mts`, `test451.mts`, `test453.mts`, `test463.mts`, `test523.mts`, `test559.mts`, `test560.mts`, `test570.mts`, `test605.mts`, `test630.mts`, `test631.mts`, `test640.mts`, `test97.mts`, `test147.mts`, `test148.mts`, `test157.mts`, `test158.mts`, `test168.mts`, `test183.mts`, `test187.mts`, `test196.mts`, `test198.mts`, `test217.mts`, `test234.mts`, `test237.mts`, `test248.mts`, `test264.mts`, `test266.mts`, `test292.mts`, `test296.mts`, `test319.mts`, `test321.mts`, `test339.mts`, `test407.mts`, `test420.mts`, `test442.mts`, `test450.mts`, `test455.mts`, `test457.mts`, `test462.mts`, `test470.mts`, `test473.mts`, `test535.mts`, `test563.mts`, `test565.mts`, `test568.mts`, `test609.mts`, `test98.mts`, `test126.mts`, `test129.mts`, `test135.mts`, `test144.mts`, `test170.mts`, `test179.mts`, `test188.mts`, `test189.mts`, `test199.mts`, `test206.mts`, `test223.mts`, `test224.mts`, `test228.mts`, `test242.mts`, `test293.mts`, `test301.mts`, `test307.mts`, `test322.mts`, `test332.mts`, `test398.mts`, `test409.mts`, `test436.mts`, `test438.mts`, `test443.mts`, `test446.mts`, `test452.mts`, `test454.mts`, `test458.mts`, `test466.mts`, `test467.mts`, `test468.mts`, `test469.mts`, `test471.mts`, `test475.mts`, `test508.mts`, `test509.mts`, `test525.mts`, `test526.mts`, `test532.mts`, `test533.mts`, `test539.mts`, `test574.mts`, `test588.mts`, `test633.mts`, `test634.mts`, `test642.mts`, `test91.mts`, `test116.mts`, `test134.mts`, `test142.mts`, `test152.mts`, `test165.mts`, `test190.mts`, `test193.mts`, `breite`, `test207.mts`, `test214.mts`, `test215.mts`, `test226.mts`, `test231.mts`, `ref_node_http`, `test263.mts`, `test283.mts`, `test295.mts`, `test299.mts`, `test306.mts`, `test308.mts`, `test311.mts`, `test312.mts`, `test118.mts`, `test325.mts`, `test328.mts`, `test331.mts`, `test337.mts`, `test389.mts`, `test390.mts`, `test391.mts`, `test392.mts`, `test393.mts`, `test394.mts`, `test445.mts`, `test459.mts`, `test464.mts`, `test249.mts`, `test472.mts`, `test477.mts`, `test478.mts`, `test480.mts`, `Bündel 11 bis 24 — die Nachrichten zu den Commits`, `test500.mts`, `test503.mts`, `test507.mts`, `test531.mts`, `test95.mts`, `test100.mts`, `test112.mts`, `test137.mts`, `test155.mts`, `test162.mts`, `test169.mts`, `test173.mts`, `test175.mts`, `test176.mts`, `test212.mts`, `test218.mts`, `test219.mts`, `test222.mts`, `test229.mts`, `test230.mts`, `test233.mts`, `test236.mts`, `test241.mts`, `test252.mts`, `test268.mts`, `test282.mts`, `test323.mts`, `test327.mts`, `test330.mts`, `test356.mts`, `test384.mts`, `test399.mts`, `test448.mts`, `test495.mts`, `test505.mts`, `test506.mts`, `test514.mts`, `test516.mts`, `test518.mts`, `test521.mts`, `test536.mts`, `test566.mts`, `test567.mts`, `test569.mts`, `test573.mts`, `test606.mts`, `test641.mts`, `test96.mts`, `test117.mts`, `test556.mts`, `test128.mts`, `test159.mts`, `test160.mts`, `test163.mts`, `test197.mts`, `test210.mts`, `test211.mts`, `test227.mts`, `test232.mts`, `test238.mts`, `messung-grosse-arbeitsbereiche.mts`, `test259.mts`, `test278.mts`, `test280.mts`, `test284.mts`, `test288.mts`, `test314.mts`, `test317.mts`, `test318.mts`, `test329.mts`, `test334.mts`, `test385.mts`, `test437.mts`, `test501.mts`, `test502.mts`, `test504.mts`, `test511.mts`, `test512.mts`, `test513.mts`, `test515.mts`, `test517.mts`, `test519.mts`, `test520.mts`, `test115.mts`, `test529.mts`, `test538.mts`, `test540.mts`, `test545.mts`, `test551.mts`, `test254.mts`, `test629.mts`, `test90.mts`, `test281.mts`, `test300.mts`, `test429.mts`, `test542.mts`, `test430.mts`, `test527.mts`, `test528.mts`, `test123.mts`, `test554.mts`, `test639.mts`, `ordnerstruktur.mts`, `test654.mts`, `test655.mts`, `test265.mts`, `test358.mts`, `test415.mts`, `test205.mts`, `test645.mts`, `test213.mts`, `test289.mts`, `test279.mts`, `test541.mts`, `test646.mts`, `test124.mts`?**
-  _High betweenness centrality (0.127) - this node is a cross-community bridge._
+- **Why does `Entscheidungen aus der Funktionsplanung` connect `Entscheidungen aus der Funktionsplanung` to `types/index.ts`, `cx`, `P`, `pruefserver.ts`, `E574 — Das Lineal gehört auch dem Stift, die Pastelle dem Zettel`, `E591 — Ein Lineal, dessen Griff man nicht erreicht, ist kein Werkzeug`, `E125 · Ink V2 erweitert den Dokumentraum, nicht die Zahl der Zeichenmaschinen`, `E602 — Nicht das Auge weicht, sondern der Reiter`, `E736 — Der ideale Übertrager — und die Schwelle, die zufällig GMIN war`, `E114 · `rows` heisst an zwei Blockarten etwas anderes`, `E117 · Ein Ausdruck mit einer Grenze, die sich meldet`, `E143 · Die leere Wand stand auch vor vollen Regalen`, `E202 · Die Lernwelt bekommt Redions Zeichen — und zwei rote Läufe waren schon rot`, `E579 — Ein Raster, das hier überlagert und dort schiebt, ist kein Platz`, `E580 — Was ausserhalb des Bildes steht, muss sich selbst melden`, `E583 — Die Kopie zeigt, was das Original zeigt`, `E622 — «Unten in der Mitte» klebt am Fenster, nicht am Blattfuss`, `E631 — Der Quelltext wird als Code gelesen, nicht als Prosa`, `E656 — Die KI bearbeitet Text, und das Alte bleibt holbar`, `ViewLayout`, `rgb`, `Glass.tsx`, `Store`, `test582.mts`, `kern.ts`, `test131.mts`, `3. Der Schutzleiter`, `E659 — Die Doku zählt, was da ist`, `E134 · Papiervorlagen — fünf Muster, kein zweites Dokumentformat`, `E140 · Vier Knöpfe ohne Umlaut — und die Prüfung, die das künftig sieht`, `E139 · Die Palette konnte hingehen, aber nichts anlegen`, `E175 · Eine Kennung ist keine Abfrage (L23)`, `E186 · Ein Menü, das mit dem Arbeitsbereich wächst`, `E584 — Ein Pfeil, der keine Linie ist, und ein rundes Rechteck, das rund aussieht`, `E621 — Die Leiste sagt, dass sie eine Leiste ist`, `E666 — „Erinnerung" führt zu einer Erinnerung`, `E813 · Das untere Dock ist eine Kapsel, und das Zeichen steht über dem Wort`, `test586.mts`, `werFragt`, `E83 · Ziehen am Telefon — und zwei Altfehler, die die neue Prüfung fand`, `test203.mts`, `useModal.ts`, `E123 · Der Wettlauf beim Zurückholen — abgelöste Arbeit muss abwartbar sein`, `test344.mts`, `test530.mts`, `E194 · Redions eigenes Formelbuch, mit den Seitenzahlen des gedruckten`, `ordnerstruktur.mts`, `E613 — Die Chronik kommt erst, wenn jemand sie öffnet (und die Decke bekommt ihre Begründung)`, `E737 — Mehrteilige Bauteile hatten gar keine Messwerte am Plan`, `test553.mts`, `E607 — Die Gedankenkarte: Knoten als HTML, Linien als SVG`, `test352.mts`, `Entscheidungen aus dem Bau`, `ref_node_assert`, `E639 — Die Pille wird eine Linse`, `E614 — Die Tafel als Behälter, und das Wort unter dem Zeichen (W2 + W3)`, `ohneKommentareGenau`, `Geprüft`, `test225.mts`, `E103 · Ein PDF wird zu Seiten, auf die man schreiben kann`, `E132 · Vierzigtausend Zeilen, die der Browser nie gesehen hat`, `E195 · Das ganze Heft, und warum der Abschnitt seine Zeilen selbst trägt`, `E610 — Der Ablagename folgt dem Inhalt, nicht der Nummer`, `E187 · Der Strom fliesst wirklich — eine Simulation, die rechnet`, `E172 · Ein Spaltenschlüssel aus lauter Ziffern (L36)`, `E611 — Das Auge sitzt an jedem Ordner, nicht nur im Regal`, `E618 — Die Tafel wird ein Kasten (W4, dritter Teil)`, `E160 · Ein Katalog, den niemand liest, wird still falsch (L51 Teil 2)`, `E616 — Die Strichstärke sagt, wie dick sie ist (W4, erster Teil)`, `E636 — Ein Prüflauf mit tausend Hertz`, `ohneSchablonen`, `test359.mts`, `E628 — Die Gedankenkarte bekommt Griffe, Verbindungen, Formen und Vorlagen`, `E148 · Vier Sachen, die nur das Hinsehen fand — und die Ursache darunter`, `E138 · Das Whiteboard ist eine Fläche, kein Fenster`, `E617 — Die Stiftkacheln tragen ihren Namen (W4, zweiter Teil)`, `E164 · Ein Pfad, der ordnet — und einer, der nur so aussieht (L49)`, `E167 · Der Fuss der Seitenleiste, und was dort NICHT hingehört (L58)`, `E637 — Erst nachsehen, dann eintragen`, `E185 · Das Dashboard sieht über den eigenen Rand (L17)`, `E735 — Der FI misst wirklich — und 13 stumme Zeichen bekommen Verhalten`, `E635 — Wer im ersten Bild misst, misst das Anfangsbild`, `E158 · Sechs Bereiche standen in keinem Katalog (L51, §5 Regel 2)`, `E120 · Einrückung ist Struktur`, `E193 · In den Plan tippen, und der einzige Massstab dafür`, `E595 — Die Originaldatei geht unverändert wieder heraus, und der geänderte Absatz kommt darin an (Bogen O7)`, `E161 · Der Weg zurück in die Besprechung — und drei Sachen, die dabei auffielen (L57, §44)`, `E165 · Ein Knopf, der aussieht, als täte er nichts — und die Farbe mitnimmt (L40)`, `E166 · Zwanzig Apps, zwei Listen (L58, CLAUDE.md §5 Regel 2)`, `E192 · Drei Aufgaben, die den Schaltplan lesen`, `E203 · Und die Schale selbst — sechzehn Emoji, die kein Bild je zeigte`, `Ein Denkfehler, den der Prüflauf fand`, `test469.mts`, `E144 · Drei Sachen, die L54 als fehlend festgehalten hat`, `E153 · Wer sich einen Namen gab, verlor seine Aufgabenliste`, `E572 — Zeichenstudio: Referenzbilder, Dock-Bewegung und vollständiger Arbeitsplan`, `E573 — Der Zeiger gehört dem Blatt, der Platz dem Stilblatt`, `E643 — Der Wächter gegen Port-Kollisionen kannte nur eine Schreibweise`, `E593 — Die Rückspur zum `<a:t>` (Bogen O5b)`, `E587 — Zwei Striche in derselben Richtung sind ein Bild`, `E150 · Der Dienst hinter „⌁ Erkennen" liegt jetzt bei`, `test248.mts`, `E176 · Was wäre, wenn (L28)`, `E638 — Tot war nicht die Regel, sondern das, worauf sie zeigte`, `E107 · Der Text im PDF ist auffindbar`, `E640 — Der Grund sitzt, der Wechsel fliegt`, `E646 — Die Fläche wandert auch dann, wenn der Hauptfaden arbeitet`, `E188 · Ein Formelheft, das offen bleibt, während man zeichnet`, `E651 — Ein Schalter, der Sicherheit verspricht und nicht gelesen wird`, `E171 · Eine Datei, die noch jemand zeigt, darf nicht mitgelöscht werden (L43)`, `E159 · Ein schwarzer Schatten auf schwarzem Grund (L58)`, `E162 · „Karten: 3, Lernstand 67 %" — für eine Prüfung ohne eine einzige Karte (L49)`, `E163 · Zwanzig bewertete Aufgaben, weg mit einem Klick (L49)`, `E603 — Die Ordnerkarte verwandelt sich nicht mehr unter der Maus`, `E606 — Das Schreibfeld hält mehrere Formate`, `E588 — Die Tastatur schiebt das Dock nicht weg`, `E156 · Am Telefon fehlten die Ränder — an drei Stellen`, `E147 · Die Suche findet Dateinamen und Quellenangaben — und beide Suchen dieselben`, `E734 — Lernkarten, die nachgerechnet werden — und eine Lernansicht, die keinen Stil hatte`, `test583.mts`, `Sheet.tsx`, `E599 — Der Feinschliff am freien Text`, `E136 · Drei Dinge, die dastanden und nicht funktionierten`, `E633 — Nur Tokens, die es gibt`, `E118 · Drei Wege, die ins Leere führten`, `E647 — Dieselbe Feder für die Werkzeugleiste, und L204 ist zu`, `E642 — Sechsundsiebzig Regeln, die nie zum Zug kamen`, `E178 · Spalten aufräumen, mit Vorschau (L27)`, `E625 — Der Dock-Effekt gilt auch ohne Studio`, `E190 · Zwei Bilder, die mehr erklären als ein Absatz`, `E577 — Was sich bewegt, ist das Zeichen. Und zwei Zeichen waren eines`, `E598 — Die Stilregel, die das Schreibfeld umgerechnet hat`, `E586 — Ein Pfeil aus einer Schrift ist kein Zeichen`, `E105 · Ein Verweis führt wirklich hin`, `E189 · Aufgaben, die sich selbst erzeugen`, `E581 — Was Bedienung ist, gehört auf kein Papier`, `E649 — Ein `<svg>` ist kein `HTMLElement`, und `fokus.ts` wusste das`, `E116 · Der Weg daneben: zweimal geklickt, abgebrochen, lange gewartet`, `E180 · Was die Ansicht verschweigt (L22)`, `E620 — Die Leiste wandert am Griff, und «unten» ist keine zwei Pixel mehr`, `E149 · Lernpfad und Arbeitssicht, endlich festgehalten`, `E641 — Was das Design-System an der Linse auszusetzen hat`, `E174 · Die Kennungen überleben den Quelltext-Rundlauf (L40)`, `E177 · Öffentlich, ohne dass Privates mitgeht (L31)`, `E589 — Neunzehn Zeichnungen, die nicht im Register standen`, `E650 — `String.replace` trifft das erste Vorkommen, nicht das markierte`, `E155 · Der Weg zurück zur Quelle (§44)`, `E169 · Was im Journal steht, war für den Workspace nicht da (L50)`, `E609 — Die Ordnerkachel steht wieder genau wie vorher`, `E596 — Ein Wächter hing 56 Commits zurück`, `E623 — Die Strichprobe zeigt den Strich, und die Deckung steht nur noch einmal`, `E576 — Der Radierer: sichtbar, einfach, mit Gedächtnis`, `E100 · Das A4-Blatt: schreiben und malen auf demselben Papier`, `E145 · Eine Lücke, die es nicht gab`, `E151 · Am Telefon stand der Startknopf 188 Pixel unter der Falz`, `E152 · Die unverteilte Aufgabe war für niemanden da (§41)`, `E170 · Der Weg zu einer Blockart ist nicht sie selbst — der Rest von L41`, `E182 · Der Knopf, der den Export kennt (L26)`, `insertBefore`, `E590 — Drei rote Läufe, und einer davon war ein echter Fehler`, `E592 — Die Originaldatei geht unverändert wieder heraus (Bogen O5)`, `types/backup.ts`, `E601 — Das Auge sass auf dem Reiter`, `E619 — Im Studio bleibt der Dock, und der Platz-Knopf hört auf zu lügen`, `E634 — Zwei Zusagen, die den Stand von gestern halten`, `E137 · Drei Wege, die nach dem Start nicht mehr stimmten`, `E645 — Ein Wächter zählte das ganze Haus, gemeint war ein Zimmer`, `E119 · Die Frage an jede Blockart — und was sie NICHT beantwortet`, `E110 · Ein geschütztes PDF fragt nach seinem Passwort`, `E109 · Die Präsentation kennt die neuen Blöcke — L38 geschlossen`, `E115 · Wer merkt, wann eine Zeichenschicht aufhört zu leben`, `E644 — Erst wiederherstellen, dann beobachten`, `E652 — Das Teure war gebaut, das Billige fehlte`, `E141 · Der PDF-Arbeitsplatz am Telefon: 211 von 1059 Pixeln`, `E104 · Beim Einlesen steht das Notizblatt gleich daneben`, `E624 — Der Radierer bekommt seine Grösse auch ohne Studio, und den Haken`, `E605 — Ein Tipp auf leeres Papier schreibt schon`, `E594 — Die fünf Messlatten`, `E111 · Das Manifest der Sicherung log — gefunden im Archiv selbst`, `E604 — Die Kachel bleibt, wie sie in `main` steht`, `E113 · „Quelltext ansehen" war ein Löschknopf`, `E733 — Ein Pfeil bei Gleichstrom, zwei bei Wechselstrom — und der Fehler, den erst das Bild fand`, `E142 · Weisse Schrift auf weissem Grund — und der Farbwert, der fehlte`, `E585 — Drei von vier Zahlen im Stilblatt waren Zierde`, `E157 · Ein Prüflauf, der wartet, sieht aus wie einer, der rechnet`, `E106 · Die Seitenbilder kommen aus dem Original zurück`, `E101 · Schriftgrösse und Schriftart je Block`, `E108 · Eine beschriebene Seite lässt sich weitergeben`, `E112 · Ein Dateiname ist kein HTML — drei Löcher aus derselben Familie`, `E135 · Die Lernwelt rechnete falsch — zwei Ursachen, sieben falsche Zahlen`, `E146 · Der Knopf „Geteilt öffnen" tat etwas, und man sah es nicht`, `E154 · Der Obsidian-Rundlauf, endlich einmal ganz durchgelaufen (§43)`, `E173 · Eine PDF-Seite feiner rechnen (L37)`, `E179 · Zwei Regressionen, die der volle Lauf gefunden hat`, `E183 · Die Liste rollte, ohne es zu zeigen`, `E191 · Fachzeichen auf dem PDF, und ein Ausschnitt als Lernkarte`, `E582 — Zwei rote Wächter, und kein Fehler dahinter`, `E648 — Der vorausgeschickte Frame ging an niemanden`?**
+  _High betweenness centrality (0.130) - this node is a cross-community bridge._
+- **What connects `REDION_DATA_DIR`, `REDION_BACKUP_DIR`, `REDION_BACKUP_KEY_PATH` to the rest of the system?**
+  _44 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `playwright` be split into smaller, more focused modules?**
+  _Cohesion score 0.013888888888888888 - nodes in this community are weakly interconnected._
+- **Why does `playwright` connect `playwright` to `ref_node_http`, `test597.mts`, `pruefserver.ts`, `test651.mts`, `abdruck`, `test431.mts`, `test366.mts`, `ref_node_child_process`, `test579.mts`, `test611.mts`, `ref_node_module`, `test353.mts`, `test342.mts`, `ref_node_url`, `test302.mts`, `test598.mts`, `test582.mts`, `test614.mts`, `test186.mts`, `test177.mts`, `test245.mts`, `test185.mts`, `test247.mts`, `test625.mts`, `test272.mts`, `test427.mts`, `test586.mts`, `test534.mts`, `test600.mts`, `test613.mts`, `ref_node_crypto`, `test403.mts`, `test522.mts`, `test587.mts`, `test143.mts`, `test209.mts`, `test404.mts`, `test623.mts`, `test344.mts`, `test357.mts`, `test530.mts`, `test576.mts`, `test347.mts`, `test363.mts`, `test426.mts`, `package.json`, `test461.mts`, `test413.mts`, `test192.mts`, `test346.mts`, `test411.mts`, `test572.mts`, `test581.mts`, `test628.mts`, `test310.mts`, `test343.mts`, `test355.mts`, `test412.mts`, `test601.mts`, `test632.mts`, `test130.mts`, `test178.mts`, `test303.mts`, `test345.mts`, `test349.mts`, `test388.mts`, `test414.mts`, `test580.mts`, `test608.mts`, `electron.mts`, `width`, `ref_node_path`, `test270.mts`, `test305.mts`, `test352.mts`, `test364.mts`, `test422.mts`, `test432.mts`, `test589.mts`, `test592.mts`, `test594.mts`, `test599.mts`, `test607.mts`, `ocr.mts`, `test400.mts`, `test133.mts`, `test171.mts`, `test181.mts`, `test333.mts`, `test406.mts`, `test435.mts`, `test447.mts`, `test584.mts`, `test604.mts`, `test174.mts`, `test201.mts`, `test202.mts`, `test235.mts`, `test335.mts`, `test360.mts`, `test361.mts`, `test362.mts`, `test417.mts`, `test433.mts`, `test585.mts`, `test590.mts`, `bilder.mts`, `test114.mts`, `test139.mts`, `test326.mts`, `test368.mts`, `test396.mts`, `test421.mts`, `test423.mts`, `test434.mts`, `test482.mts`, `test575.mts`, `test593.mts`, `test595.mts`, `test626.mts`, `test180.mts`, `test200.mts`, `test309.mts`, `test316.mts`, `test338.mts`, `test341.mts`, `test350.mts`, `test397.mts`, `test408.mts`, `test425.mts`, `test439.mts`, `test441.mts`, `test460.mts`, `test561.mts`, `test562.mts`, `test612.mts`, `test141.mts`, `test145.mts`, `test161.mts`, `test182.mts`, `test243.mts`, `test285.mts`, `test304.mts`, `test340.mts`, `test351.mts`, `test359.mts`, `test369.mts`, `test386.mts`, `test395.mts`, `test416.mts`, `test419.mts`, `test440.mts`, `test449.mts`, `test456.mts`, `test474.mts`, `test476.mts`, `test510.mts`, `test596.mts`, `test76.mts`, `test99.mts`, `test111.mts`, `Ein Denkfehler, den der Prüflauf fand`, `test132.mts`, `test140.mts`, `test146.mts`, `test164.mts`, `test167.mts`, `test191.mts`, `test208.mts`, `test221.mts`, `test239.mts`, `test240.mts`, `test267.mts`, `test277.mts`, `test291.mts`, `test315.mts`, `test320.mts`, `test324.mts`, `test336.mts`, `test348.mts`, `test365.mts`, `test387.mts`, `test405.mts`, `test418.mts`, `test451.mts`, `test453.mts`, `test463.mts`, `test523.mts`, `test559.mts`, `test560.mts`, `test570.mts`, `test605.mts`, `test630.mts`, `test631.mts`, `test640.mts`, `test97.mts`, `test147.mts`, `test148.mts`, `test157.mts`, `test158.mts`, `test168.mts`, `test183.mts`, `test187.mts`, `test196.mts`, `test198.mts`, `test217.mts`, `test234.mts`, `test237.mts`, `test248.mts`, `test264.mts`, `test266.mts`, `test292.mts`, `test296.mts`, `test319.mts`, `test321.mts`, `test339.mts`, `test407.mts`, `test420.mts`, `test442.mts`, `test450.mts`, `test455.mts`, `test457.mts`, `test462.mts`, `test470.mts`, `test473.mts`, `test535.mts`, `test565.mts`, `test568.mts`, `test609.mts`, `test98.mts`, `test126.mts`, `test129.mts`, `test135.mts`, `test144.mts`, `test170.mts`, `test179.mts`, `test188.mts`, `test189.mts`, `test199.mts`, `test206.mts`, `test223.mts`, `test224.mts`, `test228.mts`, `test242.mts`, `test293.mts`, `test301.mts`, `test307.mts`, `test322.mts`, `test332.mts`, `test398.mts`, `test409.mts`, `test436.mts`, `test438.mts`, `test443.mts`, `test446.mts`, `test452.mts`, `test454.mts`, `test458.mts`, `test466.mts`, `test467.mts`, `test468.mts`, `test469.mts`, `test471.mts`, `test475.mts`, `test508.mts`, `test509.mts`, `test525.mts`, `test526.mts`, `test532.mts`, `test533.mts`, `test539.mts`, `test574.mts`, `test588.mts`, `test633.mts`, `test634.mts`, `test642.mts`, `test91.mts`, `test116.mts`, `test134.mts`, `test142.mts`, `test152.mts`, `test165.mts`, `test190.mts`, `test193.mts`, `breite`, `test207.mts`, `test214.mts`, `test215.mts`, `test226.mts`, `test231.mts`, `test244.mts`, `test263.mts`, `test283.mts`, `test295.mts`, `test299.mts`, `test306.mts`, `test308.mts`, `test311.mts`, `test312.mts`, `test118.mts`, `test325.mts`, `test328.mts`, `test331.mts`, `test337.mts`, `test389.mts`, `test390.mts`, `test391.mts`, `test392.mts`, `test393.mts`, `test394.mts`, `test445.mts`, `test459.mts`, `test464.mts`, `test249.mts`, `test472.mts`, `test477.mts`, `test478.mts`, `test480.mts`, `Bündel 11 bis 24 — die Nachrichten zu den Commits`, `test500.mts`, `test503.mts`, `test95.mts`, `test100.mts`, `test112.mts`, `test137.mts`, `test155.mts`, `test162.mts`, `test169.mts`, `test173.mts`, `test175.mts`, `test176.mts`, `test212.mts`, `test218.mts`, `test219.mts`, `test222.mts`, `test229.mts`, `test230.mts`, `test233.mts`, `test236.mts`, `test241.mts`, `test252.mts`, `test268.mts`, `test282.mts`, `test323.mts`, `test327.mts`, `test330.mts`, `test356.mts`, `test384.mts`, `test399.mts`, `test448.mts`, `test495.mts`, `test505.mts`, `test506.mts`, `test514.mts`, `test516.mts`, `test518.mts`, `test521.mts`, `test566.mts`, `test567.mts`, `test569.mts`, `test573.mts`, `test606.mts`, `test641.mts`, `test96.mts`, `test556.mts`, `test128.mts`, `test159.mts`, `test160.mts`, `test163.mts`, `test197.mts`, `test210.mts`, `test211.mts`, `test227.mts`, `test232.mts`, `test238.mts`, `messung-grosse-arbeitsbereiche.mts`, `test259.mts`, `test280.mts`, `test284.mts`, `test288.mts`, `test314.mts`, `test317.mts`, `test318.mts`, `test329.mts`, `test334.mts`, `test385.mts`, `test501.mts`, `test502.mts`, `test504.mts`, `test511.mts`, `test512.mts`, `test513.mts`, `test515.mts`, `test517.mts`, `test519.mts`, `test520.mts`, `test115.mts`, `test529.mts`, `test538.mts`, `test540.mts`, `test545.mts`, `test254.mts`, `test629.mts`, `test281.mts`, `test300.mts`, `test542.mts`, `test527.mts`, `test528.mts`, `test123.mts`, `test554.mts`, `test654.mts`, `test655.mts`, `native-layout.test.mts`, `test265.mts`, `test358.mts`, `test415.mts`, `ref_node_assert`, `test645.mts`, `test213.mts`, `test289.mts`, `test279.mts`, `test541.mts`, `test646.mts`, `test124.mts`, `test602.mts`, `canvas.test.mts`, `test273.mts`, `test603.mts`, `test78.mts`, `test313.mts`, `test465.mts`, `workspace-editor.mts`, `test479.mts`, `test127.mts`, `test220.mts`, `test524.mts`, `test195.mts`, `test250.mts`, `test253.mts`, `test255.mts`, `test543.mts`, `test544.mts`, `test547.mts`, `test555.mts`, `ui-motion-check.mts`, `test648.mts`?**
+  _High betweenness centrality (0.123) - this node is a cross-community bridge._
 - **Should `react.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.03569641367806505 - nodes in this community are weakly interconnected._
-- **Why does `react` connect `cx` to `touch/index.ts`, `touch/index.ts`, `NowPlaying.tsx`, `Glass.tsx`, `List.tsx`, `Sheet.tsx`, `Glyph`, `NavigationStack.tsx`, `useModal.ts`, `cx.ts`, `package.json`, `main.tsx`, `Toast.tsx`, `Stepper.tsx`?**
-  _High betweenness centrality (0.044) - this node is a cross-community bridge._
+  _Cohesion score 0.031492063492063495 - nodes in this community are weakly interconnected._
+- **Why does `Store` connect `Store` to `org.junit.Test`, `30. Tests / Prüfungen  **[hart]**`, `Die Umzugsliste der Premium-Schale (E272)`, `Ein Denkfehler, den der Prüflauf fand`, `Codex-Übergabe: Redion-Zeichenstudio nach Goodnotes-Referenzen`, `PullToRefresh.tsx`, `I · MCP, Server-API, CLI-Vorläufer`, `B · Whiteboard / Zeichenfläche`, `RedAndroidStore`, `test133.mts`, `kern.ts`, `Redion iOS – Share Sheet erst nach dem tatsächlichen App-Start öffnen`, `SceneDelegate`, `Wie Redion innen aussieht`, `Bündel 11 bis 24 — die Nachrichten zu den Commits`, `Redion Plattform-Audit — der Bestand vor dem ersten GFX-Schritt`, `Was Redion mehr kann als Notion`, `J · Abgleich, Anhänge, Stücke`, `RedAndroidClient`, `Die Ansichten eines Dokuments — AFFiNEs zwei, Redions zwei, und die dritte`, `D · PDF-Schreibstudio und Ink`?**
+  _High betweenness centrality (0.055) - this node is a cross-community bridge._
 - **Should `types/index.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.10634920634920635 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06001984126984127 - nodes in this community are weakly interconnected._
