@@ -792,7 +792,9 @@ const Stromfluss = ((Register, schaltplanHolen) => {
             if (!v || v.art !== 'spule')
                 return;
             const w = werte[t.id];
-            const an = !!w && Math.abs(w.U) > 0.5 * 230 * 0.5;
+            const un = t.werte?.Un;
+            const schwelle = Number.isFinite(un) && un > 0 ? un / 2 : 57.5;
+            const an = !!w && w.Ubetrag > schwelle;
             if (t.bmk)
                 spulen[t.bmk] = an;
             spulen[`#${t.id}`] = an;
