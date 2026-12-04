@@ -1,3 +1,4 @@
+/*! ERZEUGT — NICHT VON HAND ÄNDERN. Quelle: src/bereiche/elektro/temperaturalarm-ton.ts (npm run bauen:ts). */
 // Aufnahmen für den Offline-Einsatz. Quellen und Lizenzen stehen in FREMDCODE.md.
 // Taster: FOSSarts, https://freesound.org/s/740267/
 // Relais: bassmosphere, https://freesound.org/s/384698/

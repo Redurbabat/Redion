@@ -304,6 +304,7 @@ stat     45  motion.css
 such     18  einstellungen.css
 sv        5  aufbau.css
 sy        7  bausteine.css
+ta      501  temperaturalarm.css
 tbl     104  tabelle.css
 tblk     13  bausteine.css
 td        7  einstellungen.css

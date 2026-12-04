@@ -1,5 +1,8 @@
 "use strict";
+/*! ERZEUGT — NICHT VON HAND ÄNDERN. Quelle: src/bereiche/elektro/temperaturalarm.ts (npm run bauen:ts). */
 const Temperaturalarm = (() => {
+    let dateien;
+    const bindeDateien = (dienste) => { dateien = dienste; };
     const werkstatt = TemperaturalarmModell;
     const speicher = 'elektro:temperaturalarm:v1';
     const speicherGeraete = 'elektro:eigene-geraete:v1';
@@ -680,7 +683,7 @@ const Temperaturalarm = (() => {
                     ['Summe', 'Kabelwege', gesamt === null ? '' : laengenFormat.format(gesamt), 'm', '']
                 ];
                 const blob = new Blob(['\uFEFF' + zeilen.map(z => z.map(csv).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
-                void Austausch.laden(blob, dateiname).catch(() => lauftext('Die Materialliste konnte nicht gespeichert werden.'));
+                void dateien.speichern(blob, dateiname).catch(() => lauftext('Die Materialliste konnte nicht gespeichert werden.'));
             });
         }
         function pdfDialog() {
@@ -699,7 +702,7 @@ const Temperaturalarm = (() => {
                 const seite = Number(daten.get('seite'));
                 lauftext('Die gewählte PDF-Seite wird geladen.');
                 void (async () => {
-                    const pdf = await PdfLeser.oeffne(await datei.arrayBuffer());
+                    const pdf = await dateien.pdfOeffnen(await datei.arrayBuffer());
                     try {
                         if (seite > pdf.seiten)
                             throw new Error('Die PDF-Datei hat ' + pdf.seiten + ' Seiten.');
@@ -879,7 +882,7 @@ const Temperaturalarm = (() => {
                 }
             }
             const ende = variante === 'aufgabe' ? '-Aufgabenblatt' : variante === 'loesung' ? '-Musterloesung' : '';
-            await Austausch.laden(await PdfOriginal.ausBildern(seiten), dateiname + ende + '.pdf');
+            await dateien.speichern(await PdfOriginal.ausBildern(seiten), dateiname + ende + '.pdf');
         }
         function planWerkzeuge() {
             if (!bearbeitbar())
@@ -3137,7 +3140,7 @@ const Temperaturalarm = (() => {
                         return;
                     }
                     const erweitert = typeof globalThis.RedionNativeDateien !== 'undefined';
-                    void Austausch.laden(datei, name + (erweitert ? '.redion-elektro' : '.redion-elektro.json'))
+                    void dateien.speichern(datei, name + (erweitert ? '.redion-elektro' : '.redion-elektro.json'))
                         .catch(() => lauftext('Die Projektdatei konnte nicht gespeichert werden.'));
                     return;
                 }
@@ -3146,7 +3149,7 @@ const Temperaturalarm = (() => {
                     const zeilen = projekt.adern.map(a => [a.id.slice(1), leiterVon(a) ?? '', modell.pinNamen(a.von),
                         a.nach ? modell.pinNamen(a.nach) : 'Offen'].map(feld).join(';'));
                     const csv = new Blob(['\uFEFFAdernummer;Leiter;Von;Nach\r\n', zeilen.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-                    void Austausch.laden(csv, 'Aderetiketten.csv').catch(() => lauftext('Die Aderetiketten konnten nicht gespeichert werden.'));
+                    void dateien.speichern(csv, 'Aderetiketten.csv').catch(() => lauftext('Die Aderetiketten konnten nicht gespeichert werden.'));
                     return;
                 }
                 case 'import':
@@ -3822,10 +3825,10 @@ const Temperaturalarm = (() => {
         const projekt = await leseProjektDatei(datei);
         oeffne(werkstatt.aufgabeVon(projekt), projekt);
     }
-    function schaltplanUebernehmen(plan) {
-        oeffne('eigen', werkstatt.ausSchaltplan(Ids.long(), plan));
+    function schaltplanUebernehmen(plan, geometrie) {
+        oeffne('eigen', werkstatt.ausSchaltplan(Ids.long(), plan, geometrie));
     }
     if (typeof Register !== 'undefined')
         Register.befehle?.melde({ titel: 'Elektro-Werkstatt', gruppe: 'Elektro', tun: () => oeffne() });
-    return { oeffne, importDatei, istProjektDatei, schaltplanUebernehmen };
+    return { oeffne, importDatei, istProjektDatei, schaltplanUebernehmen, bindeDateien };
 })();

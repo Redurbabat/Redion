@@ -1,4 +1,5 @@
 "use strict";
+/*! ERZEUGT — NICHT VON HAND ÄNDERN. Quelle: src/bereiche/elektro/temperaturalarm-ton.ts (npm run bauen:ts). */
 const TemperaturalarmTon = (() => {
     const aufnahmen = {
         taster: 'SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjcuMTAzAAAAAAAAAAAAAAD/83DAAAAAAAAAAAAASW5mbwAAAA8AAAAEAAAC' +

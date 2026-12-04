@@ -1,4 +1,19 @@
+/*! ERZEUGT — NICHT VON HAND ÄNDERN. Quelle: src/bereiche/elektro/temperaturalarm.ts (npm run bauen:ts). */
+
 const Temperaturalarm = (() => {
+  type PdfGrundriss = {
+    seiten: number;
+    geometrie: (seite: number) => Promise<{ bw: number; bh: number }>;
+    alsBild: (seite: number, breite: number) => Promise<Blob>;
+    schliessen: () => void;
+  };
+  type Dateidienste = {
+    speichern: (blob: Blob, name: string) => Promise<boolean>;
+    pdfOeffnen: (daten: ArrayBuffer) => Promise<PdfGrundriss>;
+  };
+  let dateien: Dateidienste;
+  const bindeDateien = (dienste: Dateidienste) => { dateien = dienste; };
+
   const werkstatt = TemperaturalarmModell;
   type Projekt = ReturnType<typeof werkstatt.fabrik>;
   type Ader = Projekt['adern'][number];
@@ -683,7 +698,7 @@ const Temperaturalarm = (() => {
           ['Summe','Kabelwege', gesamt === null ? '' : laengenFormat.format(gesamt), 'm', '']
         ];
         const blob = new Blob(['\uFEFF' + zeilen.map(z => z.map(csv).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
-        void Austausch.laden(blob, dateiname).catch(() => lauftext('Die Materialliste konnte nicht gespeichert werden.'));
+        void dateien.speichern(blob, dateiname).catch(() => lauftext('Die Materialliste konnte nicht gespeichert werden.'));
       });
     }
 
@@ -700,7 +715,7 @@ const Temperaturalarm = (() => {
         const seite = Number(daten.get('seite'));
         lauftext('Die gewählte PDF-Seite wird geladen.');
         void (async () => {
-          const pdf = await PdfLeser.oeffne(await datei.arrayBuffer());
+          const pdf = await dateien.pdfOeffnen(await datei.arrayBuffer());
           try {
             if (seite > pdf.seiten) throw new Error('Die PDF-Datei hat ' + pdf.seiten + ' Seiten.');
             const g = await pdf.geometrie(seite);
@@ -868,7 +883,7 @@ const Temperaturalarm = (() => {
         }
       }
       const ende = variante === 'aufgabe' ? '-Aufgabenblatt' : variante === 'loesung' ? '-Musterloesung' : '';
-      await Austausch.laden(await PdfOriginal.ausBildern(seiten), dateiname + ende + '.pdf');
+      await dateien.speichern(await PdfOriginal.ausBildern(seiten), dateiname + ende + '.pdf');
     }
 
     function planWerkzeuge(): string {
@@ -2932,7 +2947,7 @@ const Temperaturalarm = (() => {
           const datei = new Blob([werkstatt.exportieren(projekt)], { type: 'application/json' });
           if (datei.size > projektDateiLimit) { lauftext('Die Projektdatei ist grösser als 16 MB.'); return; }
           const erweitert = typeof (globalThis as { RedionNativeDateien?: unknown }).RedionNativeDateien !== 'undefined';
-          void Austausch.laden(datei, name + (erweitert ? '.redion-elektro' : '.redion-elektro.json'))
+          void dateien.speichern(datei, name + (erweitert ? '.redion-elektro' : '.redion-elektro.json'))
             .catch(() => lauftext('Die Projektdatei konnte nicht gespeichert werden.'));
           return;
         }
@@ -2941,7 +2956,7 @@ const Temperaturalarm = (() => {
           const zeilen = projekt.adern.map(a => [a.id.slice(1), leiterVon(a) ?? '', modell.pinNamen(a.von),
             a.nach ? modell.pinNamen(a.nach) : 'Offen'].map(feld).join(';'));
           const csv = new Blob(['\uFEFFAdernummer;Leiter;Von;Nach\r\n', zeilen.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-          void Austausch.laden(csv, 'Aderetiketten.csv').catch(() => lauftext('Die Aderetiketten konnten nicht gespeichert werden.'));
+          void dateien.speichern(csv, 'Aderetiketten.csv').catch(() => lauftext('Die Aderetiketten konnten nicht gespeichert werden.'));
           return;
         }
         case 'import': importFeld.click(); return;
@@ -3485,10 +3500,10 @@ const Temperaturalarm = (() => {
     const projekt = await leseProjektDatei(datei);
     oeffne(werkstatt.aufgabeVon(projekt), projekt);
   }
-  function schaltplanUebernehmen(plan: ReturnType<typeof Schaltplan.lesen>) {
-    oeffne('eigen', werkstatt.ausSchaltplan(Ids.long(), plan));
+  function schaltplanUebernehmen(plan: WerkstattQuellplan, geometrie: WerkstattQuellplanGeometrie) {
+    oeffne('eigen', werkstatt.ausSchaltplan(Ids.long(), plan, geometrie));
   }
   if (typeof Register !== 'undefined')
     Register.befehle?.melde({ titel: 'Elektro-Werkstatt', gruppe: 'Elektro', tun: () => oeffne() });
-  return { oeffne, importDatei, istProjektDatei, schaltplanUebernehmen };
+  return { oeffne, importDatei, istProjektDatei, schaltplanUebernehmen, bindeDateien };
 })();

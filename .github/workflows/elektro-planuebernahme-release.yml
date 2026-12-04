@@ -1,0 +1,112 @@
+name: Elektro-Werkstatt Windows-Vorabversion
+
+on:
+  push:
+    branches: [elektro-planuebernahme-geprueft]
+
+permissions:
+  contents: read
+
+env:
+  REDION_SHA: ${{ github.sha }}
+  RELEASE_TAG: elektro-planuebernahme-windows
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REDION_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.20.0'
+          cache: npm
+      - name: Windows-App vorbereiten
+        shell: pwsh
+        run: |
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm ci --prefix windows --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm ci --prefix plugins/red-ion --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run bauen:ts
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm --prefix windows run prepare:app
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node node_modules/typescript/bin/tsc -p plugins/red-ion/tsconfig.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm --prefix plugins/red-ion run build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Windows-Setup paketieren und App prüfen
+        shell: pwsh
+        run: |
+          Push-Location windows
+          .\node_modules\.bin\electron-builder.cmd --win nsis --x64 --publish never '--config.artifactName=RED-ION-Planuebernahme-Setup-Windows-x64.${ext}'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Pop-Location
+          node windows/compare-web.mts
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node pruefungen/elektro-entwurf.electron.mts --packaged=build/windows-dist/win-unpacked/Redion.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Git-Bundle für den bestehenden Redion-Checkout erstellen
+        shell: pwsh
+        run: |
+          git branch elektro-planuebernahme-geprueft $env:REDION_SHA
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git bundle create build/RED-ION-Planuebernahme-Quellcode.bundle 69be5981dad79dd4766247b27100905d4a34e54f..elektro-planuebernahme-geprueft
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git bundle verify build/RED-ION-Planuebernahme-Quellcode.bundle
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Redion-Planuebernahme
+          path: |
+            build/windows-dist/RED-ION-Planuebernahme-Setup-Windows-x64.exe
+            build/RED-ION-Planuebernahme-Quellcode.bundle
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Redion-Planuebernahme
+      - name: Vorabversion mit GitHub-Download veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          setup=windows-dist/RED-ION-Planuebernahme-Setup-Windows-x64.exe
+          bundle=RED-ION-Planuebernahme-Quellcode.bundle
+          test -s "$setup"
+          test -s "$bundle"
+          digest=$(sha256sum "$setup" | cut -d ' ' -f 1)
+          notes=$(mktemp)
+          cat > "$notes" <<EOF
+          Diese Vorabversion enthält die Schaltplanübernahme, Aderverfolgung, Schaltfolge, das Messprotokoll und Aderetiketten.
+
+          Das Windows-x64-Setup wurde aus dem Commit \`$REDION_SHA\` auf Windows gebaut. Die paketierte App wurde im Elektro-Entwurfstest gestartet und die mitgelieferten Webdateien wurden geprüft. Der Installer ist unsigniert. Die Installation über den Setup-Assistenten steht noch aus.
+
+          Das Git-Bundle enthält den Branch \`elektro-planuebernahme-geprueft\` und benötigt im lokalen Checkout den Basis-Commit \`69be5981\`.
+
+          SHA-256 des Setups: \`$digest\`
+          EOF
+          if ! gh release view "$RELEASE_TAG" --json isDraft >/dev/null 2>&1; then
+            gh release edit elektro-planuebernahme-v1786 --tag "$RELEASE_TAG" --target "$REDION_SHA" --draft --prerelease --latest=false
+          fi
+          release_target=$(gh release view "$RELEASE_TAG" --json isDraft,targetCommitish \
+            --jq 'select(.isDraft).targetCommitish')
+          test "$release_target" = "$REDION_SHA"
+          gh release upload "$RELEASE_TAG" "$setup" "$bundle" --clobber
+          gh release edit "$RELEASE_TAG" --draft=false --prerelease --latest=false --notes-file "$notes"

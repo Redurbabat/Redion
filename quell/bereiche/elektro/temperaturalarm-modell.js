@@ -1,4 +1,5 @@
 "use strict";
+/*! ERZEUGT — NICHT VON HAND ÄNDERN. Quelle: src/bereiche/elektro/temperaturalarm-modell.ts (npm run bauen:ts). */
 const TemperaturalarmModell = (() => {
     const leiter = {
         L: 'Aussenleiter', L1: 'Aussenleiter 1', L2: 'Aussenleiter 2', L3: 'Aussenleiter 3',
@@ -348,7 +349,7 @@ const TemperaturalarmModell = (() => {
                 namen: k.kontakt ? entwurf.namen : { ...entwurf.namen, [id]: k.name },
                 front: k.kontakt ? entwurf.front : { ...entwurf.front, [id]: front } } };
     }
-    function ausSchaltplan(id, plan) {
+    function ausSchaltplan(id, plan, geometrie) {
         const p = leer(id);
         const e = p.entwurf;
         e.name = 'Schaltplan aus Fachzeichnen';
@@ -370,10 +371,10 @@ const TemperaturalarmModell = (() => {
             const [code, k] = eintrag;
             const bmk = bauteilId(t.bmk) ? t.bmk : nummer(k.praefix, n => Object.hasOwn(e.namen, n));
             const teilId = e.teile.some(t => t.id === bmk) ? nummer(bmk.slice(0, 16) + 'k', n => e.teile.some(t => t.id === n)) : bmk;
-            const masse = Schaltplan.teilMasse(t);
+            const masse = geometrie.teilMasse(t);
             const punkt = ort({ x: t.x + masse.w / 2, y: t.y + masse.h / 2 });
             const pins = k.nr.split(' ');
-            const originalPins = Schaltplan.anschluesseVon(t);
+            const originalPins = geometrie.anschluesseVon(t);
             const beschriftungen = {};
             for (const { nr } of originalPins) {
                 const pin = t.zeichen === 'ch-schema0' ? { '3': '1', '4': '2' }[nr] : nr;

@@ -29,6 +29,12 @@ window.addEventListener('DOMContentLoaded', () => {
 
   if (typeof Ereignisse !== 'undefined') Ereignisse.melde(ARTEN.appStartet);
 
+  Temperaturalarm.bindeDateien({ speichern: Austausch.laden, pdfOeffnen: PdfLeser.oeffne });
+  Planflaeche.bindeWerkstatt(plan => {
+    if (plan) Temperaturalarm.schaltplanUebernehmen(plan, Schaltplan);
+    else Temperaturalarm.oeffne();
+  });
+
   void Promise.resolve(App.start()).then(() => RedionAutomation.start());
   RedionMotion.start();
   /* die Druckfeder (E702): ein Zuhörer für jeden Knopf */

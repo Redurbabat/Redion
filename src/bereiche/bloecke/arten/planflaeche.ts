@@ -23,6 +23,11 @@
 const Planflaeche = (() => {
 
   const esc = Schaltplan.esc;
+  let werkstattZeigen: ((plan?: ReturnType<typeof Schaltplan.lesen>) => void) | undefined;
+
+  const bindeWerkstatt = (oeffne: NonNullable<typeof werkstattZeigen>) => {
+    werkstattZeigen = oeffne;
+  };
 
   /* --- Zwei kleine Rechenhelfer aus Redurs ZIP (E770) --------------------
    * In der ZIP standen sie als handgeschriebenes JavaScript unter
@@ -87,7 +92,8 @@ const Planflaeche = (() => {
   const stromRechnung = (plan: any, stellungen: Record<string, number>, spulen: Record<string, boolean>,
                          zeit?: Record<string, boolean>) => Stromfluss.rechne(plan, stellungen, spulen, zeit);
   /** Ein Strom als Text, wie überall in Redion (Fusszeile und Labor). */
-  const stromText = (wert: number): string => Stromfluss.zeige(wert, 'A');
+  const messwertText = (wert: number, einheit: string): string => Stromfluss.zeige(wert, einheit);
+  const stromText = (wert: number): string => messwertText(wert, 'A');
   const StudioHilfe = {
     text: (v: unknown): string => String(v ?? '').toLocaleLowerCase('de').normalize('NFKD').replace(/[̀-ͯ]/g, ''),
     leseLetzte(roh: unknown): string[] {
@@ -564,7 +570,7 @@ const Planflaeche = (() => {
         `<button type="button" class="sp-einstieg-haupt" data-einstieg="palette">${symbol('plus', 18)} Bauteil hinzufügen</button>` +
         (z.plan.art.startsWith('stromlauf')
           ? `<button type="button" data-einstieg="schaltung">⚡ Beispielschaltung</button>` : '') +
-        (typeof Temperaturalarm !== 'undefined' ? `<button type="button" class="sp-werkstatt-einstieg"
+        (werkstattZeigen ? `<button type="button" class="sp-werkstatt-einstieg"
           data-einstieg="elektro-werkstatt">${symbol('bolt', 18)} Elektro-Werkstatt</button>` : '') +
         `</div></div>`;
     };
@@ -924,7 +930,7 @@ const Planflaeche = (() => {
         `<button type="button" class="sp-kopf-knopf" data-a="zurueck" title="Rückgängig (Strg+Z)" aria-label="Rückgängig"${z.verlauf.kannZurueck() ? '' : ' disabled'}>${symbol('undo', 18)}</button>` +
         `<button type="button" class="sp-kopf-knopf" data-a="vorwaerts" title="Wiederholen (Strg+Y)" aria-label="Wiederholen"${z.verlauf.kannVor() ? '' : ' disabled'}>${symbol('redo', 18)}</button>` +
         `<button type="button" class="sp-desktop-inspector sp-kopf-knopf" data-a="desktop-inspector" title="Eigenschaften und Übersicht" aria-label="Eigenschaften und Übersicht" aria-expanded="${studioOffen}">${symbol('panelL', 18)}</button>` +
-        (typeof Temperaturalarm !== 'undefined' ? `<button type="button" class="sp-netz sp-werkstatt"
+        (werkstattZeigen ? `<button type="button" class="sp-netz sp-werkstatt"
           data-a="elektro-werkstatt">${symbol('bolt', 17)} Elektro-Werkstatt</button>` : '') +
         `<button type="button" class="sp-netz sp-bereiche" data-a="bereiche" title="Bereiche und Werkzeuge öffnen" ` +
         `aria-label="Bereiche" aria-haspopup="menu">✦<span class="sp-bereiche-wort"> Bereiche</span><span class="sp-bereiche-pfeil"> ▾</span></button>` +
@@ -971,7 +977,7 @@ const Planflaeche = (() => {
       if (!z.simulation || !messwertePanel.open) return;
       const e = z.ergebnis;
       const format = (wert: unknown, einheit: string): string =>
-        typeof wert === 'number' && Number.isFinite(wert) ? Stromfluss.zeige(wert,einheit) : '—';
+        typeof wert === 'number' && Number.isFinite(wert) ? messwertText(wert, einheit) : '—';
       const zeilen = e?.ok ? (z.plan.teile as any[]).filter(t=>Object.hasOwn(e.werte || {},t.id))
         .map(t=>({id:String(t.id),name:String(t.bmk||t.id),symbol:String(Register.fachzeichen.holen(t.zeichen)?.name||t.zeichen),
           U:format(e.werte[t.id]?.U,'V'),I:format(e.werte[t.id]?.I,'A'),P:format(e.werte[t.id]?.P,'W')})) : [];
@@ -3691,13 +3697,13 @@ const Planflaeche = (() => {
     };
 
     const werkstattOeffnen = (): void => {
-      if (typeof Temperaturalarm === 'undefined') return;
+      if (!werkstattZeigen) return;
       if (z.voll) vollAus();
       try {
-        if (z.plan.art.startsWith('stromlauf') && z.plan.teile.length) Temperaturalarm.schaltplanUebernehmen(z.plan);
-        else Temperaturalarm.oeffne();
+        if (z.plan.art.startsWith('stromlauf') && z.plan.teile.length) werkstattZeigen(z.plan);
+        else werkstattZeigen();
       } catch (fehler) {
-        Temperaturalarm.oeffne();
+        werkstattZeigen();
         UI.toast(fehler instanceof Error ? fehler.message : 'Der Schaltplan konnte nicht übernommen werden.');
       }
     };
@@ -4400,7 +4406,7 @@ const Planflaeche = (() => {
     const bereicheMenue = (anker: HTMLElement): void => {
       const r = anker.getBoundingClientRect();
       const m = UI.menu(
-        (typeof Temperaturalarm !== 'undefined' ? '<button data-bereich="elektro-werkstatt">⚡ Elektro-Werkstatt</button><hr>' : '') +
+        (werkstattZeigen ? '<button data-bereich="elektro-werkstatt">⚡ Elektro-Werkstatt</button><hr>' : '') +
         `<button data-bereich="palette">${paletteOffen ? '✓ ' : ''}Bauteile &amp; Suche</button>` +
         `<button data-bereich="studio">${studioOffen ? '✓ ' : ''}Eigenschaften &amp; Studio</button>` +
         `<hr>` +
@@ -4635,7 +4641,7 @@ const Planflaeche = (() => {
     return wurzel;
   };
 
-  return { zeichne, paletteHtml, favoriten, favoritUmschalten, ortAus };
+  return { zeichne, paletteHtml, favoriten, favoritUmschalten, ortAus, bindeWerkstatt };
 })();
 
 (window as any).Planflaeche = Planflaeche;

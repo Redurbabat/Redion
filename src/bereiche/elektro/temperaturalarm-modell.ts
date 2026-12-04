@@ -1,3 +1,8 @@
+/*! ERZEUGT — NICHT VON HAND ÄNDERN. Quelle: src/bereiche/elektro/temperaturalarm-modell.ts (npm run bauen:ts). */
+
+type WerkstattQuellplan = ReturnType<(typeof Schaltplan)['lesen']>;
+type WerkstattQuellplanGeometrie = Pick<typeof Schaltplan, 'teilMasse' | 'anschluesseVon'>;
+
 const TemperaturalarmModell = (() => {
   type Punkt = [number, number];
   type Geraet = string;
@@ -410,7 +415,7 @@ const TemperaturalarmModell = (() => {
         front: k.kontakt ? entwurf.front : { ...entwurf.front, [id]: front } } };
   }
 
-  function ausSchaltplan(id: string, plan: ReturnType<typeof Schaltplan.lesen>): Projekt {
+  function ausSchaltplan(id: string, plan: WerkstattQuellplan, geometrie: WerkstattQuellplanGeometrie): Projekt {
     const p = leer(id);
     const e = p.entwurf!;
     e.name = 'Schaltplan aus Fachzeichnen';
@@ -430,10 +435,10 @@ const TemperaturalarmModell = (() => {
       const [code, k] = eintrag;
       const bmk = bauteilId(t.bmk) ? t.bmk : nummer(k.praefix, n => Object.hasOwn(e.namen, n));
       const teilId = e.teile.some(t => t.id === bmk) ? nummer(bmk.slice(0, 16) + 'k', n => e.teile.some(t => t.id === n)) : bmk;
-      const masse = Schaltplan.teilMasse(t);
+      const masse = geometrie.teilMasse(t);
       const punkt = ort({ x: t.x + masse.w / 2, y: t.y + masse.h / 2 });
       const pins = k.nr.split(' ');
-      const originalPins = Schaltplan.anschluesseVon(t);
+      const originalPins = geometrie.anschluesseVon(t);
       const beschriftungen: Record<string, string> = {};
       for (const { nr } of originalPins) {
         const pin = t.zeichen === 'ch-schema0' ? ({ '3': '1', '4': '2' } as Record<string, string>)[nr] : nr;
