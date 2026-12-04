@@ -4253,6 +4253,8 @@ const App = (() => {
      Die Tabelle ist beides — sie beantwortet „wo war ich zuletzt" UND
      „welcher Hash ist ein Ort" (`rohHash in SONDER_START`, weiter unten). */
   const SONDER_START: Record<string, () => void> = {
+    temperaturalarm: () => Temperaturalarm.oeffne('alarm'),
+    'elektro-werkstatt': () => Temperaturalarm.oeffne(),
     dokumente: () => Bibliothek.oeffne(),
     'alle-seiten': () => (Bibliothek.alleZeigen ? Bibliothek.alleZeigen() : Bibliothek.oeffne()),
     'seiten-wissen': () => Arbeitswelt.oeffnen('uebersicht'),

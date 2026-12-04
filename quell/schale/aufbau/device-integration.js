@@ -98,7 +98,10 @@ const DeviceIntegration = (() => {
             knoepfe: [{ id: 'open', text: 'Übernehmen' }, { id: '', text: 'Abbrechen' }] });
         if (choice !== 'open')
             return;
-        if (/\.(redion|json)$/i.test(file.name)) {
+        if (/\.redion-elektro\.json$/i.test(file.name)) {
+            await Temperaturalarm.importDatei(file);
+        }
+        else if (/\.(redion|json)$/i.test(file.name)) {
             if (await App.importBackupFile(file) === 'failed')
                 throw new Error('Die Sicherung wurde nicht vollständig übernommen.');
         }

@@ -3120,6 +3120,8 @@ const App = (() => {
         return m && m[1] ? decodeURIComponent(m[1]) : '';
     };
     const SONDER_START = {
+        temperaturalarm: () => Temperaturalarm.oeffne('alarm'),
+        'elektro-werkstatt': () => Temperaturalarm.oeffne(),
         dokumente: () => Bibliothek.oeffne(),
         'alle-seiten': () => (Bibliothek.alleZeigen ? Bibliothek.alleZeigen() : Bibliothek.oeffne()),
         'seiten-wissen': () => Arbeitswelt.oeffnen('uebersicht'),

@@ -1,0 +1,428 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import test from 'node:test';
+import vm from 'node:vm';
+
+const require = createRequire(import.meta.url);
+const Stromfluss = require('../quell/bereiche/elektro/simulation.js');
+const code = fs.readFileSync(new URL('../quell/bereiche/elektro/temperaturalarm-modell.js', import.meta.url), 'utf8');
+const m = vm.runInNewContext(code + '\nTemperaturalarmModell;', { Stromfluss, structuredClone, Math, Object, Map, Set });
+
+test('10.8 · Aufgabe 2: auslösen, quittieren, Selbsthaltung und Rückstellung', () => {
+  const projekt = m.fabrik('test-10-8', 'fertig');
+  const kalt = m.rechnen(projekt, 49, false, {});
+  assert.equal(kalt.konvergiert, true, kalt.fehler);
+  assert.equal(kalt.spulen.K1, false);
+  assert.equal(kalt.werte.P1.fliesst, false);
+  assert.equal(kalt.werte.P2.fliesst, false);
+  assert.ok(Math.abs(m.spannung(projekt, kalt, 'B1:1', 'B1:2') - 24) < 0.01);
+
+  const heiss = m.rechnen(projekt, 50, false, kalt.spulen);
+  assert.equal(heiss.spulen.K1, true);
+  assert.equal(heiss.werte.P1.fliesst, true);
+  assert.equal(heiss.werte.P2.fliesst, true);
+  const strom = m.aderstroeme(projekt, heiss);
+  assert.ok(strom.get('a17') > 0);
+  assert.ok(strom.get('a1') > strom.get('a17'));
+  assert.equal(strom.get('a14'), 0);
+
+  const druck = m.rechnen(projekt, 50, true, heiss.spulen);
+  const quittiert = m.rechnen(projekt, 50, false, druck.spulen);
+  assert.equal(quittiert.spulen.K2, true);
+  assert.equal(quittiert.werte.P1.fliesst, true);
+  assert.equal(quittiert.werte.P2.fliesst, false);
+  assert.equal(m.aderstroeme(projekt, quittiert).get('a17'), 0);
+  assert.ok(m.aderstroeme(projekt, quittiert).get('a13') > 0);
+
+  const abgekuehlt = m.rechnen(projekt, 49, false, quittiert.spulen);
+  assert.equal(abgekuehlt.spulen.K2, false);
+  assert.equal(abgekuehlt.werte.P1.fliesst, false);
+  assert.equal(m.rechnen(projekt, 50, false, abgekuehlt.spulen).werte.P2.fliesst, true);
+});
+
+test('Ader abziehen und anschliessen ändert nur die betroffenen Zweige', () => {
+  const projekt = m.fabrik('test-ader', 'fertig');
+  const a = projekt.adern.find((a: { id: string }) => a.id === 'a25');
+  a.nach = null;
+  const ab = m.rechnen(projekt, 65, false, {});
+  assert.equal(ab.werte.P1.fliesst, true);
+  assert.equal(ab.werte.P2.fliesst, false);
+  assert.equal(m.aderstroeme(projekt, ab).get('a17'), 0);
+  assert.equal(m.aderstroeme(projekt, ab).get('a25'), 0);
+  a.nach = a.ziel;
+  const an = m.rechnen(projekt, 65, false, {});
+  assert.equal(an.werte.P2.fliesst, true);
+});
+
+test('Ideale Paralleldrähte haben keinen eindeutig bestimmbaren Einzelstrom', () => {
+  const projekt = m.fabrik('test-parallel', 'fertig');
+  const original = projekt.adern.find((a: { id: string }) => a.id === 'a17');
+  projekt.adern.push({ ...original, id: 'a26' });
+  const strom = m.aderstroeme(projekt, m.rechnen(projekt, 65, false, {}));
+  assert.equal(strom.get('a17'), null);
+  assert.equal(strom.get('a26'), null);
+  assert.ok(strom.get('a25') > 0);
+});
+
+test('Die Verdrahtungsübung hat Geräte und lose Adern und kann gespeichert werden', () => {
+  const projekt = m.fabrik('test-uebung', 'uebung');
+  const kopie = JSON.parse(JSON.stringify(projekt));
+  assert.equal(m.istProjekt(kopie), true);
+  assert.ok(kopie.adern.every((a: { nach: string | null }) => a.nach === null));
+  assert.equal(m.rechnen(kopie, 65, true, {}).werte.P2.fliesst, false);
+  kopie.adern[0].nach = 'ungueltig';
+  assert.equal(m.istProjekt(kopie), false);
+});
+
+test('10.8 · Aufgabe 1: Zeitrelais läuft nur bei bestromter Spule und schliesst nach 180 s', () => {
+  const modell = m.modelle.zeit;
+  const projekt = modell.fabrik('zeit-soll', 'fertig');
+  const erster = modell.schritt(projekt, 65, {}, {}, 0, 179);
+  assert.equal(erster.sekunden, 179);
+  assert.equal(erster.ergebnis.werte.P1.fliesst, true);
+  assert.equal(erster.ergebnis.werte.P2.fliesst, false);
+  const alarm = modell.schritt(projekt, 65, {}, erster.ergebnis.spulen, erster.sekunden, 1);
+  assert.equal(alarm.sekunden, 180);
+  assert.equal(alarm.ergebnis.werte.P2.fliesst, true);
+  const kalt = modell.schritt(projekt, 49, {}, alarm.ergebnis.spulen, alarm.sekunden, 1);
+  assert.equal(kalt.sekunden, 0);
+  assert.equal(kalt.ergebnis.werte.P1.fliesst, false);
+  assert.equal(kalt.ergebnis.werte.P2.fliesst, false);
+  assert.equal(modell.schritt(projekt, 65, {}, kalt.ergebnis.spulen, kalt.sekunden, 1).ergebnis.werte.P2.fliesst, false);
+  const defekt = modell.fabrik('zeit-fehler', 'fehler');
+  const ohneSpule = modell.schritt(defekt, 65, {}, {}, 0, 180);
+  assert.equal(ohneSpule.sekunden, 0);
+  assert.equal(ohneSpule.ergebnis.werte.P1.fliesst, true);
+  assert.equal(ohneSpule.ergebnis.werte.P2.fliesst, false);
+});
+
+test('10.9 · Aufgabe 3: vier getrennte Bedienungen und ein offener Lampenrückleiter', () => {
+  const modell = m.modelle.besuch;
+  const projekt = modell.fabrik('besuch-soll', 'fertig');
+  const aktiv = (p: unknown, stellungen: Record<string, number>) => {
+    const { ergebnis } = modell.schritt(p, 20, stellungen, {}, 0);
+    assert.equal(ergebnis.konvergiert, true, ergebnis.fehler);
+    return Object.entries(ergebnis.werte).filter(([id, w]) => id.startsWith('P') && (w as { fliesst: boolean }).fliesst)
+      .map(([id]) => id).sort();
+  };
+  assert.deepEqual(aktiv(projekt, {}), []);
+  assert.deepEqual(aktiv(projekt, { S1: 1 }), ['P1']);
+  assert.deepEqual(aktiv(projekt, { S2: 1 }), ['P2', 'P3']);
+  assert.deepEqual(aktiv(projekt, { S3: 1 }), ['P4', 'P5']);
+  assert.deepEqual(aktiv(projekt, { S4: 1 }), ['P6', 'P7']);
+  assert.deepEqual(aktiv(projekt, { S3: 1, S4: 1 }), ['P4', 'P5', 'P6', 'P7']);
+  const defekt = modell.fabrik('besuch-fehler', 'fehler');
+  assert.deepEqual(aktiv(defekt, { S3: 1 }), ['P4']);
+});
+
+test('10.9 · Aufgabe 4: Büro an 12 V und Werkstatt über Q1 an 230 V', () => {
+  const modell = m.modelle.ruf;
+  const projekt = modell.fabrik('ruf-soll', 'fertig');
+  const buero = modell.schritt(projekt, 20, { S1: 1 }, {}, 0).ergebnis;
+  assert.equal(buero.konvergiert, true, buero.fehler);
+  assert.ok(Math.abs(buero.werte.P2.Ubetrag - 12) < 0.01);
+  assert.equal(buero.werte.P1.fliesst, false);
+  assert.equal(buero.spulen.Q1, false);
+  const werkstatt = modell.schritt(projekt, 20, { S1: 1, S2: 1 }, {}, 0).ergebnis;
+  assert.equal(werkstatt.spulen.Q1, true);
+  assert.ok(Math.abs(werkstatt.werte.P1.Ubetrag - 230) < 0.01);
+  assert.equal(werkstatt.werte.P2.fliesst, false);
+  const adern = modell.aderstroeme(projekt, werkstatt);
+  assert.ok(adern.get('a5') > 0 && adern.get('a13') > 0);
+  const losgelassen = modell.schritt(projekt, 20, { S2: 1 }, werkstatt.spulen, 0).ergebnis;
+  assert.equal(losgelassen.werte.P1.fliesst, false);
+  const defekt = modell.fabrik('ruf-fehler', 'fehler');
+  const ohneSchuetz = modell.schritt(defekt, 20, { S1: 1, S2: 1 }, {}, 0).ergebnis;
+  assert.equal(ohneSchuetz.spulen.Q1, false);
+  assert.equal(ohneSchuetz.werte.P1.fliesst, false);
+});
+
+test('Vier Vorlagen teilen ein Speicherformat. Frühere Alarmprojekte bleiben gültig.', () => {
+  for (const code of m.codes) {
+    const modell = m.modelle[code];
+    for (const art of ['fertig', 'uebung', 'fehler']) {
+      const p = JSON.parse(JSON.stringify(modell.fabrik('vorlage-' + code, art)));
+      assert.equal(m.istProjekt(p), true);
+      assert.equal(m.aufgabeVon(p), code);
+      if (art === 'fehler') {
+        const lose = p.adern.filter((a: { nach: string | null }) => a.nach === null);
+        assert.equal(lose.length, 1);
+        assert.equal(lose[0].ziel, modell.fehler);
+        assert.equal(modell.vorlagenZiel(lose[0]), modell.fehler);
+      }
+    }
+  }
+  const alt = m.fabrik('alarm-alt', 'fertig');
+  delete alt.aufgabe;
+  assert.equal(m.istProjekt(alt), true);
+  assert.equal(m.aufgabeVon(alt), 'alarm');
+  alt.aufgabe = 'unbekannt';
+  assert.equal(m.istProjekt(alt), false);
+});
+
+function rufEntwurf() {
+  let p = m.leer('freie-uebung');
+  for (const [i, art] of ['quelle', 'taster', 'glocke'].entries()) {
+    p = m.einfuegen(p, art, null, [140 + 200 * i, 200]);
+    assert.ok(m.istProjekt(p));
+  }
+  p.adern = [
+    { id: 'a1', von: 'G1:L', nach: 'S1:3', ziel: 'S1:3' },
+    { id: 'a2', von: 'S1:4', nach: 'P1:X1', ziel: 'P1:X1' },
+    { id: 'a3', von: 'P1:X2', nach: 'G1:N', ziel: 'G1:N' }
+  ];
+  return p;
+}
+
+test('Eigene Rufanlage: frei verdrahtet, Drehung verschiebt Klemmen und Abzweig erhält den Strom', () => {
+  let projekt = rufEntwurf();
+  const initial = m.fuerProjekt(projekt);
+  assert.deepEqual(Array.from(initial.pinKoordinaten('S1:3')), [340, 170]);
+  projekt.entwurf.teile[1].drehung = 90;
+  const nachDrehung = m.fuerProjekt(projekt);
+  assert.deepEqual(Array.from(nachDrehung.pinKoordinaten('S1:3')), [370, 200]);
+  assert.equal(nachDrehung.takt(projekt, 20, {}, {}, {}).ergebnis.werte.P1.fliesst, false);
+  const aktiv = nachDrehung.takt(projekt, 20, { S1: 1 }, {}, {}).ergebnis;
+  assert.equal(aktiv.werte.P1.fliesst, true);
+  assert.ok(Math.abs(nachDrehung.spannung(projekt, aktiv, 'P1:X1', 'P1:X2') - 24) < 0.01);
+  projekt = m.abzweigen(projekt, [220, 185], 'a1').projekt;
+  assert.equal(projekt.adern.length, 4);
+  const modell = m.fuerProjekt(projekt);
+  const result = modell.takt(projekt, 20, { S1: 1 }, {}, {}).ergebnis;
+  const stroeme = modell.aderstroeme(projekt, result);
+  assert.ok(stroeme.get('a1') > 0);
+  assert.ok(Math.abs(stroeme.get('a1') - stroeme.get('a4')) < 1e-8);
+  const ohneTaster = m.entfernen(projekt, 'S1', false);
+  assert.equal(ohneTaster.adern.length, 2);
+  assert.ok(m.istProjekt(ohneTaster));
+});
+
+test('Eigene Lernaufgabe prüft ihren Soll-Zustand und bewahrt Muster und Start unabhängig', () => {
+  const vorlage = rufEntwurf();
+  vorlage.entwurf.auftrag = {
+    text: 'Schliesse die Glocke an. Beim Drücken des Tasters muss sie ertönen.',
+    muster: structuredClone(vorlage.adern),
+    start: vorlage.adern.map((a: { id: string }) => a.id === 'a2' ? { ...a, nach: null, abgezogen: true } : a),
+    prueffall: { signal: 'P1', aktiv: true, temperatur: 20, sekunden: 0, stellungen: { S1: 1 } }
+  };
+  const lernkopie = m.lernkopie('lernkopie-1', vorlage);
+  assert.ok(m.istProjekt(lernkopie));
+  assert.equal(m.pruefen(lernkopie).bestanden, false);
+  assert.equal(m.fuerProjekt(lernkopie).vorlagenZiel(lernkopie.adern[1]), 'P1:X1');
+  lernkopie.adern[1].nach = 'P1:X1';
+  assert.equal(m.pruefen(lernkopie).bestanden, true);
+  assert.equal(vorlage.entwurf.auftrag.start[1].nach, null);
+  assert.equal(vorlage.entwurf.auftrag.muster[1].nach, 'P1:X1');
+  assert.ok(m.istProjekt(vorlage));
+  const importiert = m.importieren(m.exportieren(lernkopie), 'importierte-kopie');
+  assert.ok(m.istProjekt(importiert));
+  assert.equal(m.pruefen(importiert).bestanden, true);
+  assert.notEqual(importiert.id, lernkopie.id);
+  assert.equal(m.importieren(m.exportieren(lernkopie).replace('"version": 1', '"version": 2'), 'neue-version'), null);
+  const beschaedigt = JSON.parse(m.exportieren(lernkopie));
+  beschaedigt.projekt.adern[1].nach = 'F1:fehlt';
+  assert.equal(m.importieren(JSON.stringify(beschaedigt), 'ungueltig'), null);
+});
+
+test('Bearbeitbare Kopien der Lehrmittelvorlagen behalten Geräte-IDs und Rechenverhalten', () => {
+  for (const code of m.codes) {
+    const lehrmittel = m.modelle[code];
+    const original = lehrmittel.fabrik('original-' + code, 'fertig');
+    const kopie = m.kopie('kopie-' + code, original, original.orte);
+    assert.ok(m.istProjekt(kopie), code);
+    assert.equal(m.aufgabeVon(kopie), 'eigen');
+    const stellung = { S1: 1, S2: 1, S3: 1, S4: 1 };
+    const vor = lehrmittel.takt(original, 60, stellung, {}, {}, 180).ergebnis;
+    const nach = m.fuerProjekt(kopie).takt(kopie, 60, stellung, {}, {}, 180).ergebnis;
+    assert.equal(nach.ok, true);
+    for (const id of Object.keys(vor.werte)) assert.equal(nach.werte[id].fliesst, vor.werte[id].fliesst, code + ':' + id);
+    kopie.adern[0].nach = null;
+    assert.notEqual(original.adern[0].nach, null);
+  }
+});
+
+test('Zwei frei verdrahtete Zeitrelais schalten ihre eigenen Kontakte mit getrennten Verzögerungen', () => {
+  let p = m.leer('zwei-zeitrelais');
+  for (const [index, [art, relay]] of [
+    ['quelle', null], ['zeitrelais', null], ['zeitrelais', null], ['schliesser', 'K1'],
+    ['schliesser', 'K2'], ['lampe', null], ['horn', null]
+  ].entries()) p = m.einfuegen(p, art, relay, [80 + index * 100, 250]);
+  assert.ok(m.istProjekt(p));
+  p.entwurf.teile.find((t: { id: string }) => t.id === 'K1').werte.dauer = 5;
+  p.entwurf.teile.find((t: { id: string }) => t.id === 'K2').werte.dauer = 10;
+  p.adern = [['G1:L', 'K1:A1'], ['G1:L', 'K2:A1'], ['K1:A2', 'G1:N'], ['K2:A2', 'G1:N'],
+    ['G1:L', 'K1k1:13'], ['K1k1:14', 'P1:X1'], ['P1:X2', 'G1:N'],
+    ['G1:L', 'K2k1:13'], ['K2k1:14', 'P2:X1'], ['P2:X2', 'G1:N']]
+    .map(([von, nach], i) => ({ id: 'a' + (i + 1), von, nach, ziel: nach }));
+  const modell = m.fuerProjekt(p);
+  const zuerst = modell.takt(p, 20, {}, {}, {}, 5);
+  assert.equal(zuerst.ergebnis.werte.P1.fliesst, true);
+  assert.equal(zuerst.ergebnis.werte.P2.fliesst, false);
+  const danach = modell.takt(p, 20, {}, zuerst.ergebnis.spulen, zuerst.uhren, 5);
+  assert.equal(danach.ergebnis.werte.P2.fliesst, true);
+});
+
+test('Wegpunkte und Zeichenplan bleiben beim Export erhalten und Kreuzungen verdrahten nichts', () => {
+  const p = m.beispiel('wege', 'motor');
+  p.adern[0].wegpunkte = [[120, 180], [480, 180]];
+  p.entwurf.plan = { marken: [{ id: 'z1', art: 'wand', von: [120, 180], nach: [480, 180] }] };
+  const kopie = m.importieren(m.exportieren(p), 'wege-import');
+  assert.ok(kopie);
+  assert.equal(JSON.stringify(kopie.adern[0].wegpunkte), JSON.stringify(p.adern[0].wegpunkte));
+  assert.equal(JSON.stringify(kopie.entwurf.plan), JSON.stringify(p.entwurf.plan));
+  const weg = m.orthogonal([0, 0], [60, 60], [[40, 30]]);
+  assert.ok(weg.slice(1).every((punkt: number[], i: number) => punkt[0] === weg[i][0] || punkt[1] === weg[i][1]));
+  assert.equal(m.kreuzungen([[0, 35], [70, 35]], [[30, 0], [30, 70]]).length, 1);
+  assert.equal(m.kreuzungen([[0, 35], [30, 35]], [[30, 0], [30, 70]]).length, 0);
+  assert.ok(m.pruefen(kopie).bestanden);
+});
+
+test('Stromstoss, Treppenhausautomat und Schütz erfüllen alle vorbereiteten Prüffälle', () => {
+  for (const art of ['treppe', 'stoss', 'motor']) {
+    const p = m.beispiel('beispiel-' + art, art);
+    assert.ok(m.istProjekt(p), art);
+    const ergebnis = m.pruefen(p);
+    assert.equal(ergebnis.ergebnisse.length, 3);
+    assert.equal(ergebnis.bestanden, true, JSON.stringify(ergebnis.ergebnisse));
+    const lernkopie = m.lernkopie('lern-' + art, p);
+    assert.ok(m.istProjekt(lernkopie), art);
+    assert.equal(m.pruefen(lernkopie).bestanden, false);
+    assert.ok(p.adern.every((a: { nach: string | null }) => a.nach));
+  }
+  const p = m.beispiel('zeit-nachlauf', 'treppe');
+  const ma = m.fuerProjekt(p);
+  const gedrueckt = ma.takt(p, 20, { S1: 1 }, {}, {});
+  const wartet = ma.takt(p, 20, {}, gedrueckt.ergebnis.spulen, gedrueckt.uhren, 29);
+  assert.equal(wartet.ergebnis.werte.P1.fliesst, true);
+  assert.equal(wartet.uhren.K1, 1);
+  const abgelaufen = ma.takt(p, 20, {}, wartet.ergebnis.spulen, wartet.uhren, 1);
+  assert.equal(abgelaufen.ergebnis.werte.P1.fliesst, false);
+});
+
+test('Durchgang, Unterbrechungsdiagnose und das Amperemeter verwenden die echte Verdrahtung', () => {
+  const p = m.beispiel('messungen', 'motor');
+  const ma = m.fuerProjekt(p);
+  const aus = ma.takt(p, 20, {}, {}, {}, 0, false).ergebnis;
+  assert.equal(ma.spannung(p, aus, 'G1:L', 'G1:N'), 0);
+  assert.equal(ma.durchgang(p, aus, 'G1:N', 'M1:U2'), true);
+  assert.equal(ma.durchgang(p, aus, 'G1:L', 'M1:U1'), false);
+  const fehler = structuredClone(p);
+  const ader = fehler.adern.find((a: { nach: string }) => a.nach === 'M1:U1');
+  ader.nach = null;
+  const unterbrochen = ma.takt(fehler, 20, { S1: 1 }, {}, {}).ergebnis;
+  assert.equal(ma.diagnose(fehler, unterbrochen, ma.pinTeile.get('M1:U1')).offen.id, ader.id);
+  const gemessen = m.amperemeterEinsetzen(p, p.adern.find((a: { nach: string }) => a.nach === 'M1:U1'), [650, 260]);
+  assert.ok(m.istProjekt(gemessen));
+  const mo = m.fuerProjekt(gemessen);
+  const e = mo.takt(gemessen, 20, { S1: 1 }, {}, {}).ergebnis;
+  assert.ok(e.ok, e.fehler);
+  assert.ok(Math.abs(e.werte.A1.Ibetrag - 24 / 66) < 0.01);
+});
+
+test('Eine Reihenklemme leitet den Strom durch beide Anschlussadern', () => {
+  const p = m.einfuegen(m.beispiel('klemmen', 'motor'), 'reihenklemme', null, [500, 350]);
+  const ader = p.adern.find((a: { von: string }) => a.von === 'M1:U2');
+  const nach = ader.nach;
+  ader.nach = ader.ziel = 'X1:1';
+  p.adern.push({ id: m.naechsteAder(p), von: 'X1:2', nach, ziel: nach });
+  assert.ok(m.istProjekt(p));
+  const mo = m.fuerProjekt(p);
+  const e = mo.takt(p, 20, { S1: 1 }, {}, {}).ergebnis;
+  assert.ok(e.werte.M1.fliesst, e.fehler);
+  const stroeme = mo.aderstroeme(p, e);
+  assert.ok(Math.abs(stroeme.get(ader.id) - 24 / 66) < 0.01);
+  assert.ok(Math.abs(stroeme.get(p.adern.at(-1).id) - 24 / 66) < 0.01);
+});
+
+test('Lehrmittel 15.1: Stern und Dreieck werden aus den einzelnen Adern berechnet', () => {
+  for (const [art, spannung, strom] of [['stern', 230, 230 / 60], ['dreieck', Math.sqrt(3) * 230, 3 * 230 / 60]] as const) {
+    const p = m.beispiel(art, art);
+    assert.equal(m.istProjekt(p), true);
+    const modell = m.fuerProjekt(p);
+    const stand = modell.takt(p, 20, {}, {}, {});
+    assert.equal(stand.ergebnis.ok, true, stand.ergebnis.fehler);
+    const motor = modell.motorwerte(p, stand.ergebnis, modell.teile.find((t: { id: string }) => t.id === 'M1'));
+    assert.equal(motor.art.toLowerCase(), art);
+    assert.equal(motor.fehlt, undefined);
+    assert.ok(motor.wicklungen.every((w: { volt: number }) => Math.abs(w.volt - spannung) < 0.1));
+    const stroeme = modell.aderstroeme(p, stand.ergebnis);
+    assert.ok(['a1','a2','a3'].every(id => Math.abs(stroeme.get(id) - strom) < 0.01));
+    assert.equal(stroeme.get('a4'), 0);
+    assert.ok(m.pruefen(p).bestanden);
+    const lernkopie = m.lernkopie('lernen', p);
+    assert.equal(lernkopie.adern.length, 4);
+    assert.equal(m.pruefen(lernkopie).bestanden, false);
+    const aus = modell.takt(p, 20, {}, {}, {}, 0, false);
+    assert.equal(modell.spannung(p, aus.ergebnis, 'G1:L1', 'G1:L2'), 0);
+  }
+});
+
+test('Verteilung löst Sicherung und FI/RCD durch verschiedene simulierte Messwerte aus', () => {
+  const p = m.beispiel('verteilung', 'verteilung');
+  assert.ok(m.istProjekt(p));
+  const modell = m.fuerProjekt(p);
+  const gesund = modell.takt(p, 20, {}, {}, {});
+  assert.equal(gesund.ergebnis.ok, true, gesund.ergebnis.fehler);
+  assert.equal(gesund.ergebnis.werte.P1.fliesst, true);
+  assert.equal(Object.keys(gesund.schutz).length, 0);
+  const ueberlast = modell.takt(p, 20, { S1: 1 }, {}, {});
+  assert.equal(ueberlast.schutz.F2.art, 'Überstrom');
+  assert.ok(ueberlast.schutz.F2.ampere > 10);
+  assert.equal(ueberlast.schutz.F1, undefined);
+  const bleibtAus = modell.takt(p, 20, {}, {}, {}, 0, true, ueberlast.schutz);
+  assert.equal(bleibtAus.ergebnis.werte.P1.fliesst, false);
+  const fehlerstrom = modell.takt(p, 20, { S2: 1 }, {}, {});
+  assert.equal(fehlerstrom.schutz.F1.art, 'Fehlerstrom');
+  assert.ok(Math.abs(fehlerstrom.schutz.F1.ampere - 230 / 3300) < 0.001);
+  assert.equal(fehlerstrom.schutz.F2, undefined);
+  assert.equal(fehlerstrom.ergebnis.werte.P1.fliesst, false);
+});
+
+test('Geführte Fehlersuche trennt genau die ausgewählte Ader und speichert echte Messungen', () => {
+  const vorlage = m.beispiel('stern', 'stern');
+  let p = m.diagnoseKopie('fehlersuche', vorlage);
+  assert.ok(m.istProjekt(p));
+  assert.equal(p.adern[1].nach, 'M1:V1');
+  const modell = m.fuerProjekt(p);
+  const live = modell.takt(p, 20, {}, {}, {});
+  const motor = modell.motorwerte(p, live.ergebnis, modell.teile.find((t: { id: string }) => t.id === 'M1'));
+  assert.equal(motor.fehlt.phase, 'L2');
+  assert.equal(modell.aderstroeme(p, live.ergebnis).get('a2'), 0);
+  const u = modell.spannung(p, live.ergebnis, 'G1:L1', 'G1:L2');
+  assert.ok(Math.abs(u - Math.sqrt(3) * 230) < 0.1);
+  assert.equal(m.diagnoseMessung(p, 'messen', 'G1:L1', 'G1:L3', u), null);
+  p = m.diagnoseMessung(p, 'messen', 'G1:L2', 'G1:L1', u);
+  const aus = modell.takt(p, 20, {}, {}, {}, 0, false);
+  const durchgang = modell.durchgang(p, aus.ergebnis, 'G1:L2', 'M1:V1');
+  assert.equal(durchgang, false);
+  p = m.diagnoseMessung(p, 'durchgang', 'G1:L2', 'M1:V1', durchgang);
+  p.entwurf.diagnoseStand.vermutung = 'a2';
+  const importiert = m.importieren(m.exportieren(p), 'protokoll');
+  assert.ok(importiert);
+  assert.equal(importiert.entwurf.diagnoseStand.messungen.length, 2);
+  assert.equal(importiert.entwurf.diagnoseStand.vermutung, 'a2');
+  assert.equal(vorlage.entwurf.diagnoseStand, undefined);
+});
+
+test('Eigenes Gerät erhält stabile Anschluss-IDs, Massstab und Materialliste über die Projektdatei', () => {
+  let p = m.einfuegen(m.leer('kalibrieren'), 'quelle', null, [110, 100]);
+  const g = { id: 'custom-k1', name: 'Eigener Lastwiderstand', symbol: 'RL', basis: 'widerstand', klemmen: ['E', 'A'], widerstand: 48 };
+  assert.ok(m.istEigenesGeraet(g));
+  assert.equal(m.istEigenesGeraet({ ...g, bild: 'data:image/svg+xml;base64,AAAA' }), false);
+  p = m.eigenesGeraetEinsetzen(p, g, [260, 100]);
+  p.adern = [{ id: 'a1', von: 'G1:L', nach: 'R1:1', ziel: 'R1:1' }, { id: 'a2', von: 'R1:2', nach: 'G1:N', ziel: 'G1:N' }];
+  p.kabel = [{ von: 'G1', nach: 'R1', punkte: [[110, 200], [260, 200]] }];
+  p.entwurf.plan = { marken: [], kalibrierung: { von: [100,100], nach: [200,100], meter: 4 } };
+  const i = m.importieren(m.exportieren(p), 'kalibrierter-import');
+  assert.ok(i);
+  const modell = m.fuerProjekt(i);
+  assert.equal(modell.pinNamen('R1:1'), 'R1:E');
+  const live = modell.takt(i, 20, {}, {}, {});
+  assert.ok(Math.abs(live.ergebnis.werte.R1.Ibetrag - 0.5) < 0.001);
+  assert.equal(m.materialliste(i).kabel[0].meter, 14);
+  assert.ok(m.materialliste(i).geraete.some(([name,n]: [string,number]) => name === g.name && n === 1));
+  const kaputt = structuredClone(i);
+  kaputt.entwurf.plan.kalibrierung.nach = kaputt.entwurf.plan.kalibrierung.von;
+  assert.equal(m.istProjekt(kaputt), false);
+});

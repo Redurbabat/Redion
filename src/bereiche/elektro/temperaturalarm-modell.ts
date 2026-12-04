@@ -1,0 +1,1059 @@
+const TemperaturalarmModell = (() => {
+  type Punkt = [number, number];
+  type Geraet = string;
+  type Aufgabe = 'zeit' | 'alarm' | 'besuch' | 'ruf';
+  type Bedienung = { id: string; name: string; art: 'taster' | 'schalter' | 'wahl' };
+  type Signal = { id: string; name: string; art: 'relais' | 'lampe' | 'hupe' | 'summer' | 'glocke' | 'motor' };
+  type Ader = { id: string; von: string; nach: string | null; ziel: string; abgezogen?: boolean; wegpunkte?: Punkt[] };
+  type Kabelweg = { von: Geraet; nach: Geraet; punkte: Punkt[]; typ?: string };
+  type Projekt = { id: string; aufgabe?: VorlageCode; entwurf?: Entwurf; art: 'fertig' | 'uebung' | 'fehler'; adern: Ader[]; orte: Record<Geraet, Punkt>; kabel: Kabelweg[] };
+  type Teil = { id: string; bmk: Geraet; zeichen: string; klemmen: string[]; punkt: Punkt; werte?: Record<string, number>; drehung?: number; katalog?: KatalogId; beschriftungen?: Record<string, string>; eigen?: EigenesGeraet };
+  type Vorlage = {
+    titel: string; kapitel: string; beschreibung: string; spannungen: string; temperatur: boolean;
+    zeit?: { bmk: string; dauer: number }; zeitRelais?: Record<string, number>; muster?: Ader[]; geraete: Record<Geraet, string>; teile: Teil[];
+    knoten: Record<string, Punkt>; orte: Record<Geraet, Punkt>; kabel: Kabelweg[]; adern: Array<[string, string]>;
+    raeume: string[]; bedienung: Bedienung[]; signale: Signal[]; fehler: string;
+  };
+  const quelle = 'T1';
+  const grenze = 50;
+  const schwelle = 1e-6;
+  const geraete: Record<Geraet, string> = {
+    T1: 'Steuertransformator', B1: 'Temperaturkontakt', K1: 'Alarmrelais',
+    K2: 'Quittierrelais', S1: 'Quittiertaster', P1: 'Signallampe', P2: 'Hupe'
+  };
+  const teile: Teil[] = [
+    { id: quelle, bmk: 'T1', zeichen: 'wechselspannung', klemmen: ['L', 'N'], punkt: [74, 249], werte: { U: 24 } },
+    { id: 'B1', bmk: 'B1', zeichen: 'temperaturfuehler', klemmen: ['1', '2'], punkt: [215, 121] },
+    { id: 'K1s', bmk: 'K1', zeichen: 'spule', klemmen: ['A1', 'A2'], punkt: [215, 378], werte: { Un: 24 } },
+    { id: 'K1k', bmk: 'K1', zeichen: 'schuetz-schliesser', klemmen: ['13', '14'], punkt: [345, 121] },
+    { id: 'S1', bmk: 'S1', zeichen: 'taster-schliesser', klemmen: ['3', '4'], punkt: [345, 251] },
+    { id: 'K2h', bmk: 'K2', zeichen: 'schuetz-schliesser', klemmen: ['13', '14'], punkt: [469, 251] },
+    { id: 'K2s', bmk: 'K2', zeichen: 'spule', klemmen: ['A1', 'A2'], punkt: [345, 378], werte: { Un: 24 } },
+    { id: 'P1', bmk: 'P1', zeichen: 'lampe', klemmen: ['X1', 'X2'], punkt: [615, 378], werte: { Un: 24 } },
+    { id: 'K2o', bmk: 'K2', zeichen: 'schuetz-oeffner', klemmen: ['21', '22'], punkt: [753, 251] },
+    { id: 'P2', bmk: 'P2', zeichen: 'hupe', klemmen: ['X1', 'X2'], punkt: [753, 378], werte: { Un: 24 } }
+  ];
+  const knoten: Record<string, Punkt> = {
+    J1: [215, 57], J2: [345, 57], J3: [345, 190], J4: [469, 190], J5: [615, 190],
+    J6: [753, 190], J7: [345, 310], J8: [215, 447], J9: [345, 447], J10: [615, 447], J11: [753, 447]
+  };
+  const ortVorgabe: Record<Geraet, Punkt> = {
+    T1: [112, 328], B1: [498, 128], K1: [224, 328], K2: [334, 328],
+    S1: [334, 225], P1: [636, 118], P2: [669, 239]
+  };
+  const kabelVorgabe: Kabelweg[] = [
+    { von: 'T1', nach: 'B1', punkte: [[112, 400], [498, 400]] },
+    { von: 'T1', nach: 'S1', punkte: [[112, 270]] },
+    { von: 'T1', nach: 'P1', punkte: [[112, 70], [636, 70]] },
+    { von: 'T1', nach: 'P2', punkte: [[112, 60], [669, 60]] }
+  ];
+  const vorgabe: Array<[string, string]> = [
+    ['T1:L', 'J1'], ['J1', 'J2'], ['J1', 'B1:1'], ['J2', 'K1k:13'], ['B1:2', 'K1s:A1'],
+    ['K1k:14', 'J3'], ['J3', 'J4'], ['J4', 'J5'], ['J5', 'J6'],
+    ['J3', 'S1:3'], ['J4', 'K2h:13'], ['S1:4', 'J7'], ['K2h:14', 'J7'], ['J7', 'K2s:A1'],
+    ['J5', 'P1:X1'], ['J6', 'K2o:21'], ['K2o:22', 'P2:X1'],
+    ['T1:N', 'J8'], ['J8', 'J9'], ['J9', 'J10'], ['J10', 'J11'],
+    ['J8', 'K1s:A2'], ['J9', 'K2s:A2'], ['J10', 'P1:X2'], ['J11', 'P2:X2']
+  ];
+
+  const aus = (id: string, name: string, art: Bedienung['art'] = 'taster'): Bedienung => ({ id, name, art });
+  const melder = (id: string, name: string, art: Signal['art']): Signal => ({ id, name, art });
+  const teil = (id: string, zeichen: string, pin: string, punkt: Punkt, bmk = id, werte?: Record<string, number>): Teil =>
+    ({ id, bmk, zeichen, klemmen: pin.split(' '), punkt, ...(werte ? { werte } : {}) });
+  const trafoAusgang = (u: number) => teil('T1', 'wechselspannung', 'L N', [74, 249], 'T1', { U: u });
+  const last = (id: string, zeichen: string, punkt: Punkt, Un: number) => teil(id, zeichen, 'X1 X2', punkt, id, { Un });
+  const spule = (id: string, bmk: string, punkt: Punkt, Un: number, zeichen = 'spule') =>
+    teil(id, zeichen, 'A1 A2', punkt, bmk, { Un });
+
+  const alarm: Vorlage = {
+    titel: 'Temperaturalarm', kapitel: '10.8 · Aufgabe 2',
+    beschreibung: 'Schwachstromanlage mit Alarmquittierung · 24 V~ Steuerkreis', spannungen: '24 V~ · Steuerstromkreis',
+    temperatur: true, geraete, teile, knoten, orte: ortVorgabe, kabel: kabelVorgabe, adern: vorgabe,
+    raeume: ['Technikraum', 'Arbeitsraum'], bedienung: [aus('S1', 'S1 · Quittieren')],
+    signale: [melder('K1', 'K1', 'relais'), melder('K2', 'K2', 'relais'), melder('P1', 'P1', 'lampe'), melder('P2', 'P2', 'hupe')],
+    fehler: 'P2:X2'
+  };
+  const zeit: Vorlage = {
+    titel: 'Temperaturüberwachung mit Zeitverzögerung', kapitel: '10.8 · Aufgabe 1',
+    beschreibung: 'Lampe bei Übertemperatur · Hupe nach drei Minuten · 24 V~',
+    spannungen: '24 V~ · Steuerstromkreis', temperatur: true, zeit: { bmk: 'K2T', dauer: 180 },
+    geraete: { T1: 'Steuertransformator', B1: 'Temperaturkontakt', K1: 'Alarmrelais', K2T: 'Zeitrelais', P1: 'Signallampe', P2: 'Hupe' },
+    teile: [
+      trafoAusgang(24), teil('B1', 'temperaturfuehler', '1 2', [215, 121]),
+      spule('K1s', 'K1', [215, 378], 24), spule('K2Ts', 'K2T', [345, 378], 24, 'spule-anzugsverzoegert'),
+      teil('K1k', 'schuetz-schliesser', '13 14', [615, 121], 'K1'), teil('K2Tk', 'schuetz-schliesser', '13 14', [753, 251], 'K2T'),
+      last('P1', 'lampe', [615, 378], 24), last('P2', 'hupe', [753, 378], 24)
+    ],
+    knoten: { J1: [215, 57], J2: [615, 57], J3: [215, 190], J4: [615, 190],
+      J5: [215, 447], J6: [345, 447], J7: [615, 447], J8: [753, 447] },
+    orte: { T1: [112, 328], B1: [498, 128], K1: [224, 328], K2T: [334, 328], P1: [636, 118], P2: [669, 239] },
+    kabel: kabelVorgabe.filter(k => k.nach !== 'S1'), raeume: ['Technikraum', 'Arbeitsraum'],
+    adern: [
+      ['T1:L', 'J1'], ['J1', 'J2'], ['J1', 'B1:1'], ['J2', 'K1k:13'], ['B1:2', 'J3'], ['J3', 'K1s:A1'],
+      ['J3', 'K2Ts:A1'], ['K1k:14', 'J4'], ['J4', 'P1:X1'], ['J4', 'K2Tk:13'], ['K2Tk:14', 'P2:X1'],
+      ['T1:N', 'J5'], ['J5', 'J6'], ['J6', 'J7'], ['J7', 'J8'],
+      ['J5', 'K1s:A2'], ['J6', 'K2Ts:A2'], ['J7', 'P1:X2'], ['J8', 'P2:X2']
+    ],
+    bedienung: [], fehler: 'K2Ts:A1',
+    signale: [melder('K1', 'K1', 'relais'), melder('K2T', 'K2T', 'relais'), melder('P1', 'P1', 'lampe'), melder('P2', 'P2', 'hupe')]
+  };
+  const besuch: Vorlage = {
+    titel: 'Büro-Besuchsanzeige', kapitel: '10.9 · Aufgabe 3',
+    beschreibung: 'Anmelden, Eintreten, Warten und Besetzt · 12 V~', spannungen: '12 V~ · Schwachstromanlage',
+    raeume: ['Büro', 'Korridor'], temperatur: false,
+    geraete: { T1: 'Steuertransformator', S1: 'Anmelden', S2: 'Eintreten', S3: 'Warten', S4: 'Besetzt',
+      P1: 'Summer Büro', P2: 'Summer Korridor', P3: 'Eintreten Korridor', P4: 'Warten Büro',
+      P5: 'Warten Korridor', P6: 'Besetzt Büro', P7: 'Besetzt Korridor' },
+    teile: [
+      trafoAusgang(12), teil('S1', 'taster-schliesser', '3 4', [160, 378]), last('P1', 'klingel', [160, 250], 12),
+      teil('S2', 'taster-schliesser', '3 4', [284, 121]),
+      last('P2', 'klingel', [260, 378], 12), last('P3', 'lampe', [354, 378], 12),
+      teil('S3', 'ausschalter', '1 2', [455, 121]), last('P4', 'lampe', [440, 378], 12), last('P5', 'lampe', [530, 378], 12),
+      teil('S4', 'ausschalter', '1 2', [650, 121]), last('P6', 'lampe', [627, 378], 12), last('P7', 'lampe', [725, 378], 12)
+    ],
+    knoten: {
+      J1: [160, 57], J2: [284, 57], J3: [455, 57], J4: [650, 57],
+      J5: [284, 188], J6: [455, 188], J7: [650, 188],
+      J8: [160, 447], J9: [260, 447], J10: [354, 447], J11: [440, 447], J12: [530, 447], J13: [627, 447], J14: [725, 447]
+    },
+    adern: [
+      ['T1:L','J1'], ['J1','J2'], ['J2','J3'], ['J3','J4'],
+      ['J1','P1:X1'], ['P1:X2','S1:3'],
+      ['J2','S2:3'], ['S2:4','J5'], ['J5','P2:X1'], ['J5','P3:X1'],
+      ['J3','S3:1'], ['S3:2','J6'], ['J6','P4:X1'], ['J6','P5:X1'],
+      ['J4','S4:1'], ['S4:2','J7'], ['J7','P6:X1'], ['J7','P7:X1'],
+      ['T1:N','J8'], ['J8','J9'], ['J9','J10'], ['J10','J11'], ['J11','J12'], ['J12','J13'], ['J13','J14'],
+      ['J8','S1:4'], ['J9','P2:X2'], ['J10','P3:X2'], ['J11','P4:X2'], ['J12','P5:X2'], ['J13','P6:X2'], ['J14','P7:X2']
+    ],
+    orte: { T1: [110, 375], S1: [710, 348], S2: [115, 191], S3: [115, 252], S4: [115, 315],
+      P1: [260, 105], P2: [530, 105], P3: [665, 168], P4: [260, 250], P5: [665, 225],
+      P6: [260, 315], P7: [665, 282] },
+    kabel: [{ von: 'S2', nach: 'P3', punkte: [[370, 191], [470, 191]] },
+      { von: 'S3', nach: 'P5', punkte: [[370, 220], [470, 220]] },
+      { von: 'S4', nach: 'P7', punkte: [[370, 244], [470, 244]] }],
+    bedienung: [aus('S1','Anmelden'), aus('S2','Eintreten'), aus('S3','Warten','schalter'), aus('S4','Besetzt','schalter')],
+    signale: [melder('P1','Summer Büro','summer'), melder('P2','Summer Korridor','summer'), melder('P3','Eintreten · Korridor','lampe'),
+      melder('P4','Warten · Büro','lampe'), melder('P5','Warten · Korridor','lampe'),
+      melder('P6','Besetzt · Büro','lampe'), melder('P7','Besetzt · Korridor','lampe')],
+    fehler: 'P5:X2'
+  };
+  const ruf: Vorlage = {
+    titel: 'Rufanlage Büro und Werkstatt', kapitel: '10.9 · Aufgabe 4',
+    beschreibung: 'S2 wählt das Rufziel · 12 V~ im Büro · 230 V~ in der Werkstatt', spannungen: '230 V~ Primärkreis · 12 V~ Steuerkreis',
+    raeume: ['Verteilung', 'Werkstatt', 'Büro / Eingang'], temperatur: false,
+    geraete: { G1: '230-V-Netz', T1: 'Transformator', Q1: 'Schütz', S1: 'Ruftaster', S2: 'Rufziel', P1: 'Horn Werkstatt', P2: 'Glocke Büro' },
+    teile: [
+      teil('G1','wechselspannung','L N',[55,250],'G1',{U:230}),
+      teil('T1','transformator','1U 1V 2U 2V',[234,249],'T1',{ue:230/12}),
+      teil('Q1k','schuetz-hauptkontakt','1 2',[153,120],'Q1'), last('P1','hupe',[153,376],230),
+      spule('Q1s','Q1',[446,120],12), last('P2','klingel',[608,120],12),
+      teil('S2','ch-schema3','3 1 2',[528,252]), teil('S1','taster-schliesser','3 4',[528,374])
+    ],
+    knoten: { J1: [55,57], J2: [153,57], J3: [55,446], J4: [153,446], J5: [309,56], J6: [446,56], J7: [608,56], J8: [309,447] },
+    adern: [
+      ['G1:L','J1'], ['J1','J2'], ['J2','Q1k:1'], ['J2','T1:1U'], ['Q1k:2','P1:X1'],
+      ['G1:N','J3'], ['J3','J4'], ['J4','P1:X2'], ['J4','T1:1V'],
+      ['T1:2U','J5'], ['J5','J6'], ['J6','J7'], ['J6','Q1s:A1'], ['J7','P2:X1'],
+      ['Q1s:A2','S2:2'], ['P2:X2','S2:1'], ['S2:3','S1:3'], ['S1:4','J8'], ['J8','T1:2V']
+    ],
+    orte: { G1: [100,115], T1: [128,225], Q1: [148,334], P1: [416,202], P2: [666,150], S2: [682,254], S1: [667,366] },
+    kabel: [{ von:'G1', nach:'P1', punkte:[[100,74],[416,74]] },
+      { von:'T1', nach:'P2', punkte:[[128,99],[666,99]] }, { von:'P2', nach:'S1', punkte:[] }],
+    bedienung: [aus('S2','Rufziel','wahl'), aus('S1','S1 · Rufen')],
+    signale: [melder('Q1','Q1','relais'), melder('P1','Werkstatthorn','hupe'), melder('P2','Büroglocke','glocke')],
+    fehler: 'Q1s:A1'
+  };
+
+  type VorlageCode = Aufgabe | 'eigen';
+  type Entwurf = {
+    name: string;
+    teile: Teil[];
+    namen: Record<string, string>;
+    knoten: Record<string, Punkt>;
+    front: Record<string, Punkt>;
+    raeume: string[];
+    plan?: Zeichenplan;
+    auftrag?: Arbeitsauftrag;
+    lernkopie?: boolean;
+    diagnoseStand?: DiagnoseStand;
+  };
+  type PlanMarke = {
+    id: string; art: 'wand' | 'tuer' | 'mass' | 'schiene' | 'kanal'; von: Punkt; nach: Punkt; text?: string; automatisch?: boolean;
+  };
+  type Kalibrierung = { von: Punkt; nach: Punkt; meter: number };
+  type Zeichenplan = { marken: PlanMarke[]; hintergrund?: string; kalibrierung?: Kalibrierung };
+  type EigenesGeraet = {
+    id: string; name: string; basis: EigenBasis; symbol: string; klemmen: string[]; form?: 'kasten' | 'kreis' | 'schaltzeichen';
+    widerstand?: number; bild?: string;
+  };
+  type Messauftrag = { art: 'messen' | 'durchgang'; von: string; nach: string; hinweis: string };
+  type Fehlersuche = { ader: string; schritte: Messauftrag[]; adern?: Ader[]; text?: string };
+  type DiagnoseStand = { messungen: (number | boolean)[]; vermutung?: string };
+  type Schutzstand = Record<string, { art: 'Fehlerstrom' | 'Überstrom'; ampere: number }>;
+
+  const linienlaenge = (punkte: Punkt[]): number => punkte.slice(1).reduce((summe, [x,y], i) =>
+    summe + Math.hypot(x - punkte[i]![0], y - punkte[i]![1]), 0);
+  const meterProEinheit = (p: Projekt): number | null => {
+    const k = p.entwurf?.plan?.kalibrierung;
+    return k ? k.meter / linienlaenge([k.von, k.nach]) : null;
+  };
+  const kabellaenge = (p: Projekt, k: Kabelweg): number | null => {
+    const massstab = meterProEinheit(p);
+    return massstab === null ? null : massstab * linienlaenge([p.orte[k.von]!, ...k.punkte, p.orte[k.nach]!]);
+  };
+  function materialliste(p: Projekt) {
+    const m = fuerProjekt(p);
+    const geraete = new Map<string, number>();
+    for (const t of m.teile) {
+      const id = benutzbar(t);
+      const name = t.eigen?.name ?? (id ? katalog[id].name : t.zeichen);
+      geraete.set(name, (geraete.get(name) ?? 0) + 1);
+    }
+    const kabel = p.kabel.map(k => ({ von: k.von, nach: k.nach, typ: k.typ ?? '', meter: kabellaenge(p, k) }));
+    const kabeltypen = new Map<string, number | null>();
+    for (const k of kabel) {
+      const typ = k.typ || 'Ohne Typ';
+      kabeltypen.set(typ, k.meter === null ? null : (kabeltypen.get(typ) ?? 0) + k.meter);
+    }
+    return { geraete: [...geraete], kabel, kabeltypen: [...kabeltypen] };
+  }
+
+
+  // A crossing is presentation only. Electrical junctions always have an explicit pin ID.
+  function orthogonal(von: Punkt, nach: Punkt, punkte: Punkt[] = []): Punkt[] {
+    const result = [von];
+    for (const ziel of [...punkte, nach]) {
+      const zuletzt = result.at(-1)!;
+      if (zuletzt[0] !== ziel[0] && zuletzt[1] !== ziel[1]) result.push([zuletzt[0], ziel[1]]);
+      if (zuletzt[0] !== ziel[0] || zuletzt[1] !== ziel[1]) result.push(ziel);
+    }
+    return result;
+  }
+
+  function kreuzungen(a: Punkt[], b: Punkt[]): { punkt: Punkt; senkrecht: boolean }[] {
+    const ergebnis: { punkt: Punkt; senkrecht: boolean }[] = [];
+    const innen = (v: number, x: number, y: number) => v > Math.min(x, y) + 2 && v < Math.max(x, y) - 2;
+    for (let i = 1; i < a.length; i++) {
+      const x = a[i - 1]!, y = a[i]!;
+      const senkrecht = x[0] === y[0];
+      for (let j = 1; j < b.length; j++) {
+        const u = b[j - 1]!, v = b[j]!;
+        if (senkrecht === (u[0] === v[0])) continue;
+        const quer = senkrecht ? [x[0], u[1]] : [u[0], x[1]];
+        if ((senkrecht ? innen(quer[1]!, x[1], y[1]) && innen(quer[0]!, u[0], v[0])
+          : innen(quer[0]!, x[0], y[0]) && innen(quer[1]!, u[1], v[1])))
+          ergebnis.push({ punkt: [quer[0]!, quer[1]!], senkrecht });
+      }
+    }
+    return ergebnis;
+  }
+
+  type Pruefschritt = { temperatur: number; sekunden: number; stellungen: Record<string, number> };
+  type Prueffall = Pruefschritt & { signal: string; aktiv: boolean; name?: string; schritte?: Pruefschritt[]; bruecken?: 'Stern' | 'Dreieck' };
+  type Arbeitsauftrag = { text: string; muster?: Ader[]; start?: Ader[]; prueffall?: Prueffall; prueffaelle?: Prueffall[]; fehlersuche?: Fehlersuche };
+  const faelleVon = (auftrag?: Arbeitsauftrag): Prueffall[] =>
+    auftrag?.prueffaelle ?? (auftrag?.prueffall ? [auftrag.prueffall] : []);
+
+  const katalog = {
+    drehstromquelle: { name: 'Drehstromquelle 3 × 400/230 V', zeichen: 'drehstromquelle', nr: 'L1 L2 L3 N PE', praefix: 'G', werte: { U: 230 } },
+    motorbrett: { name: 'Motorenklemmenbrett', zeichen: 'motor-klemmenbrett', nr: 'U1 V1 W1 W2 U2 V2 PE', praefix: 'M' },
+    sicherung: { name: 'Sicherung', zeichen: 'sicherung', nr: '1 2', praefix: 'F', werte: { In: 10 } },
+    leitungsschutz: { name: 'Leitungsschutzschalter', zeichen: 'leitungsschutzschalter', nr: '1 2', praefix: 'F', werte: { In: 10 } },
+    fi: { name: 'FI/RCD', zeichen: 'fi-schutzschalter', nr: '1 3 N 2 4 N2', praefix: 'F', werte: { Idn: 0.03 } },
+    widerstand: { name: 'Widerstand', zeichen: 'widerstand', nr: '1 2', praefix: 'R', werte: { R: 100 } },
+    quelle: { name: 'Wechselspannungsquelle', zeichen: 'wechselspannung', nr: 'L N', praefix: 'G', werte: { U: 24 } },
+    trafo: { name: 'Transformator', zeichen: 'transformator', nr: '1U 1V 2U 2V', praefix: 'T', werte: { ue: 230 / 12 } },
+    taster: { name: 'Taster', zeichen: 'taster-schliesser', nr: '3 4', praefix: 'S' },
+    schalter: { name: 'Schalter', zeichen: 'ausschalter', nr: '1 2', praefix: 'S' },
+    wechsler: { name: 'Wechselschalter', zeichen: 'ch-schema3', nr: '3 1 2', praefix: 'S' },
+    fuehler: { name: 'Temperaturkontakt', zeichen: 'temperaturfuehler', nr: '1 2', praefix: 'B', werte: { T: 50 } },
+    relais: { name: 'Relais', zeichen: 'spule', nr: 'A1 A2', praefix: 'K', werte: { Un: 24 } },
+    zeitrelais: { name: 'Zeitrelais', zeichen: 'spule-anzugsverzoegert', nr: 'A1 A2', praefix: 'K', werte: { Un: 24, dauer: 180 } },
+    treppenautomat: { name: 'Treppenhausautomat', zeichen: 'spule-abfallverzoegert', nr: 'A1 A2', praefix: 'K', werte: { Un: 24, dauer: 30 } },
+    stromstoss: { name: 'Stromstossrelais', zeichen: 'spule-abfallverzoegert', nr: 'A1 A2', praefix: 'K', werte: { Un: 24 } },
+    schuetz: { name: 'Schützspule', zeichen: 'spule', nr: 'A1 A2', praefix: 'Q', werte: { Un: 24 } },
+    motor: { name: 'Wechselstrommotor', zeichen: 'motor-wechselstrom', nr: 'U1 U2', praefix: 'M', werte: { Un: 24, R: 66 } },
+    reihenklemme: { name: 'Reihenklemme', zeichen: 'klemme', nr: '1 2', praefix: 'X' },
+    amperemeter: { name: 'Amperemeter', zeichen: 'amperemeter', nr: '+ −', praefix: 'A' },
+    schliesser: { name: 'Relais-Schliesser', zeichen: 'schuetz-schliesser', nr: '13 14', praefix: 'K', kontakt: true },
+    oeffner: { name: 'Relais-Öffner', zeichen: 'schuetz-oeffner', nr: '21 22', praefix: 'K', kontakt: true },
+    hauptkontakt: { name: 'Schütz-Hauptkontakt', zeichen: 'schuetz-hauptkontakt', nr: '1 2', praefix: 'K', kontakt: true },
+    lampe: { name: 'Lampe', zeichen: 'lampe', nr: 'X1 X2', praefix: 'P', werte: { Un: 24 } },
+    summer: { name: 'Summer', zeichen: 'klingel', nr: 'X1 X2', praefix: 'P', werte: { Un: 12 }, klang: 'summer' },
+    glocke: { name: 'Glocke', zeichen: 'klingel', nr: 'X1 X2', praefix: 'P', werte: { Un: 12 }, klang: 'glocke' },
+    horn: { name: 'Horn', zeichen: 'hupe', nr: 'X1 X2', praefix: 'P', werte: { Un: 24 } }
+  } satisfies Record<string, { name: string; zeichen: string; nr: string; praefix: string;
+    werte?: Record<string, number>; kontakt?: boolean; klang?: Signal['art'] }>;
+  type KatalogId = keyof typeof katalog;
+  const eigenBasis = { schalter: 'Schalter', taster: 'Taster', wechsler: 'Wechselschalter', lampe: 'Lampe', widerstand: 'Widerstand', reihenklemme: 'Durchgang' };
+  type EigenBasis = keyof typeof eigenBasis;
+  function istEigenesGeraet(v: unknown): v is EigenesGeraet {
+    if (!struktur(v) || typeof v.id !== 'string' || !/^[a-z0-9-]{1,60}$/.test(v.id)
+      || !istText(v.name, 45) || !v.name.trim() || typeof v.basis !== 'string' || !Object.hasOwn(eigenBasis, v.basis)
+      || !istText(v.symbol, 12) || !v.symbol.trim() || !Array.isArray(v.klemmen)
+      || v.klemmen.length !== katalog[v.basis as EigenBasis].nr.split(' ').length
+      || (v.form !== undefined && !['kasten', 'kreis', 'schaltzeichen'].some(form => form === v.form))
+      || !v.klemmen.every(k => istText(k, 12) && k.trim() && !k.includes(':')) || new Set(v.klemmen).size !== v.klemmen.length) return false;
+    return (v.widerstand === undefined || (v.basis === 'widerstand' && typeof v.widerstand === 'number'
+      && Number.isFinite(v.widerstand) && v.widerstand > 0 && v.widerstand <= 1e9))
+      && (v.bild === undefined || istBild(v.bild, 120000));
+  }
+
+  function eigenesGeraetEinsetzen(p: Projekt, eigenes: EigenesGeraet, punkt: Punkt): Projekt | null {
+    if (!istEigenesGeraet(eigenes)) return null;
+    const neu = einfuegen(p, eigenes.basis, null, punkt);
+    if (!neu?.entwurf) return null;
+    const e = neu.entwurf;
+    const t = e.teile.at(-1)!;
+    const teil: Teil = { ...t, eigen: structuredClone(eigenes), beschriftungen: Object.fromEntries(t.klemmen.map((k, i) => [k, eigenes.klemmen[i]!])) };
+    if (eigenes.widerstand !== undefined) teil.werte = { ...teil.werte, R: eigenes.widerstand };
+    return { ...neu, entwurf: { ...e, namen: { ...e.namen, [t.id]: eigenes.name }, teile: [...e.teile.slice(0, -1), teil] } };
+  }
+
+  const istKatalog = (id: unknown): id is KatalogId => typeof id === 'string' && Object.hasOwn(katalog, id);
+  function benutzbar(t: Teil): KatalogId | undefined {
+    if (t.katalog) return t.katalog;
+    return (Object.keys(katalog) as KatalogId[]).find(id => katalog[id].zeichen === t.zeichen);
+  }
+
+  function leer(id: string): Projekt {
+    return { id, aufgabe: 'eigen', art: 'fertig', adern: [], orte: {}, kabel: [],
+      entwurf: { name: 'Neue Elektroübung', teile: [], namen: {}, knoten: {}, front: {}, raeume: ['Technikraum', 'Arbeitsraum'] } };
+  }
+
+  function kopie(id: string, projekt: Projekt, front: Record<string, Punkt>): Projekt {
+    const neu = structuredClone(projekt);
+    if (neu.entwurf) {
+      neu.entwurf.name = neu.entwurf.name.slice(0, 81) + ' · Kopie';
+      delete neu.entwurf.lernkopie;
+      delete neu.entwurf.diagnoseStand;
+    } else {
+      const vorlage = vorlagen[vorlagenCode(projekt)];
+      neu.entwurf = {
+        name: vorlage.titel + ' · Kopie', namen: { ...vorlage.geraete }, raeume: [...vorlage.raeume],
+        front: structuredClone(front), knoten: structuredClone(vorlage.knoten),
+        teile: vorlage.teile.map(t => ({
+          ...structuredClone(t),
+          ...(vorlage.signale.some(s => s.id === t.id && s.art === 'summer') ? { katalog: 'summer' } : {}),
+          ...(t.id === 'K2Tk' ? { beschriftungen: { '13': '7', '14': '8' } } : {})
+        }))
+      };
+    }
+    return { ...neu, id, aufgabe: 'eigen', art: 'fertig' };
+  }
+
+  const nummer = (praefix: string, belegt: (id: string) => boolean): string => {
+    let i = 1;
+    while (belegt(praefix + i)) i++;
+    return praefix + i;
+  };
+
+  function einfuegen(projekt: Projekt, code: KatalogId, zuRelais: string | null, punkt: Punkt): Projekt | null {
+    const entwurf = projekt.entwurf;
+    const k: { name: string; zeichen: string; nr: string; praefix: string; werte?: Record<string, number>; kontakt?: boolean } = katalog[code];
+    if (!entwurf || entwurf.lernkopie) return null;
+    let id = nummer(k.praefix, name => entwurf.teile.some(t => t.id === name || t.bmk === name));
+    let bmk = id;
+    if (k.kontakt) {
+      if (!zuRelais || !entwurf.teile.some(t => t.bmk === zuRelais && t.zeichen.startsWith('spule'))) return null;
+      bmk = zuRelais;
+      if (entwurf.teile.some(t => t.bmk === bmk && t.klemmen.some(n => k.nr.split(' ').includes(n)))) return null;
+      id = nummer(bmk + 'k', name => entwurf.teile.some(t => t.id === name));
+    }
+    const bauteil = { ...teil(id, k.zeichen, k.nr, punkt, bmk, k.werte ? { ...k.werte } : undefined), katalog: code };
+    const front: Punkt = [Math.min(punkt[0], 595), Math.min(punkt[1], 380)];
+    return { ...projekt, orte: k.kontakt ? projekt.orte : { ...projekt.orte, [id]: punkt },
+      entwurf: { ...entwurf, teile: [...entwurf.teile, bauteil],
+        namen: k.kontakt ? entwurf.namen : { ...entwurf.namen, [id]: k.name },
+        front: k.kontakt ? entwurf.front : { ...entwurf.front, [id]: front } } };
+  }
+
+  const beispiele = {
+    treppe: 'Treppenhauslicht mit Zeitabschaltung',
+    stoss: 'Licht mit Stromstossrelais',
+    motor: 'Wechselstrommotor mit Schütz',
+    stern: 'Drehstrommotor in Stern',
+    dreieck: 'Drehstrommotor in Dreieck',
+    verteilung: 'Verteilung mit Sicherung und FI/RCD'
+  };
+  type Beispiel = keyof typeof beispiele;
+  const istBeispiel = (id: string): id is Beispiel => Object.hasOwn(beispiele, id);
+  function beispiel(id: string, art: Beispiel): Projekt {
+    if (art === 'stern' || art === 'dreieck') return drehstromBeispiel(id, art);
+    if (art === 'verteilung') return verteilungBeispiel(id);
+    let projekt = leer(id);
+    const motor = art === 'motor';
+    const gruppen: [KatalogId, string | null, Punkt][] = [
+      ['quelle', null, [100, 250]], [motor ? 'schalter' : 'taster', null, [250, 145]],
+      [motor ? 'schuetz' : art === 'stoss' ? 'stromstoss' : 'treppenautomat', null, [400, 145]],
+      [motor ? 'hauptkontakt' : 'schliesser', motor ? 'Q1' : 'K1', [570, 265]],
+      [motor ? 'motor' : 'lampe', null, [715, 335]]
+    ];
+    for (const [art, bezug, punkt] of gruppen) projekt = einfuegen(projekt, art, bezug, punkt)!;
+    const spule = motor ? 'Q1' : 'K1', kontakt = spule + 'k1', last = motor ? 'M1' : 'P1';
+    const zeitPin = motor ? '2' : '4';
+    const adern: [string, string, Punkt[]?][] = [
+      ['G1:L','J1'], ['J1', motor ? 'S1:1' : 'S1:3', [[100, 82],[250,82]]],
+      ['S1:' + zeitPin, spule + ':A1', [[250,192],[365,192],[365,88],[400,88]]],
+      [spule + ':A2','J2', [[400,420]]], ['G1:N','J2', [[100,420]]],
+      ['J1', kontakt + (motor ? ':1' : ':13'), [[100,66],[570,66]]],
+      [kontakt + (motor ? ':2' : ':14'), last + (motor ? ':U1' : ':X1'), [[570,300]]],
+      [last + (motor ? ':U2' : ':X2'),'J2', [[715,420]]]
+    ];
+    const stand = (taste: boolean, sekunden: number) => ({ temperatur: 20, sekunden, stellungen: { S1: Number(taste) } });
+    const impuls = [stand(true, 0), stand(false, 0)];
+    const prueffaelle: Prueffall[] = [
+      { name: 'Ruhelage', signal: last, aktiv: false, ...stand(false, 0) },
+      { name: 'Eingeschaltet', signal: last, aktiv: true, ...stand(motor, 0), schritte: motor ? [] : impuls },
+      { name: 'Ausgeschaltet', signal: last, aktiv: false, ...stand(false, art === 'treppe' ? 30 : 0),
+        schritte: motor ? [stand(true, 0)] : art === 'stoss' ? [...impuls, stand(true, 0)] : impuls }
+    ];
+    const verdrahtung = adern.map(([von, nach, wegpunkte], i) => ({ id: 'a' + (i + 1), von, nach, ziel: nach, ...(wegpunkte ? { wegpunkte } : {}) }));
+    return { ...projekt, adern: verdrahtung, entwurf: { ...projekt.entwurf!, name: beispiele[art],
+      knoten: { J1: [100,100], J2: [400,420] },
+      auftrag: { text: 'Verdrahte den Steuer- und Lastkreis. Prüfe die drei Zustände.', muster: verdrahtung,
+        start: verdrahtung.map(a => ({ ...a, nach: null })), prueffaelle }
+    } };
+  }
+
+  function beispielAdern(kanten: [string, string, Punkt[]?][]): Ader[] {
+    return kanten.map(([von, nach, wegpunkte], i) => ({ id: 'a' + (i + 1), von, nach, ziel: nach,
+      ...(wegpunkte ? { wegpunkte } : {}) }));
+  }
+
+  function drehstromBeispiel(id: string, art: 'stern' | 'dreieck'): Projekt {
+    let p = einfuegen(leer(id), 'drehstromquelle', null, [345, 105])!;
+    p = einfuegen(p, 'motorbrett', null, [345, 313])!;
+    const zufuhr = beispielAdern([
+      ['G1:L1', 'M1:U1', [[291, 175], [285, 175]]],
+      ['G1:L2', 'M1:V1', [[318, 194], [330, 194]]],
+      ['G1:L3', 'M1:W1', [[345, 215], [375, 215]]],
+      ['G1:PE', 'M1:PE', [[399, 160], [455, 160], [455, 405], [285, 405]]],
+      ...(art === 'stern' ? [['M1:W2', 'M1:U2'], ['M1:U2', 'M1:V2']] : [
+        ['M1:U1', 'M1:W2', [[268, 245], [268, 385], [315, 385]]],
+        ['M1:V1', 'M1:U2', [[332, 242], [343, 242], [343, 380], [360, 380]]],
+        ['M1:W1', 'M1:V2', [[388, 247], [430, 247], [430, 385], [405, 385]]]
+      ]) as [string, string, Punkt[]?][]
+    ]);
+    const text = art === 'stern' ? 'Verbinde W2, U2 und V2. Miss danach die Spannung an einer Wicklung.'
+      : 'Verbinde U1 mit W2, V1 mit U2 und W1 mit V2. Miss danach die Spannung an einer Wicklung.';
+    return { ...p, adern: zufuhr, entwurf: { ...p.entwurf!, name: beispiele[art],
+      plan: { marken: [] }, auftrag: { text, muster: zufuhr, start: zufuhr.slice(0, 4),
+        prueffaelle: [{ name: 'Drei Wicklungen bestromt', signal: 'M1', aktiv: true, temperatur: 20, sekunden: 0, stellungen: {},
+          bruecken: art === 'stern' ? 'Stern' : 'Dreieck' }],
+        ...(art === 'stern' ? { fehlersuche: { ader: 'a2', text: 'Der Motor erhält nicht alle drei Aussenleiter. Finde die Unterbrechung.', schritte: [
+          { art: 'messen', von: 'G1:L1', nach: 'G1:L2', hinweis: 'Prüfe die Versorgung zwischen L1 und L2.' },
+          { art: 'durchgang', von: 'G1:L2', nach: 'M1:V1', hinweis: 'Schalte die Versorgung aus und prüfe den Weg von L2 zur Motorklemme V1.' }
+        ] } } : {})
+      } } };
+  }
+
+  function verteilungBeispiel(id: string): Projekt {
+    let p = leer(id);
+    const teile: [KatalogId, Punkt][] = [
+      ['drehstromquelle', [100, 112]], ['fi', [255, 150]], ['sicherung', [390, 140]],
+      ['lampe', [590, 196]], ['schalter', [500, 251]], ['schalter', [675, 251]],
+      ['widerstand', [500, 365]], ['widerstand', [675, 365]]
+    ];
+    for (const [art, punkt] of teile) p = einfuegen(p, art, null, punkt)!;
+    const e = p.entwurf!;
+    const knoten: Record<string, Punkt> = { J1: [425, 203], J2: [425, 337], J3: [590, 434], J4: [295, 434] };
+    const adern = beispielAdern([
+      ['G1:L1','F1:1',[[46,72],[210,72]]], ['G1:N','F1:N',[[127,60],[285,60]]],
+      ['F1:2','F2:1',[[225,204],[356,204],[356,83],[390,83]]],
+      ['F2:2','J1'], ['J1','P1:X1',[[425,166]]], ['J1','J2'], ['J2','S1:1',[[453,337],[453,214],[500,214]]],
+      ['J2','S2:1',[[462,337],[462,228],[675,228]]],
+      ['S1:2','R1:1'], ['S2:2','R2:1'], ['R1:2','J3',[[500,434]]], ['P1:X2','J3'],
+      ['J3','J4'], ['J4','F1:N2'], ['R2:2','G1:PE',[[675,455],[154,455]]]
+    ]);
+    return { ...p, adern, entwurf: { ...e, knoten, name: beispiele.verteilung,
+      namen: { ...e.namen, S1: 'Überlast zuschalten', S2: 'Fehlerstrom zuschalten', R1: 'Überlastzweig', R2: 'Ableitpfad zu PE' },
+      teile: e.teile.map(t => t.id === 'R1' ? { ...t, werte: { R: 12 } }
+        : t.id === 'R2' ? { ...t, werte: { R: 3300 } } : t.id === 'P1' ? { ...t, werte: { Un: 230 } } : t) } };
+  }
+
+  const fehlerAktiv = (p: Projekt) => p.entwurf?.lernkopie ? p.entwurf.auftrag?.fehlersuche : undefined;
+  const wirksameAdern = (p: Projekt): Ader[] => {
+    const fehler = fehlerAktiv(p);
+    return fehler ? p.adern.filter(a => a.id !== fehler.ader) : p.adern;
+  };
+
+  function amperemeterEinsetzen(projekt: Projekt, ader: Ader, punkt: Punkt): Projekt | null {
+    if (!ader.nach) return null;
+    const neu = einfuegen(projekt, 'amperemeter', null, punkt);
+    if (!neu) return null;
+    const id = neu.entwurf!.teile.at(-1)!.id;
+    return { ...neu, adern: neu.adern.map(a => a.id === ader.id
+      ? { ...a, nach: id + ':+', ziel: id + ':+', wegpunkte: [] } : a)
+      .concat({ id: naechsteAder(projekt), von: id + ':−', nach: ader.nach, ziel: ader.nach }) };
+  }
+
+  const naechsteAder = (projekt: Projekt): string =>
+    'a' + (Math.max(0, ...projekt.adern.map(a => Number(a.id.slice(1)))) + 1);
+
+  function abzweigen(projekt: Projekt, punkt: Punkt, aderId: string | null): { projekt: Projekt; id: string } | null {
+    const entwurf = projekt.entwurf;
+    if (!entwurf || entwurf.lernkopie) return null;
+    const id = nummer('J', name => Object.hasOwn(entwurf.knoten, name));
+    const a = projekt.adern.find(w => w.id === aderId);
+    const adern = a?.nach
+      ? projekt.adern.map(w => w.id === a.id ? { ...w, nach: id, ziel: id, wegpunkte: [] } : w)
+        .concat({ id: naechsteAder(projekt), von: id, nach: a.nach, ziel: a.nach })
+      : projekt.adern;
+    return { id, projekt: { ...projekt, adern, entwurf: { ...entwurf, knoten: { ...entwurf.knoten, [id]: punkt } } } };
+  }
+
+  function entfernen(projekt: Projekt, id: string, istKnoten: boolean): Projekt | null {
+    const e = projekt.entwurf;
+    if (!e || e.lernkopie) return null;
+    const gruppe = e.teile.find(t => t.id === id)?.bmk;
+    const spule = e.teile.some(t => t.id === id && t.zeichen.startsWith('spule'));
+    const teilIds = new Set(e.teile.filter(t => t.id === id || (spule && t.bmk === gruppe)).map(t => t.id));
+    const teile = istKnoten ? e.teile : e.teile.filter(t => !teilIds.has(t.id));
+    const gruppen = new Set(teile.map(t => t.bmk));
+    const ausGruppe = gruppe != null && !gruppen.has(gruppe);
+    const bleibt = (pin: string) => istKnoten ? pin !== id : !teilIds.has(pin.split(':')[0]!);
+    const adernFiltern = (adern: Ader[]) => adern.filter(a => bleibt(a.von) && bleibt(a.ziel) && (!a.nach || bleibt(a.nach)));
+    const ortFiltern = (o: Record<string, Punkt>) => Object.fromEntries(Object.entries(o).filter(([key]) => gruppen.has(key)));
+    const knoten = Object.fromEntries(Object.entries(e.knoten).filter(([key]) => !istKnoten || key !== id));
+    const gueltigeFaelle = faelleVon(e.auftrag).filter(fall => !(ausGruppe && fall.signal === gruppe)
+      && !teilIds.has(fall.signal) && [...(fall.schritte ?? []), fall]
+        .every(schritt => Object.keys(schritt.stellungen).every(key => !teilIds.has(key))));
+    const diagnose = e.auftrag?.fehlersuche;
+    const fehlerAdern = diagnose ? adernFiltern(diagnose.adern ?? e.auftrag?.muster ?? projekt.adern) : [];
+    const fehlerBleibt = !!diagnose && fehlerAdern.some(a => a.id === diagnose.ader)
+      && diagnose.schritte.every(s => bleibt(s.von) && bleibt(s.nach));
+    const auftrag = e.auftrag ? { text: e.auftrag.text,
+      ...(fehlerBleibt && diagnose ? { fehlersuche: { ...diagnose, adern: fehlerAdern } } : {}),
+      ...(e.auftrag.muster ? { muster: adernFiltern(e.auftrag.muster) } : {}),
+      ...(e.auftrag.start ? { start: adernFiltern(e.auftrag.start) } : {}),
+      ...(gueltigeFaelle.length ? { prueffaelle: gueltigeFaelle } : {})
+    } : undefined;
+    return { ...projekt, adern: adernFiltern(projekt.adern), orte: ortFiltern(projekt.orte),
+      kabel: projekt.kabel.filter(k => gruppen.has(k.von) && gruppen.has(k.nach)),
+      entwurf: { ...e, teile, knoten, front: ortFiltern(e.front),
+        namen: Object.fromEntries(Object.entries(e.namen).filter(([key]) => gruppen.has(key))),
+        ...(auftrag ? { auftrag } : {}) } };
+  }
+
+  function entwurfsvorlage(projekt: Projekt): Vorlage {
+    const e = projekt.entwurf!;
+    const bedienung: Bedienung[] = [];
+    const signale: Signal[] = [];
+    const zeitRelais: Record<string, number> = {};
+    for (const t of e.teile) {
+      const name = e.namen[t.bmk] ?? t.bmk;
+      if (t.zeichen === 'taster-schliesser') bedienung.push(aus(t.id, t.bmk + ' · ' + name));
+      if (t.zeichen === 'ausschalter') bedienung.push(aus(t.id, t.bmk + ' · ' + name, 'schalter'));
+      if (t.zeichen === 'ch-schema3') bedienung.push(aus(t.id, t.bmk + ' · ' + name, 'wahl'));
+      if (t.zeichen.startsWith('spule')) signale.push(melder(t.bmk, t.bmk + ' · ' + name, 'relais'));
+      if (t.zeichen === 'spule-anzugsverzoegert') zeitRelais[t.bmk] = t.werte?.dauer ?? 180;
+      if (t.katalog === 'treppenautomat') zeitRelais[t.bmk] = t.werte?.dauer ?? 30;
+      if (t.katalog === 'motor' || t.katalog === 'motorbrett') signale.push(melder(t.id, t.bmk + ' · ' + name, 'motor'));
+      if (t.zeichen === 'lampe' || t.zeichen === 'hupe') signale.push(melder(t.id, t.bmk + ' · ' + name, t.zeichen));
+      if (t.zeichen === 'klingel') signale.push(melder(t.id, t.bmk + ' · ' + name, t.katalog === 'summer' ? 'summer' : 'glocke'));
+    }
+    return {
+      titel: e.name, kapitel: e.lernkopie ? 'Lernkopie' : 'Eigene Übung',
+      beschreibung: e.lernkopie ? e.auftrag?.text ?? '' : '',
+      spannungen: e.teile.some(t => t.katalog === 'drehstromquelle') ? 'Drehstrom · 3 × 400/230 V' : 'Schaltung · Wechselspannung', temperatur: e.teile.some(t => t.zeichen === 'temperaturfuehler'), zeitRelais,
+      geraete: e.namen, teile: e.teile, knoten: e.knoten, orte: projekt.orte, kabel: projekt.kabel,
+      adern: [], muster: e.lernkopie ? e.auftrag?.muster ?? [] : [],
+      raeume: e.raeume, bedienung, signale, fehler: ''
+    };
+  }
+
+  const vorlagen = { zeit, alarm, besuch, ruf };
+  const codes = Object.keys(vorlagen) as Aufgabe[];
+  const istAufgabe = (code: unknown): code is Aufgabe => typeof code === 'string' && Object.hasOwn(vorlagen, code);
+  const vorlagenCode = (p: Projekt): Aufgabe => istAufgabe(p.aufgabe) ? p.aufgabe : 'alarm';
+  const aufgabeVon = (projekt: Projekt): VorlageCode => projekt.aufgabe ?? 'alarm';
+  const istModus = (code: unknown): code is VorlageCode => code === 'eigen' || istAufgabe(code);
+
+  function fuer(aufgabe: VorlageCode, vorlage: Vorlage) {
+    const { geraete, teile, knoten } = vorlage;
+    const fabrik = (id: string, art: Projekt['art']): Projekt => ({
+      id, aufgabe, art,
+      adern: vorlage.adern.map(([von, ziel], i) => {
+        const fehler = art === 'fehler' && ziel === vorlage.fehler;
+        return { id: 'a' + (i + 1), von, nach: art === 'uebung' || fehler ? null : ziel, ziel, ...(fehler ? { abgezogen: true } : {}) };
+      }),
+      orte: structuredClone(vorlage.orte), kabel: art !== 'uebung' ? structuredClone(vorlage.kabel) : []
+    });
+    const pinTeile = new Map(teile.flatMap(teil =>
+      teil.klemmen.map(nr => [teil.id + ':' + nr, teil] as const)));
+    const pinNamen = (pin: string): string => {
+      const teil = pinTeile.get(pin);
+      if (!teil) return 'Knoten ' + pin.slice(1);
+      let nr = pin.split(':')[1];
+      if (teil.zeichen === 'temperaturfuehler') nr = nr === '1' ? '3' : '4';
+      if (teil.id === 'K2Tk') nr = nr === '13' ? '7' : '8';
+      if (teil.zeichen === 'wechselspannung' && teil.id === quelle) nr = nr === 'L' ? teil.werte?.U + ' V~' : '0 V';
+      return teil.bmk + ':' + (teil.beschriftungen?.[pin.split(':')[1]!] ?? nr);
+    };
+    const pinKoordinaten = (pin: string): Punkt => {
+      const teil = pinTeile.get(pin);
+      if (!teil) return knoten[pin]!;
+      const [x, y] = teil.punkt;
+      const nr = pin.split(':')[1];
+      let dx = 0;
+      let dy = nr === teil.klemmen[0] ? -30 : 30;
+      if (teil.zeichen === 'transformator') {
+        dx = nr?.startsWith('1') ? -15 : 15;
+        dy = nr?.endsWith('U') ? -35 : 35;
+      }
+      if (teil.zeichen === 'ch-schema3') {
+        dx = nr === '3' ? 0 : nr === '1' ? -20 : 20;
+        dy = nr === '3' ? 30 : -30;
+      }
+      if (teil.katalog === 'drehstromquelle') {
+        dx = (teil.klemmen.indexOf(nr!) - 2) * 27;
+        dy = 38;
+      }
+      if (teil.katalog === 'motorbrett') {
+        const xWerte = [-60, -15, 30, -30, 15, 60, -60];
+        const i = teil.klemmen.indexOf(nr!);
+        dx = xWerte[i] ?? 0;
+        dy = i < 3 ? -47 : 47;
+      }
+      if (teil.katalog === 'fi') {
+        const i = teil.klemmen.indexOf(nr!);
+        dx = ((i % 3) - 1) * 30;
+        dy = i < 3 ? -33 : 33;
+      }
+      const winkel = (teil.drehung ?? 0) * Math.PI / 180;
+      return [x + Math.round(dx * Math.cos(winkel) - dy * Math.sin(winkel)),
+        y + Math.round(dx * Math.sin(winkel) + dy * Math.cos(winkel))];
+    };
+    const ende = (pin: string): [string, string] => {
+      const [id, nr] = pin.split(':');
+      return [id!, nr ?? '1'];
+    };
+    const stromPlan = (projekt: Projekt, versorgt = true) => ({
+      teile: [
+        ...teile.map(t => ({ ...t, x: t.punkt[0], y: t.punkt[1], drehung: t.drehung ?? 0, gespiegelt: false, nummern: {},
+          werte: !versorgt && ['wechselspannung', 'drehstromquelle'].includes(t.zeichen) ? { ...t.werte, U: 0 } : t.werte })),
+        ...Object.entries(knoten).map(([id, [x, y]]) => ({ id, x, y, zeichen: 'abzweigdose', drehung: 0, nummern: {} }))
+      ],
+      // Binding only. Display geometry belongs to its view and cannot make accidental junctions.
+      leitungen: wirksameAdern(projekt).filter(a => a.nach !== null).map(a => {
+        const [vonTeil, vonNr] = ende(a.von);
+        const [nachTeil, nachNr] = ende(a.nach!);
+        return { id: a.id, vonTeil, vonNr, nachTeil, nachNr, punkte: [] };
+      })
+    });
+
+    const rechneStand = (projekt: Projekt, temperatur: number, stellungen: Record<string, number>,
+      spulen: Record<string, boolean>, zeitAusgaenge?: Record<string, boolean>, versorgt = true) =>
+      Stromfluss.rechne(stromPlan(projekt, versorgt), { ...stellungen,
+        ...Object.fromEntries(teile.filter(t => t.zeichen === 'temperaturfuehler')
+          .map(t => [t.id, Number(temperatur >= (t.werte?.T ?? grenze))]))
+      }, spulen, zeitAusgaenge);
+    const rechnen = (projekt: Projekt, temperatur: number, taste: boolean, spulen: Record<string, boolean>) =>
+      rechneStand(projekt, temperatur, { S1: Number(taste) }, spulen);
+    type Ergebnis = ReturnType<typeof rechneStand>;
+
+    const zeitRelais = vorlage.zeitRelais ?? (vorlage.zeit ? { [vorlage.zeit.bmk]: vorlage.zeit.dauer } : {});
+    const zeitAngaben = Object.entries(zeitRelais);
+    const steuerungen = [
+      ...zeitAngaben.map(([id, dauer]) => ({ id, dauer,
+        art: teile.some(t => t.bmk === id && t.katalog === 'treppenautomat') ? 'treppe' : 'anzug' })),
+      ...teile.filter(t => t.katalog === 'stromstoss').map(t => ({ id: t.bmk, dauer: 1, art: 'stoss' }))
+    ];
+    const zeitLaeuft = (id: string, ergebnis: Ergebnis, uhren: Record<string, number>) => {
+      const steuerung = steuerungen.find(s => s.id === id);
+      if (!steuerung || !ergebnis.ok || ergebnis.konvergiert === false) return false;
+      const stand = uhren[id] ?? 0;
+      return steuerung.art === 'treppe' ? stand > 0 && !ergebnis.spulen[id]
+        : steuerung.art === 'anzug' && !!ergebnis.spulen[id] && stand < steuerung.dauer;
+    };
+    const ausgaenge = (werte: Record<string, number>): Record<string, boolean> => Object.fromEntries(
+      steuerungen.map(({ id, dauer, art }) => [id, art === 'treppe' ? (werte[id] ?? 0) > 0 : (werte[id] ?? 0) >= dauer]));
+
+    function zeitTakt(projekt: Projekt, temperatur: number, stellungen: Record<string, number>,
+      spulen: Record<string, boolean>, uhren: Record<string, number>, delta = 0, versorgt = true) {
+      const rechne = (vorher: Record<string, boolean>, werte: Record<string, number>) =>
+        rechneStand(projekt, temperatur, stellungen, vorher, steuerungen.length ? ausgaenge(werte) : undefined, versorgt);
+      let ergebnis = rechne(versorgt ? spulen : {}, versorgt ? uhren : {});
+      if (!steuerungen.length || !versorgt || !ergebnis.ok || ergebnis.konvergiert === false)
+        return { ergebnis, uhren: {} };
+
+      const naechste: Record<string, number> = {};
+      for (const { id, dauer, art } of steuerungen) {
+        const an = !!ergebnis.spulen[id];
+        const alt = uhren[id] ?? 0;
+        if (art === 'stoss') naechste[id] = an && !spulen[id] ? 1 - alt : alt;
+        else if (art === 'treppe') naechste[id] = an ? dauer : Math.max(0, alt - Math.max(0, delta));
+        else naechste[id] = an ? Math.min(dauer, alt + Math.max(0, delta)) : 0;
+      }
+      const alt = ausgaenge(uhren), neu = ausgaenge(naechste);
+      if (steuerungen.some(({ id }) => alt[id] !== neu[id])) {
+        for (let runde = 0; runde <= steuerungen.length; runde++) {
+          ergebnis = rechne(ergebnis.spulen, naechste);
+          const abgefallen = steuerungen.filter(({ id, art }) => art === 'anzug' && !ergebnis.spulen[id] && (naechste[id] ?? 0) > 0);
+          if (!abgefallen.length) break;
+          for (const { id } of abgefallen) naechste[id] = 0;
+        }
+      }
+      return { ergebnis, uhren: naechste };
+    }
+
+    const schutzteile = teile.filter(t => t.katalog === 'fi' || t.katalog === 'sicherung' || t.katalog === 'leitungsschutz');
+    function takt(projekt: Projekt, temperatur: number, stellungen: Record<string, number>,
+      spulen: Record<string, boolean>, uhren: Record<string, number>, delta = 0, versorgt = true, vorher: Schutzstand = {}) {
+      const schutz: Schutzstand = Object.fromEntries(schutzteile.flatMap(t => vorher[t.id] ? [[t.id, vorher[t.id]!]] : []));
+      const positionen = () => ({ ...stellungen, ...Object.fromEntries(Object.keys(schutz).map(id => [id, 1])) });
+      let stand = zeitTakt(projekt, temperatur, positionen(), spulen, uhren, delta, versorgt);
+      for (let i = 0; versorgt && stand.ergebnis.ok && stand.ergebnis.konvergiert !== false && i < schutzteile.length; i++) {
+        let neu = false;
+        for (const t of schutzteile) {
+          if (schutz[t.id]) continue;
+          const werte = Object.values(stand.ergebnis.teilwerte[t.id] ?? {});
+          if (!werte.length) continue;
+          const fi = t.katalog === 'fi';
+          const ampere = fi ? Math.hypot(werte.reduce((s, v) => s + v.Ire, 0), werte.reduce((s, v) => s + v.Iim, 0))
+            : Math.max(...werte.map(v => v.Ibetrag));
+          if (ampere > (fi ? t.werte?.Idn ?? 0.03 : t.werte?.In ?? 10)) {
+            schutz[t.id] = { art: fi ? 'Fehlerstrom' : 'Überstrom', ampere };
+            neu = true;
+          }
+        }
+        if (!neu) break;
+        stand = zeitTakt(projekt, temperatur, positionen(), stand.ergebnis.spulen, stand.uhren, 0, versorgt);
+      }
+      return { ...stand, schutz };
+    }
+
+    function motorwerte(projekt: Projekt, e: Ergebnis, t: Teil) {
+      const kanten = [...wirksameAdern(projekt), ...kontakte(e).filter(k => k.zu)];
+      const pin = (nr: string) => t.id + ':' + nr;
+      const klemmenNetze = new Map(['U1', 'V1', 'W1'].map(nr => [nr, erreichbar(pin(nr), kanten)]));
+      const quellen = teile.filter(q => q.katalog === 'drehstromquelle');
+      const einspeisung = ['L1', 'L2', 'L3'].map(phase => ({
+        phase, nr: [...klemmenNetze].find(([, netz]) => quellen.some(q => netz.has(q.id + ':' + phase)))?.[0]
+      }));
+      const wicklungen = ['U', 'V', 'W'].map(nr => {
+        const w = e.teilwerte[t.id]?.[nr + '1–' + nr + '2'];
+        return { nr, volt: w?.Ubetrag, ampere: w?.Ibetrag };
+      });
+      const verbunden = (a: string, b: string) => erreichbar(pin(a), kanten).has(pin(b));
+      const art = verbunden('W2','U2') && verbunden('U2','V2') ? 'Stern'
+        : verbunden('U1','W2') && verbunden('V1','U2') && verbunden('W1','V2') ? 'Dreieck' : 'Offene oder andere Brücken';
+      return { art, einspeisung, wicklungen, fehlt: einspeisung.find(ein => !ein.nr) };
+    }
+
+    const signalAn = (signal: Signal, ergebnis: Ergebnis, uhren: Record<string, number>) =>
+      signal.art !== 'relais' ? !!ergebnis.werte[signal.id]?.fliesst
+        : steuerungen.some(s => s.id === signal.id && s.art !== 'anzug')
+          ? !!ausgaenge(uhren)[signal.id] : !!ergebnis.spulen[signal.id];
+    function motorBestromt(p: Projekt, e: Ergebnis, t: Teil): boolean {
+      const m = motorwerte(p, e, t);
+      return !m.fehlt && m.wicklungen.every(w => (w.ampere ?? 0) > schwelle);
+    }
+
+    function schritt(projekt: Projekt, temperatur: number, stellungen: Record<string, number>,
+      spulen: Record<string, boolean>, sekunden: number, delta = 0) {
+      const zeitId = vorlage.zeit?.bmk;
+      const stand = takt(projekt, temperatur, stellungen, spulen, zeitId ? { [zeitId]: sekunden } : {}, delta);
+      return { ergebnis: stand.ergebnis, sekunden: zeitId ? stand.uhren[zeitId] ?? 0 : 0 };
+    }
+
+    const spannung = (projekt: Projekt, ergebnis: Ergebnis, a: string, b: string): number | null => {
+      if (!ergebnis.ok || ergebnis.konvergiert === false) return null;
+      const { netzVon } = Stromfluss.netze(stromPlan(projekt));
+      const zeiger = (pin: string): Punkt | null => {
+        const [id, nr] = ende(pin);
+        const netz = netzVon.get('k:' + id + ':' + nr);
+        if (netz === undefined) return null;
+        const betrag = ergebnis.spannung[netz];
+        if (betrag === undefined) return null;
+        const winkel = (ergebnis.spannungWinkel[netz] ?? 0) * Math.PI / 180;
+        return [betrag * Math.cos(winkel), betrag * Math.sin(winkel)];
+      };
+      const v = zeiger(a);
+      const w = zeiger(b);
+      return v && w ? Math.hypot(v[0] - w[0], v[1] - w[1]) : null;
+    };
+
+    function kontakte(ergebnis: Ergebnis): { von: string; nach: string; zu: boolean }[] {
+      return teile.flatMap(t => {
+        const verhalten = Stromfluss.verhalten(t.zeichen);
+        const paar = (von: string, nach: string, zu: boolean) =>
+          ({ von: t.id + ':' + von, nach: t.id + ':' + nach, zu });
+        if (verhalten?.art === 'leiter' && verhalten.von && verhalten.nach)
+          return [paar(verhalten.von, verhalten.nach, true)];
+        const stellungen = Stromfluss.stellungenVon(t.zeichen);
+        const aktuelle = stellungen[ergebnis.stellungen[t.id] ?? 0]?.zu ?? [];
+        const alle = new Map(stellungen.flatMap(s => s.zu).map(p => [p.join(':'), p]));
+        return [...alle.values()].map(([von, nach]) => paar(von, nach,
+          aktuelle.some(([a, b]) => a === von && b === nach)));
+      });
+    }
+
+    const erreichbar = (start: string, kanten: { von: string; nach: string | null }[]): Set<string> => {
+      const besucht = new Set([start]);
+      for (const pin of besucht) {
+        for (const { von, nach } of kanten) {
+          if (!nach) continue;
+          if (von === pin) besucht.add(nach);
+          if (nach === pin) besucht.add(von);
+        }
+      }
+      return besucht;
+    };
+
+    const durchgang = (projekt: Projekt, ergebnis: Ergebnis, a: string, b: string): boolean =>
+      erreichbar(a, [...wirksameAdern(projekt), ...kontakte(ergebnis).filter(k => k.zu)]).has(b);
+
+    function diagnose(projekt: Projekt, ergebnis: Ergebnis, last: Teil) {
+      if (!['spule', 'widerstand'].includes(Stromfluss.verhalten(last.zeichen)?.art ?? '')) return null;
+      const pins = last.klemmen.map(nr => last.id + ':' + nr);
+      if (pins.length !== 2) return null;
+      const [a, b] = pins as [string, string];
+      const kont = kontakte(ergebnis);
+      const kanten = [...projekt.adern, ...kont.filter(k => k.zu)];
+      const anLast = new Set([...erreichbar(a, kanten), ...erreichbar(b, kanten)]);
+      const offen = projekt.adern.find(k => !k.nach && (anLast.has(k.ziel) || anLast.has(k.von)));
+      const kontakt = kont.find(k => !k.zu && anLast.has(k.von) !== anLast.has(k.nach));
+      return { pins: [a, b] as [string, string], offen, kontakt, versorgt: !!ergebnis.werte[last.id]?.fliesst };
+    }
+
+    const aderstroeme = (projekt: Projekt, ergebnis: Ergebnis): Map<string, number | null> => {
+      const strom = new Map<string, number | null>();
+      const last = new Map<string, Punkt>();
+      const addiere = (pin: string, re: number, im: number) => {
+        const alt = last.get(pin) ?? [0, 0];
+        last.set(pin, [alt[0] + re, alt[1] + im]);
+      };
+      for (const werte of Object.values(ergebnis.teilwerte)) {
+        for (const w of Object.values(werte)) {
+          addiere(w.teil + ':' + w.vonKlemme, w.Ire, w.Iim);
+          addiere(w.teil + ':' + w.nachKlemme, -w.Ire, -w.Iim);
+        }
+      }
+      const durchfuehrungen = kontakte(ergebnis).filter(k => k.zu
+        && Stromfluss.verhalten(pinTeile.get(k.von)?.zeichen ?? '')?.art === 'leiter');
+      const aktiv = wirksameAdern(projekt);
+      const verbunden = [...aktiv.filter(a => a.nach !== null), ...durchfuehrungen];
+      // Removing a bridge isolates one side. Its terminal currents determine the wire current.
+      // An alternative ideal wire path leaves individual currents indeterminate.
+      for (const a of projekt.adern) {
+        if (!a.nach || !aktiv.includes(a)) { strom.set(a.id, 0); continue; }
+        if (!ergebnis.ok || ergebnis.konvergiert === false) { strom.set(a.id, null); continue; }
+        const seite = new Set([a.von]);
+        for (const pin of seite) {
+          for (const andere of verbunden) {
+            if (andere === a) continue;
+            if (andere.von === pin) seite.add(andere.nach!);
+            if (andere.nach === pin) seite.add(andere.von);
+          }
+        }
+        if (seite.has(a.nach)) { strom.set(a.id, null); continue; }
+        let re = 0, im = 0;
+        for (const pin of seite) {
+          const beitrag = last.get(pin);
+          if (beitrag) { re += beitrag[0]; im += beitrag[1]; }
+        }
+        const betrag = Math.hypot(re, im);
+        strom.set(a.id, betrag < schwelle ? 0 : betrag);
+      }
+      return strom;
+    };
+
+    const istPin = (v: unknown): v is string => typeof v === 'string' && (pinTeile.has(v) || Object.hasOwn(knoten, v));
+    const istGeraet = (v: unknown): v is Geraet => typeof v === 'string' && Object.hasOwn(geraete, v);
+    const istPunkt = (v: unknown): v is Punkt => Array.isArray(v) && v.length === 2
+      && v.every(n => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 820);
+    const istProjekt = (v: unknown): v is Projekt => {
+      if (typeof v !== 'object' || !v) return false;
+      const p = v as Projekt;
+      return typeof p.id === 'string' && /^[a-z0-9-]{1,60}$/.test(p.id)
+        && (p.art === 'fertig' || p.art === 'uebung' || p.art === 'fehler') && aufgabeVon(p) === aufgabe
+        && !!p.orte && Object.keys(geraete).every(g => istPunkt(p.orte[g as Geraet]))
+        && Array.isArray(p.kabel) && p.kabel.every(k => !!k && istGeraet(k.von) && istGeraet(k.nach)
+          && Array.isArray(k.punkte) && k.punkte.every(istPunkt)
+          && (k.typ === undefined || istText(k.typ, 45)))
+        && Array.isArray(p.adern) && p.adern.every(a => !!a && /^a[0-9]+$/.test(a.id) && istPin(a.von)
+          && istPin(a.ziel) && (a.nach === null || istPin(a.nach))
+          && (a.abgezogen === undefined || typeof a.abgezogen === 'boolean'))
+        && new Set(p.adern.map(a => a.id)).size === p.adern.length;
+    };
+    const vorlagenZiel = (ader: Ader): string | null => {
+      if (aufgabe === 'eigen') return vorlage.muster?.find(a => a.id === ader.id && a.von === ader.von)?.nach ?? null;
+      const soll = vorlage.adern[Number(ader.id.slice(1)) - 1];
+      return soll && soll[0] === ader.von ? soll[1] : null;
+    };
+    return { ...vorlage, zeitAngaben, zeitLaeuft, takt, signalAn, schutzteile, motorwerte, motorBestromt, durchgang, diagnose, grenze, vorlagenZiel, fabrik, pinTeile, pinNamen, pinKoordinaten, rechnen, schritt, spannung, aderstroeme, istProjekt, istPin, istGeraet };
+  }
+  const bauteilId = (id: unknown) => typeof id === 'string' && /^[A-Z][A-Za-z0-9]{0,20}$/.test(id);
+  const istText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
+  const struktur = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' &&
+    !Array.isArray(v) && Object.prototype.toString.call(v) === '[object Object]';
+  const istBild = (v: unknown, max: number): v is string => typeof v === 'string'
+    && v.length <= max && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v);
+  const punktGueltig = (v: unknown): v is Punkt => Array.isArray(v) && v.length === 2
+    && v.every(n => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 820);
+
+  function eigenerEntwurf(p: Projekt): boolean {
+    const e = p.entwurf;
+    if (!e || p.aufgabe !== 'eigen' || !istText(e.name, 90) || !e.name.trim()
+      || !Array.isArray(e.teile) || !struktur(e.namen) || !struktur(e.front) || !struktur(e.knoten)
+      || !Array.isArray(e.raeume) || !e.raeume.length || e.raeume.length > 3
+      || !e.raeume.every(raum => istText(raum, 32))
+      || (e.lernkopie !== undefined && typeof e.lernkopie !== 'boolean')) return false;
+    if (!e.teile.every(t => {
+      if (!t || !bauteilId(t.id) || !bauteilId(t.bmk) || !punktGueltig(t.punkt)
+        || (t.drehung !== undefined && ![0, 90, 180, 270].includes(t.drehung))
+        || (t.katalog !== undefined && !istKatalog(t.katalog))) return false;
+      const art = benutzbar(t);
+      if (!art || katalog[art].zeichen !== t.zeichen || !Array.isArray(t.klemmen)
+        || t.klemmen.length !== katalog[art].nr.split(' ').length
+        || !katalog[art].nr.split(' ').every((nr, i) => t.klemmen[i] === nr)) return false;
+      if (t.eigen !== undefined && (!istEigenesGeraet(t.eigen) || t.eigen.basis !== art)) return false;
+      if (t.werte !== undefined && (!struktur(t.werte) || !Object.entries(t.werte).every(([eigenschaft, v]) =>
+        typeof v === 'number' && Number.isFinite(v) &&
+        (eigenschaft === 'T' ? v >= 0 && v <= 100 : v > 0 && v <= 1e9)))) return false;
+      return t.beschriftungen === undefined || (struktur(t.beschriftungen) &&
+        Object.entries(t.beschriftungen).every(([nr, text]) => t.klemmen.includes(nr) && istText(text, 12)));
+    })) return false;
+    const teile = new Set(e.teile.map(t => t.id));
+    if (teile.size !== e.teile.length) return false;
+    const gruppen = new Set(e.teile.map(t => t.bmk));
+    if (Object.keys(e.namen).length !== gruppen.size || Object.keys(e.front).length !== gruppen.size
+      || ![...gruppen].every(id => Object.hasOwn(e.namen, id) && istText(e.namen[id], 45)
+        && Object.hasOwn(e.front, id) && punktGueltig(e.front[id]))) return false;
+    if (!Object.entries(e.knoten).every(([id, p]) => /^J[1-9]\d{0,6}$/.test(id) && !teile.has(id) && punktGueltig(p))) return false;
+    const pins = new Set([...Object.keys(e.knoten), ...e.teile.flatMap(t => t.klemmen.map(nr => t.id + ':' + nr))]);
+    const adernGueltig = (adern: unknown) => Array.isArray(adern)
+      && adern.every(a => !!a && typeof a.id === 'string' && /^a[1-9]\d{0,8}$/.test(a.id) &&
+        pins.has(a.von) && pins.has(a.ziel) && (a.nach === null || (a.nach !== a.von && pins.has(a.nach))) &&
+        (a.abgezogen === undefined || typeof a.abgezogen === 'boolean')
+        && (a.wegpunkte === undefined || (Array.isArray(a.wegpunkte) && a.wegpunkte.length <= 100 && a.wegpunkte.every(punktGueltig))))
+      && new Set(adern.map(a => a.id)).size === adern.length;
+    if (!adernGueltig(p.adern)) return false;
+    if (e.plan !== undefined) {
+      if (!struktur(e.plan) || !Array.isArray(e.plan.marken)
+        || !e.plan.marken.every(m => !!m && /^z[1-9][0-9]{0,8}$/.test(m.id)
+          && ['wand','tuer','mass','schiene','kanal'].includes(m.art)
+          && punktGueltig(m.von) && punktGueltig(m.nach) && (m.text === undefined || istText(m.text, 40))
+          && (m.automatisch === undefined || (m.art === 'mass' && typeof m.automatisch === 'boolean')))
+        || new Set(e.plan.marken.map(m => m.id)).size !== e.plan.marken.length
+        || (e.plan.hintergrund !== undefined && !istBild(e.plan.hintergrund, 1500000))) return false;
+      const k = e.plan.kalibrierung;
+      if (k !== undefined && (!struktur(k) || !punktGueltig(k.von) || !punktGueltig(k.nach)
+        || linienlaenge([k.von, k.nach]) < 1 || !Number.isFinite(k.meter) || k.meter <= 0 || k.meter > 100000)) return false;
+    }
+    const auftrag = e.auftrag;
+    if (!auftrag) return e.lernkopie !== true && e.diagnoseStand === undefined;
+    if (!istText(auftrag.text, 3000) || (auftrag.muster !== undefined && !adernGueltig(auftrag.muster))
+      || (auftrag.start !== undefined && !adernGueltig(auftrag.start))) return false;
+    const fall = auftrag.fehlersuche;
+    if (fall !== undefined && (!struktur(fall) || typeof fall.ader !== 'string'
+      || (fall.text !== undefined && !istText(fall.text, 1000))
+      || (fall.adern !== undefined && !adernGueltig(fall.adern))
+      || !(fall.adern ?? auftrag.muster ?? p.adern).some(a => a.id === fall.ader && a.nach)
+      || !Array.isArray(fall.schritte) || !fall.schritte.length || fall.schritte.length > 10
+      || !fall.schritte.every(s => s && (s.art === 'messen' || s.art === 'durchgang') && pins.has(s.von)
+        && pins.has(s.nach) && s.von !== s.nach && istText(s.hinweis, 150)))) return false;
+    const d = e.diagnoseStand;
+    if (d !== undefined && (!e.lernkopie || !fall || !struktur(d) || !Array.isArray(d.messungen)
+      || d.messungen.length > fall.schritte.length || !d.messungen.every((m, i) => fall.schritte[i]!.art === 'durchgang'
+        ? typeof m === 'boolean' : typeof m === 'number' && Number.isFinite(m) && m >= 0)
+      || (d.vermutung !== undefined && !p.adern.some(a => a.id === d.vermutung)))) return false;
+    const faelle = faelleVon(auftrag);
+    if (!Array.isArray(faelle) || faelle.length > 20 || (e.lernkopie && (fall ? !d : !auftrag.muster || !auftrag.start || !faelle.length))) return false;
+    const vorlage = entwurfsvorlage(p);
+    const schrittGueltig = (s: Pruefschritt) => !!s && Number.isFinite(s.temperatur) && s.temperatur >= 0 && s.temperatur <= 100
+      && Number.isFinite(s.sekunden) && s.sekunden >= 0 && s.sekunden <= 3600 && struktur(s.stellungen)
+      && Object.entries(s.stellungen).every(([id, stellung]) =>
+        (stellung === 0 || stellung === 1) && vorlage.bedienung.some(b => b.id === id));
+    return faelle.every(f => schrittGueltig(f) && typeof f.aktiv === 'boolean'
+      && (f.bruecken === undefined || ((f.bruecken === 'Stern' || f.bruecken === 'Dreieck')
+        && e.teile.some(t => t.id === f.signal && t.katalog === 'motorbrett')))
+      && (f.name === undefined || istText(f.name, 64)) && vorlage.signale.some(s => s.id === f.signal)
+      && (f.schritte === undefined || (Array.isArray(f.schritte) && f.schritte.length <= 20 && f.schritte.every(schrittGueltig))));
+
+  }
+
+  const dateiArt = 'redion-elektro-uebung';
+  const exportieren = (p: Projekt): string => JSON.stringify({ format: dateiArt, version: 1, projekt: p }, null, 2);
+  function importieren(text: string, id: string): Projekt | null {
+    try {
+      const datei: unknown = JSON.parse(text);
+      if (!struktur(datei) || datei.format !== dateiArt || datei.version !== 1 || !istProjekt(datei.projekt)) return null;
+      return { ...datei.projekt, id };
+    } catch {
+      return null;
+    }
+  }
+
+  function lernkopie(id: string, projekt: Projekt): Projekt | null {
+    const e = projekt.entwurf;
+    const auftrag = e?.auftrag;
+    if (!e || e.lernkopie || !auftrag?.muster || !auftrag.start || !faelleVon(auftrag).length || !auftrag.text.trim()) return null;
+    if (!pruefen({ ...projekt, adern: auftrag.muster }).bestanden) return null;
+    const kopie = structuredClone(projekt);
+    const { fehlersuche: _fehler, ...normalerAuftrag } = kopie.entwurf!.auftrag!;
+    return { ...kopie, id, art: 'uebung', adern: structuredClone(auftrag.start),
+      entwurf: { ...kopie.entwurf!, lernkopie: true, auftrag: normalerAuftrag } };
+  }
+
+  function diagnoseKopie(id: string, p: Projekt): Projekt | null {
+    const e = p.entwurf;
+    const a = e?.auftrag;
+    const adern = a?.fehlersuche?.adern ?? a?.muster;
+    if (!e || e.lernkopie || !a?.fehlersuche || !adern) return null;
+    const kopie = structuredClone(p);
+    return { ...kopie, id, art: 'fehler', adern: structuredClone(adern),
+      entwurf: { ...kopie.entwurf!, lernkopie: true, diagnoseStand: { messungen: [] } } };
+  }
+
+  function diagnoseMessung(p: Projekt, art: Messauftrag['art'], von: string, nach: string, wert: number | boolean): Projekt | null {
+    const e = p.entwurf;
+    const d = e?.diagnoseStand;
+    const soll = fehlerAktiv(p)?.schritte[d?.messungen.length ?? 0];
+    if (!d || !soll || soll.art !== art || !((soll.von === von && soll.nach === nach) || (soll.von === nach && soll.nach === von))) return null;
+    return { ...p, entwurf: { ...e!, diagnoseStand: { ...d, messungen: d.messungen.concat(wert) } } };
+  }
+
+  function pruefen(projekt: Projekt) {
+    const faelle = faelleVon(projekt.entwurf?.auftrag);
+    const modell = fuerProjekt(projekt);
+    const ergebnisse = faelle.map((fall, index) => {
+      const name = fall.name || 'Prüffall ' + (index + 1);
+      const signal = modell.signale.find(s => s.id === fall.signal);
+      if (!signal) return { name, bestanden: false, meldung: 'Der Melder des Soll-Zustands fehlt.' };
+      let stand = modell.takt(projekt, 20, {}, {}, {});
+      for (const schritt of [...(fall.schritte ?? []), fall]) {
+        stand = modell.takt(projekt, schritt.temperatur, schritt.stellungen, stand.ergebnis.spulen, stand.uhren, schritt.sekunden, true, stand.schutz);
+        if (!stand.ergebnis.ok || stand.ergebnis.konvergiert === false)
+          return { name, bestanden: false, meldung: stand.ergebnis.fehler || 'Die Schaltung hat keinen stabilen Zustand erreicht.' };
+      }
+      const motor = modell.teile.find(t => t.id === signal.id && t.katalog === 'motorbrett');
+      if (motor && fall.bruecken && modell.motorwerte(projekt, stand.ergebnis, motor).art !== fall.bruecken)
+        return { name, bestanden: false, meldung: 'Für diesen Prüffall sind die Brücken in ' + fall.bruecken + ' zu setzen.' };
+      const ist = motor ? modell.motorBestromt(projekt, stand.ergebnis, motor) : modell.signalAn(signal, stand.ergebnis, stand.uhren);
+      const bestanden = ist === fall.aktiv;
+      return { name, bestanden, meldung: signal.name + ' ist ' + (ist ? 'aktiv' : 'inaktiv') +
+        (bestanden ? '. Der Soll-Zustand ist erfüllt.' : '. Erwartet: ' + (fall.aktiv ? 'aktiv.' : 'inaktiv.')) };
+    });
+    const anzahl = ergebnisse.filter(f => f.bestanden).length;
+    return { bestanden: !!faelle.length && anzahl === faelle.length, ergebnisse,
+      meldung: !faelle.length ? 'Lege zuerst einen Soll-Zustand fest.'
+        : ergebnisse.length === 1 ? ergebnisse[0]!.meldung : anzahl + ' von ' + faelle.length + ' Prüffällen erfüllt.' };
+  }
+
+  const modelle = Object.fromEntries(codes.map(code => [code, fuer(code, vorlagen[code])])) as Record<Aufgabe, ReturnType<typeof fuer>>;
+  const istProjekt = (p: unknown): p is Projekt => {
+    if (typeof p !== 'object' || !p) return false;
+    const code = aufgabeVon(p as Projekt);
+    if (code === 'eigen') {
+      const projekt = p as Projekt;
+      return eigenerEntwurf(projekt) && fuerProjekt(projekt).istProjekt(projekt);
+    }
+    return istAufgabe(code) && !(p as Projekt).entwurf && modelle[code].istProjekt(p);
+  };
+  const fuerProjekt = (p: Projekt) => p.entwurf ? fuer('eigen', entwurfsvorlage(p)) : modelle[vorlagenCode(p)];
+  return { ...modelle.alarm, modelle, codes, aufgabeVon, istAufgabe, istModus, istProjekt, fuerProjekt,
+    katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, amperemeterEinsetzen, orthogonal, kreuzungen, leer, kopie, einfuegen, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen };
+})();

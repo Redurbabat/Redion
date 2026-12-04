@@ -32,6 +32,51 @@ Für die normale Offline-Nutzung ist kein Build nötig. Für Entwicklung Node.js
 | RED Home Server | SQLite, private Gerätefreigabe, Sync-Pilot, Dashboard, Backup und Vault-Bausteine |
 | RED Ecosystem | RED ID, SDK 0.15, Geräteverwaltung, Share, Files, Config, Search, Clipboard, App Center, lokale AI-/MCP-Hub-Piloten |
 
+Unter **Elektro → Elektro-Werkstatt** lassen sich vier Aufgaben aus
+*Fachzeichnen für Montage-Elektriker/-innen* (Kapitel 10.8 und 10.9)
+simulieren. Jede Aufgabe bietet eine fertig verdrahtete Kopie, eine
+Verdrahtungsübung und eine Kopie mit einem vorbereiteten Fehler. Die
+Ansichten teilen sich Geräte und Klemmen. Berechnete Aderströme,
+Effektivspannungen und [Tonaufnahmen](FREMDCODE.md#tonaufnahmen-für-die-elektro-werkstatt)
+sind offline verfügbar. Die Temperaturschwelle von 50 °C ist ein
+Beispielwert. Das Zeitrelais in Aufgabe 1 wartet drei Minuten.
+
+Mit **Leeres Projekt**, **Als eigene Übung kopieren** oder **Beispiel öffnen**
+startest du den Editor. Ziehe Bauteile im Schema, in der Geräteansicht oder im
+Grundriss. Verbinde je zwei Klemmen und passe die Aderwege mit Knickpunkten an.
+Abzweigungen sind im Schema mit einem Punkt markiert. Im Grundriss kannst du
+Wände, Türen und Masslinien zeichnen oder eine lokale PDF-Seite hinterlegen.
+In der Geräteansicht kannst du Hutschienen, Kabelkanäle und nummerierte
+Reihenklemmen platzieren.
+
+Zur Fehlersuche kannst du einzelne Verbraucher auswählen, Spannungen messen,
+im abgeschalteten Stromkreis den Durchgang prüfen oder ein Amperemeter in eine
+Ader einsetzen. Die 24-V-Beispiele enthalten Treppenhauslicht, ein
+Stromstossrelais sowie einen Wechselstrommotor mit Schütz. Der Motor ist als
+Wirkwiderstand modelliert. Beim Treppenhausautomaten beginnt die Nachlaufzeit,
+sobald der Taster losgelassen wird.
+
+Die Beispiele **Drehstrommotor in Stern** und **Drehstrommotor in Dreieck**
+verwenden das Klemmenbrett aus Kapitel 15.1. Die Adern und Brücken lassen sich
+einzeln ziehen und verbinden. Die Werkstatt berechnet Strangspannungen und
+Aderströme mit drei ohmschen Wicklungen. Das Verteilungsbeispiel enthält
+Überlast und Fehlerstrom als getrennte Situationen. Die Schutzgeräte lösen
+im Modell bei Überschreiten ihrer Schwelle direkt aus.
+
+Unter **Eigenes Gerät anlegen** speicherst du ein wiederverwendbares Gerät mit
+Schaltverhalten, Anschlussnamen, Symbol und optionalem Bild. Mit **Massstab
+kalibrieren** nutzt du eine bekannte Strecke im Grundriss als Referenz. Die
+Materialliste summiert die gezeichneten Leitungslängen nach Kabeltyp und
+führt die verwendeten Bauteile auf. Eine **Fehlersuche als Lernkopie** führt
+durch selbst festgelegte Messschritte und speichert Messwerte und Diagnose.
+
+Für eine Lernaufgabe speicherst du den Auftrag, einen oder mehrere Prüffälle,
+die Musterlösung und eine Startverdrahtung. Prüffälle können Tastimpulse und
+Wartezeiten enthalten. **Lernkopie erstellen** öffnet eine unabhängige Übung.
+Der PDF-Export erstellt Stromlaufschema, Installationsplan, Klemmen- und
+Aderliste. Mit `.redion-elektro.json` kannst du das bearbeitbare Projekt
+weitergeben und als eigene Kopie importieren.
+
 Der Desktop-Stand aus [PR #262](https://github.com/Redurbabat/Redion/pull/262) enthält die Integration von #258 und #261. Der Integrations-Commit bestand sieben Workflows bzw. 13 Checks. Eine isolierte, unsignierte Windows-Vorschau wurde gebaut. Das ist kein Nachweis für die aktuelle Revision oder einen laufenden Heimserver.
 
 ## Architektur

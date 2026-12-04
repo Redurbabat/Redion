@@ -143,7 +143,7 @@ if (!lock) {
     if (skipped) dialog.showErrorBox('Nicht alle Dateien geöffnet', skipped + ' Datei(en) konnten nicht geöffnet werden. Höchstens 16 Dateien gleichzeitig, unterstütztes Format und maximal 4 GB. Unlesbare oder veränderte Dateien bitte erneut auswählen. Originale bleiben unverändert.');
     mainWindow?.webContents.send('redion:files:available');
   });
-  const argumentsFiles = args => args.filter(value => path.isAbsolute(value) && /\.(redion|pdf)$/i.test(value));
+  const argumentsFiles = args => args.filter(value => path.isAbsolute(value) && /\.(?:redion(?:-elektro\.json)?|pdf)$/i.test(value));
   // macOS Finder opens documents using open-file, sometimes before app.ready.
   // Keep paths in memory until the existing read-only import bridge is ready.
   app.on('open-file', (event, filename) => {
