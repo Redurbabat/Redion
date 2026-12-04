@@ -72,6 +72,13 @@ try {
     assert.equal(await planstatus.isVisible(), false);
     await klick('Plan einpassen');
     assert.equal(await labor.locator('.ta-bild').getAttribute('data-eingepasst'), 'true');
+    const rahmen = await plan.getAttribute('viewBox');
+    assert.notEqual(rahmen, '0 0 820 490');
+    const faktor = await plan.evaluate(el => {
+      const svg = el as SVGSVGElement;
+      return svg.getScreenCTM()!.a / (svg.parentElement!.clientWidth / 820);
+    });
+    if (mobil) assert.ok(faktor >= 1.8, 'Die eingepasste Schaltung bleibt zu klein: ' + faktor);
     await inspektor.getByRole('button', { name: 'M1', exact: true }).click();
     await planmeldung.getByText('Stromweg · M1').waitFor();
     assert.equal(await plan.locator('.ta-ader.aktiv:not(.abgeblendet)').count(), 5);
@@ -84,7 +91,7 @@ try {
     await plan.locator('.ta-aderwert').getByText(/3[.,]83\s*A/).waitFor();
     await planmeldung.getByText(/Ader 1 · L1 · Strom fliesst/).waitFor();
     await planmeldung.getByText(/3[.,]83\s*A/).waitFor();
-    if (!mobil) await bild('Aderstrom');
+    if (!mobil) await bild('Schaltung-Eingepasst');
     await klick('Versorgung ausschalten');
     await planmeldung.getByText(/Kein Stromfluss/).waitFor();
     await planmeldung.getByText(/^0\s*A$/).waitFor();
@@ -95,17 +102,20 @@ try {
     const planKante = () => plan.evaluate(el => el.getBoundingClientRect().top
       - el.closest('.ta-haupt')!.getBoundingClientRect().top);
     const position = await planKante();
-    await klemme('M1:U1').press('Enter');
+    if (mobil) await klemme('M1:U1').tap();
+    else await klemme('M1:U1').press('Enter');
     await planmeldung.getByText(/Zweite Klemme wählen/).waitFor();
     assert.equal(await planKante(), position);
-    await klemme('M1:U2').press('Enter');
+    if (mobil) await klemme('M1:U2').tap();
+    else await klemme('M1:U2').press('Enter');
     await plan.locator('.ta-spannungswert').getByText(/230(?:[.,]\d+)?\s*V/).waitFor();
     await planmeldung.getByText(/230(?:[.,]\d+)?\s*V/).waitFor();
     assert.equal(await planKante(), position);
     await klick('Geräteansicht');
     await planmeldung.getByText(/230(?:[.,]\d+)?\s*V/).waitFor();
     await klick('Stromlaufschema');
-    await bild('Messanzeige');
+    assert.equal(await plan.getAttribute('viewBox'), rahmen);
+    await bild('Schaltung-Messen');
     await klick('Messpunkte zurücksetzen');
     await planmeldung.getByText('Erste Klemme wählen').waitFor();
     assert.equal(await plan.locator('.ta-spannungswert').count(), 0);
@@ -116,6 +126,8 @@ try {
     await klemme('M1:U1').press('Enter');
     await planmeldung.getByText('Durchgang', { exact: true }).waitFor();
     await klick('Versorgung einschalten');
+    await klick('Ganze Zeichenfläche');
+    assert.equal(await plan.getAttribute('viewBox'), '0 0 820 490');
     await klick('Fehlersuche bearbeiten');
     await dialog.getByLabel('Aufgabenstellung').fill('Finde die offene Phase.');
     await dialog.getByRole('button', { name: 'Fehlersuche speichern' }).click();

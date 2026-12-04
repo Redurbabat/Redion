@@ -292,6 +292,7 @@
 .ta-anschlussseite .ta-koerper { fill: var(--ta-flaeche); stroke-width: 2px; }
 .ta-plan { display: block; width: 100%; min-width: 595px; background: var(--bg); }
 .ta-bild[data-eingepasst="true"] .ta-plan { min-width: 0; }
+.ta-bild:not([data-gezoomt="true"]) .ta-plan[data-schaltausschnitt="true"] { max-height: min(65dvh, 680px); }
 .ta-labor button.ta-sprung { display: none; }
 .ta-inspektor.ta-inspektor-offen button.ta-sprung { display: inline-flex; justify-self: start; }
 .ta-plan text { fill: var(--text); font-family: inherit; font-size: 12px; pointer-events: none; paint-order: stroke; }

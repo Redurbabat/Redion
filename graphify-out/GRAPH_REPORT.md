@@ -1,7 +1,7 @@
 # Graph Report - Redion  (2026-12-04)
 
 ## Corpus Check
-- 1932 files · ~6,167,784 words
+- 1932 files · ~6,168,409 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 37 file(s) not represented in the graph (top: (none) 12, .bat 9, .example 2)
 

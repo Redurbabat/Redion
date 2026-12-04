@@ -67,6 +67,7 @@ const Temperaturalarm = (() => {
     const sichtFokus = new Map<Ansicht, Punkt>();
     const eingepasst = new Set<Ansicht>();
     const zoom = new Map<Ansicht, number>();
+    let schaltAusschnitt: { projekt: Projekt; rahmen: [number, number, number, number] | null } | null = null;
     let vergleich: Ansicht | null = null;
     let anschlussseite = false;
     let inspektorOffen = false;
@@ -1030,7 +1031,9 @@ const Temperaturalarm = (() => {
       if (!svg || mini.hidden) return;
       const punkte = ansicht === 'stromlauf' ? modell.teile.map(t => t.punkt)
         : geraete().map(id => ansicht === 'geraete' ? geraetePosition(id) : projekt.orte[id]!);
-      mini.querySelector('g')!.innerHTML = punkte.map(([x, y]) => `<circle cx="${x / 8.2}" cy="${y / 8.17}" r="2"/>`).join('');
+      const rahmen = svg.viewBox.baseVal;
+      mini.querySelector('g')!.innerHTML = punkte.map(([x, y]) =>
+        `<circle cx="${100 * (x - rahmen.x) / rahmen.width}" cy="${60 * (y - rahmen.y) / rahmen.height}" r="2"/>`).join('');
       miniAusschnitt();
     }
 
@@ -1045,17 +1048,42 @@ const Temperaturalarm = (() => {
     }
 
     function bildZoom(faktor: number, clientX?: number, clientY?: number) {
-      if (ansicht === 'verdrahtung') return;
       const bild = ui('.ta-bild');
+      const svg = bild.querySelector<SVGSVGElement>('svg.ta-plan');
+      const matrix = svg?.getScreenCTM();
+      if (!svg || !matrix) return;
       const r = bild.getBoundingClientRect();
-      const x = clientX === undefined ? r.width / 2 : clientX - r.left;
-      const y = clientY === undefined ? r.height / 2 : clientY - r.top;
-      const px = (bild.scrollLeft + x) / Math.max(bild.scrollWidth, 1);
-      const py = (bild.scrollTop + y) / Math.max(bild.scrollHeight, 1);
+      const mitte = new DOMPoint(clientX ?? r.left + r.width / 2, clientY ?? r.top + r.height / 2);
+      const planPunkt = mitte.matrixTransform(matrix.inverse());
       zoom.set(ansicht, Math.max(1, Math.min(4, faktor)));
       uebersichtMalen();
-      bild.scrollTo(px * bild.scrollWidth - x, py * bild.scrollHeight - y);
+      const neu = svg.getScreenCTM();
+      if (neu) {
+        const bildPunkt = planPunkt.matrixTransform(neu);
+        bild.scrollBy(bildPunkt.x - mitte.x, bildPunkt.y - mitte.y);
+      }
       miniAusschnitt();
+    }
+
+    function ausschnittEinpassen(svg: SVGSVGElement) {
+      if (schaltAusschnitt?.projekt !== projekt) {
+        const inhalt = svg.querySelector<SVGGElement>('.ta-schaltungsinhalt')!;
+        const titel = svg.querySelector<SVGTextElement>('.ta-svg-titel')!;
+        const { x, y, width, height } = inhalt.getBBox();
+        const seite = svg.viewBox.baseVal;
+        const breite = Math.min(seite.width, Math.ceil(Math.max(320, width + 64, titel.getBBox().width + 32)));
+        const hoehe = Math.min(seite.height, Math.ceil(Math.max(218, height + 70)));
+        const links = Math.max(0, Math.min(seite.width - breite, Math.floor(x + (width - breite) / 2)));
+        const oben = Math.max(0, Math.min(seite.height - hoehe, Math.floor(y - 43)));
+        schaltAusschnitt = { projekt, rahmen: width > 0 && height > 0 ? [links, oben, breite, hoehe] : null };
+      }
+      const rahmen = schaltAusschnitt.rahmen;
+      if (!rahmen) return;
+      svg.setAttribute('viewBox', rahmen.join(' '));
+      svg.dataset.schaltausschnitt = 'true';
+      const titel = svg.querySelector('.ta-svg-titel')!;
+      titel.setAttribute('x', String(rahmen[0] + 16));
+      titel.setAttribute('y', String(rahmen[1] + 22));
     }
 
     function flaecheMalen() {
@@ -1069,6 +1097,10 @@ const Temperaturalarm = (() => {
       if (messwert && pfad) {
         const mitte = pfad.getPointAtLength(pfad.getTotalLength() / 2);
         messwert.setAttribute('transform', messwertPosition(mitte.x, mitte.y));
+      }
+      const bearbeitetFlaeche = paletteOffen || lernBauteil || platzieren || knotenEin || knickEinfuegen || gruppenmodus;
+      if (ansicht === 'stromlauf' && eingepasst.has(ansicht) && !bearbeitetFlaeche) {
+        ausschnittEinpassen(bild.querySelector<SVGSVGElement>('.ta-plan')!);
       }
       uebersichtMalen();
       vergleichMalen();
@@ -2146,6 +2178,7 @@ const Temperaturalarm = (() => {
         <defs><pattern id="${raster}" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20"/></pattern></defs>
         <rect class="ta-raster" width="820" height="490" fill="url(#${raster})"/>
         ${real && projekt.entwurf?.plan?.marken.some(m => m.art === 'schiene') ? '' : schienen}
+        <g class="ta-schaltungsinhalt">
         ${real ? planMarken(true) : ''}
         ${real ? geraete().map(gehaeuseSvg).join('') : ''}
         ${projekt.adern.map(aenderSvg).join('')}
@@ -2153,10 +2186,11 @@ const Temperaturalarm = (() => {
         ${real ? '' : modell.teile.filter(t => sichtbar.has(t.bmk)).map(zeichenSvg).join('')}
         ${Object.keys(modell.knoten).map(p => pinSvg(p, false)).join('')}
         ${[...modell.pinTeile].filter(([, t]) => sichtbar.has(t.bmk)).map(([p]) => pinSvg(p, true)).join('')}
+        <g class="ta-aderetiketten" aria-hidden="true">${zeigenKennzeichen ? aderEtiketten() : ''}</g>
+        </g>
         <g class="ta-ausrichtung">${ausrichtungsLinien()}</g>
         <g class="ta-drahtvorschau" aria-hidden="true"></g>
         <rect class="ta-gruppenrahmen" width="0" height="0" aria-hidden="true"/>
-        <g class="ta-aderetiketten" aria-hidden="true">${zeigenKennzeichen ? aderEtiketten() : ''}</g>
         ${messwertSvg()}
       </svg>`;
     }
@@ -2222,8 +2256,9 @@ const Temperaturalarm = (() => {
       const undo = aktion('undo', symbol('undo', 16), '', `aria-label="Rückgängig" title="Rückgängig" ${rueck.length ? '' : 'disabled'}`)
         + (projekt.entwurf ? aktion('redo', symbol('redo', 16), '', `aria-label="Wiederholen" title="Wiederholen" ${vor.length ? '' : 'disabled'}`) : '');
       const passt = eingepasst.has(ansicht);
-      const formatLabel = passt ? 'Plan vergrössern' : 'Plan einpassen';
-      const format = ansicht !== 'verdrahtung' ? aktion('einpassen', symbol('maximize', 18) + '<span>Einpassen</span>', '',
+      const formatLabel = passt ? 'Ganze Zeichenfläche' : 'Plan einpassen';
+      const format = ansicht !== 'verdrahtung' ? aktion('einpassen',
+        symbol('maximize', 18) + `<span>${passt ? 'Zeichenfläche' : 'Einpassen'}</span>`, '',
         `class="ta-einpassen" aria-label="${formatLabel}" title="${formatLabel}" aria-pressed="${passt}"`) : '';
       const neu = bearbeitbar() ? aktion('teil-neu', symbol('plus', 16) + 'Bauteil', '',
         'class="ta-hauptaktion" aria-label="Bauteil hinzufügen" title="Bauteil hinzufügen"') : '';
@@ -2842,6 +2877,8 @@ const Temperaturalarm = (() => {
         case 'plan-auswahl-leeren': planAuswahlLeeren(); return;
         case 'einpassen':
           zoom.delete(ansicht);
+          sichtWiederherstellen = [0, 0];
+          if (ansicht === 'stromlauf') schaltAusschnitt = null;
           if (eingepasst.has(ansicht)) eingepasst.delete(ansicht);
           else eingepasst.add(ansicht);
           break;
@@ -3147,8 +3184,8 @@ const Temperaturalarm = (() => {
         offenesMenue.querySelector('summary')?.focus({ preventScroll: true });
         return;
       }
-      if (e.key === 'Escape' && (palettenTeil || gruppenmodus || inspektorOffen)) {
-        palettenTeil = null;
+      if (e.key === 'Escape' && (palettenTeil || lernBauteil || gruppenmodus || inspektorOffen)) {
+        palettenTeil = lernBauteil = null;
         gruppenmodus = false;
         gruppe.clear();
         inspektorOffen = false;

@@ -180,11 +180,13 @@ try {
     await labor.getByRole('status').getByText(/Setze zuerst die fehlenden Bauteile/).waitFor();
     await labor.locator('.ta-autor').getByRole('button', { name: 'M1 · Motorenklemmenbrett', exact: true }).click();
     if (mobil && await labor.getByRole('button', { name: 'Plan einpassen', exact: true, includeHidden: true }).count()) await werkstattKlick(labor, 'Plan einpassen');
+    assert.equal(await plan.getAttribute('viewBox'), '0 0 820 490');
     await plan.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'start' }));
     const p = await svgPunkt(345, 313);
     if (mobil) await page.touchscreen.tap(p.x, p.y);
     else await page.mouse.click(p.x, p.y);
     await plan.locator('.ta-symbol[data-id="M1"]').waitFor();
+    assert.equal(await plan.getAttribute('data-schaltausschnitt'), 'true');
     await werkstattKlick(labor, 'Lösung prüfen');
     await werkstattKlick(labor, 'Klemme zeigen');
     assert.ok(await plan.locator('.ta-pin.fehler').count() > 0);
