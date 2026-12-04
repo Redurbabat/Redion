@@ -247,7 +247,25 @@
 .ta-gruppenleiste { flex-basis: 100%; }
 .ta-gruppenleiste:empty { display: none; }
 .ta-werkzeuge button { font-size: .84rem; padding-inline: 9px; }
+.ta-labor .ta-einpassen { min-width: 40px; padding: 6px 9px; }
 .ta-labor .ta-menuegruppe button:is([data-aktion="undo"], [data-aktion="redo"]) { width: 40px; padding: 0; }
+.ta-planstatus {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 55px;
+  padding: 5px 9px 5px 11px;
+  border-block-end: 1px solid var(--ta-line);
+  background: var(--bg);
+}
+.ta-planmeldung { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.ta-planmeldung b, .ta-planmeldung span { display: block; font-size: .82rem; overflow-wrap: anywhere; }
+.ta-planmeldung span { color: var(--ta-dim); }
+.ta-planmeldung strong { flex: none; max-width: 48%; color: var(--ta-blue); font-size: 1.13rem; font-variant-numeric: tabular-nums; }
+.ta-planmeldung .ta-stromwert { color: var(--ta-flow); }
+:root[data-theme="dark"] .ta-planmeldung .ta-stromwert { color: var(--ta-flow-bright); }
+.ta-planmeldung strong:empty { display: none; }
+.ta-labor .ta-planstatus button { flex: none; min-width: 38px; padding: 0; font-size: 1.25rem; }
 .ta-bild { overflow: auto; min-width: 0; background: var(--ta-flaeche); }
 .ta-bild[data-gezoomt="true"] { max-height: min(63vh, 570px); }
 .ta-plaene { display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -415,6 +433,8 @@
   .ta-labor .ta-ansichtwahl select { flex: 1; min-width: 0; appearance: auto; color: var(--ta-blue); font-weight: 650; }
   .ta-werkzeuge { padding: 7px; gap: 5px; }
   .ta-werkzeugoptionen { margin-inline-start: 0; }
+  .ta-labor .ta-einpassen { min-width: 44px; padding: 6px; }
+  .ta-einpassen span { display: none; }
   .ta-plaene.ta-mit-vergleich { grid-template-columns: minmax(0, 1fr); }
   .ta-vergleich { border-inline-start: 0; border-block-start: 1px solid var(--ta-line); }
   .ta-haupt, .ta-inspektor { scroll-margin-block-start: 62px; }

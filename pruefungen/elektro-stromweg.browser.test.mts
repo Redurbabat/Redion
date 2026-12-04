@@ -32,7 +32,19 @@ try {
     const klick = (name: string) => werkstattKlick(labor, name, mobil);
     const plan = labor.locator('.ta-plan');
     const inspektor = labor.locator('.ta-inspektor');
+    const planstatus = labor.locator('.ta-planstatus');
+    const planmeldung = planstatus.getByRole('status');
     const aufgabe = labor.getByRole('combobox', { name: 'Aufgabe', exact: true, includeHidden: true });
+    const bild = async (name: string) => {
+      if (!screenshots) return;
+      const offlineHinweis = page.locator('#offline-streifen button[data-a="zu"]');
+      if (await offlineHinweis.isVisible()) await offlineHinweis.click();
+      await page.evaluate(() => document.getElementById('scroll')?.scrollTo(0, 0));
+      await page.screenshot({
+        path: join(screenshots, `Redion-${name}-${mobil ? 'Handy' : 'Desktop'}.png`),
+        animations: 'disabled'
+      });
+    };
 
     await werkstattProjektwahl(labor, aufgabe, 'zeit');
     await klick('Simulation pausieren');
@@ -57,34 +69,53 @@ try {
     await dialog.getByLabel('Schaltung').selectOption('stern');
     await dialog.getByRole('button', { name: 'Beispiel als Projekt öffnen' }).click();
     await dialog.waitFor({ state: 'hidden' });
+    assert.equal(await planstatus.isVisible(), false);
+    await klick('Plan einpassen');
+    assert.equal(await labor.locator('.ta-bild').getAttribute('data-eingepasst'), 'true');
     await inspektor.getByRole('button', { name: 'M1', exact: true }).click();
-    await labor.getByText('Stromweg · M1').waitFor();
+    await planmeldung.getByText('Stromweg · M1').waitFor();
     assert.equal(await plan.locator('.ta-ader.aktiv:not(.abgeblendet)').count(), 5);
     assert.ok(await plan.locator('.ta-ader.abgeblendet').count() > 0);
+    await klick('Auswahl aufheben');
+    assert.equal(await planstatus.isVisible(), false);
+    assert.equal(await plan.locator('.ta-ader.abgeblendet').count(), 0);
     const leiter = plan.locator('.ta-ader[data-id="a1"]');
     await leiter.press('Enter');
     await plan.locator('.ta-aderwert').getByText(/3[.,]83\s*A/).waitFor();
-    await klick('M1');
-    await klick('Wicklung U messen');
+    await planmeldung.getByText(/Ader 1 · L1 · Strom fliesst/).waitFor();
+    await planmeldung.getByText(/3[.,]83\s*A/).waitFor();
+    if (!mobil) await bild('Aderstrom');
+    await klick('Versorgung ausschalten');
+    await planmeldung.getByText(/Kein Stromfluss/).waitFor();
+    await planmeldung.getByText(/^0\s*A$/).waitFor();
+    await klick('Versorgung einschalten');
+    await klick('Spannung messen');
+    await planmeldung.getByText('Erste Klemme wählen').waitFor();
+    const klemme = (id: string) => plan.locator('.ta-pin[data-id="' + id + '"]');
+    const planKante = () => plan.evaluate(el => el.getBoundingClientRect().top
+      - el.closest('.ta-haupt')!.getBoundingClientRect().top);
+    const position = await planKante();
+    await klemme('M1:U1').press('Enter');
+    await planmeldung.getByText(/Zweite Klemme wählen/).waitFor();
+    assert.equal(await planKante(), position);
+    await klemme('M1:U2').press('Enter');
     await plan.locator('.ta-spannungswert').getByText(/230(?:[.,]\d+)?\s*V/).waitFor();
-    if (screenshots) {
-      const offlineHinweis = page.locator('#offline-streifen button[data-a="zu"]');
-      if (await offlineHinweis.isVisible()) await offlineHinweis.click();
-      if (mobil) {
-        await klick('Plan einpassen');
-        await labor.locator('.ta-ansichten').evaluate(el => {
-          const scroll = document.getElementById('scroll')!;
-          scroll.scrollTop = 0;
-          scroll.scrollTop = el.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 7;
-        });
-      } else {
-        await page.evaluate(() => document.getElementById('scroll')?.scrollTo(0, 0));
-      }
-      await page.screenshot({
-        path: join(screenshots, mobil ? 'Redion-Stromfluss-Handy.png' : 'Redion-Stromfluss-Desktop.png'),
-        animations: 'disabled'
-      });
-    }
+    await planmeldung.getByText(/230(?:[.,]\d+)?\s*V/).waitFor();
+    assert.equal(await planKante(), position);
+    await klick('Geräteansicht');
+    await planmeldung.getByText(/230(?:[.,]\d+)?\s*V/).waitFor();
+    await klick('Stromlaufschema');
+    await bild('Messanzeige');
+    await klick('Messpunkte zurücksetzen');
+    await planmeldung.getByText('Erste Klemme wählen').waitFor();
+    assert.equal(await plan.locator('.ta-spannungswert').count(), 0);
+    await klick('Durchgang prüfen');
+    await planmeldung.getByText('Strom ausschalten', { exact: true }).waitFor();
+    await klick('Versorgung ausschalten');
+    await klemme('G1:L1').press('Enter');
+    await klemme('M1:U1').press('Enter');
+    await planmeldung.getByText('Durchgang', { exact: true }).waitFor();
+    await klick('Versorgung einschalten');
     await klick('Fehlersuche bearbeiten');
     await dialog.getByLabel('Aufgabenstellung').fill('Finde die offene Phase.');
     await dialog.getByRole('button', { name: 'Fehlersuche speichern' }).click();
