@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+
+const html = await readFile(new URL('../redion-einzeldatei.html', import.meta.url), 'utf8');
+const ursprung = 'https://elektro-aderkennzeichen.test/';
+const bilder = process.env.REDION_SCREENSHOTS;
+const browser = await chromium.launch(process.env.REDION_CHROMIUM ? { executablePath: process.env.REDION_CHROMIUM } : {});
+
+try {
+  for (const handy of [false, true]) {
+    const context = await browser.newContext({
+      viewport: { width: handy ? 390 : 1520, height: handy ? 950 : 1280 }, deviceScaleFactor: handy ? 2 : 1,
+      isMobile: handy, hasTouch: handy, acceptDownloads: true, serviceWorkers: 'block'
+    });
+    await context.route('**/*', route => {
+      const req = route.request();
+      return req.isNavigationRequest() && req.url() === ursprung ? route.fulfill({ contentType: 'text/html', body: html }) : route.abort();
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    const fehler: string[] = [];
+    page.on('pageerror', e => fehler.push(e.message));
+    await page.goto(ursprung + '#elektro-werkstatt');
+    await page.getByRole('button', { name: /Loslegen/ }).click();
+    const werkstatt = page.locator('.ta-labor');
+    const taste = (name: string) => werkstatt.getByRole('button', { name, exact: true });
+    const klick = (name: string) => handy ? taste(name).tap() : taste(name).click();
+    const dialog = page.getByRole('dialog');
+    const plan = werkstatt.locator('.ta-bild .ta-plan');
+    const inspektor = werkstatt.locator('.ta-inspektor');
+    const menue = werkstatt.locator('.ta-projektmenue summary');
+    const waehle = async (art: string) => {
+      await klick('Aderkennzeichen ändern');
+      await dialog.getByLabel('Aderkennzeichen').selectOption(art);
+      await dialog.getByRole('button', { name: 'Aderkennzeichen speichern' }).click();
+      await dialog.waitFor({ state: 'hidden' });
+    };
+    await klick('Beispiel öffnen');
+    await dialog.getByLabel('Schaltung').selectOption('stern');
+    await dialog.getByRole('button', { name: 'Beispiel als Projekt öffnen' }).click();
+    await context.setOffline(true);
+    const etikett = (zeichen: string) => plan.locator('.ta-aderetiketten [data-leiter="' + zeichen + '"]');
+    for (const zeichen of ['L1', 'L2', 'L3', 'PE']) await etikett(zeichen).waitFor();
+    const aktiv = await plan.locator('.ta-ader.aktiv').count();
+    await klick('Aderkennzeichen');
+    assert.equal(await plan.locator('.ta-aderetiketten [data-leiter]').count(), 0);
+    assert.equal(await plan.locator('.ta-ader.aktiv').count(), aktiv);
+    await klick('Aderkennzeichen');
+    await etikett('L2').waitFor();
+    if (bilder && !handy) {
+      const offline = page.locator('#offline-streifen button[data-a="zu"]');
+      if (await offline.isVisible()) await offline.click();
+      await page.evaluate(() => document.getElementById('scroll')?.scrollTo(0, 0));
+      await page.screenshot({ path: join(bilder, 'Redion-Aderkennzeichen-Stromlaufschema.png'), animations: 'disabled' });
+    }
+
+    await klick('Verdrahtung');
+    const filter = werkstatt.getByRole('group', { name: 'Adern nach Kennzeichen filtern' });
+    const zeilen = werkstatt.getByRole('table').locator('tbody tr');
+    await filter.getByRole('button', { name: 'L2', exact: true }).click();
+    assert.equal(await zeilen.count(), 1);
+    if (handy) {
+      const ansicht = werkstatt.locator('.ta-tabelle');
+      assert.ok(await ansicht.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      if (bilder) {
+        const offline = page.locator('#offline-streifen button[data-a="zu"]');
+        if (await offline.isVisible()) await offline.click();
+        await filter.evaluate(el => el.scrollIntoView({ block: 'center' }));
+        await page.screenshot({ path: join(bilder, 'Redion-Aderliste-Handy.png'), animations: 'disabled' });
+      }
+    }
+    await klick('Ader 2');
+    assert.match(await inspektor.locator('.ta-aderart').innerText(), /L2\s+Automatisch/);
+    await waehle('Steuer');
+    assert.match(await inspektor.locator('.ta-aderart').innerText(), /Steuer\s+Manuell/);
+    assert.equal(await inspektor.locator('.ta-leitermarke').innerText(), 'Steuer');
+    assert.equal(await zeilen.count(), 6);
+    await klick('Rückgängig');
+    await klick('Ader 2');
+    assert.equal(await inspektor.locator('.ta-leitermarke').innerText(), 'L2');
+    await klick('Wiederholen');
+    await filter.getByRole('button', { name: 'Steuer', exact: true }).click();
+    assert.equal(await zeilen.count(), 1);
+    await filter.getByRole('button', { name: 'Alle Adern' }).click();
+    await klick('Ader 3');
+    await waehle('leer');
+    assert.equal(await inspektor.locator('.ta-leitermarke').count(), 0);
+    await klick('Stromlaufschema');
+    assert.equal(await plan.locator('.ta-ader.aktiv').count(), aktiv);
+    await etikett('Steuer').waitFor();
+    assert.equal(await etikett('L3').count(), 0);
+
+    await menue.click();
+    const [projektDatei] = await Promise.all([page.waitForEvent('download'), klick('Projekt exportieren')]);
+    const bytes = await readFile((await projektDatei.path())!);
+    const datei = JSON.parse(bytes.toString());
+    assert.equal(datei.projekt.adern.find((a: { id: string }) => a.id === 'a2').kennzeichen, 'Steuer');
+    assert.equal(datei.projekt.adern.find((a: { id: string }) => a.id === 'a3').kennzeichen, null);
+    await werkstatt.locator('input[data-feld=import]').setInputFiles({
+      name: 'Drehstrom.redion-elektro', mimeType: 'application/json', buffer: bytes
+    });
+    await werkstatt.getByRole('status').getByText('Projekt als neue Kopie importiert.').waitFor();
+    await etikett('Steuer').waitFor();
+    assert.equal(await etikett('L3').count(), 0);
+    if (!handy) {
+      await menue.click();
+      const [pdf] = await Promise.all([page.waitForEvent('download'), klick('Plan als PDF speichern')]);
+      assert.equal((await readFile((await pdf.path())!)).subarray(0, 5).toString(), '%PDF-');
+    }
+    await klick('Beispiel öffnen');
+    await dialog.getByLabel('Schaltung').selectOption('verteilung');
+    await dialog.getByRole('button', { name: 'Beispiel als Projekt öffnen' }).click();
+    await etikett('N').first().waitFor();
+    assert.deepEqual(fehler, []);
+    console.log((handy ? 'Handy' : 'Desktop') + ': Ableitung, Filter, manuelle Kennzeichnung, Verlauf, Export und Import geprüft.');
+    await context.close();
+  }
+} finally {
+  await browser.close();
+}

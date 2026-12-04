@@ -635,7 +635,11 @@ Das Stromlaufschema verwendet die Position und Drehung des Bauteils.
 `entwurf.front` hält die Geräteansicht und `orte` die Gerätepositionen im
 Grundriss. `kabel` speichert die Wege im Installationsplan. Die optionalen
 `adern[].wegpunkte` beeinflussen die Zeichnung und lassen die Anschlüsse
-unverändert. `entwurf.plan.marken` enthält Linien mit Typ, Endpunkten und
+unverändert. `adern[].kennzeichen` speichert optional `L`, `L1`, `L2`, `L3`,
+`N`, `PE` oder `Steuer` als manuelle Kennzeichnung. `null` blendet das Kennzeichen
+dieser Ader aus. Fehlt das Feld, leitet die Werkstatt das Kennzeichen aus
+eindeutig verbundenen Quellklemmen ab. Das Feld hat keinen Einfluss auf die
+elektrische Berechnung. `entwurf.plan.marken` enthält Linien mit Typ, Endpunkten und
 einer optionalen Beschriftung. `entwurf.plan.hintergrund` speichert die
 gerasterte PDF-Seite als lokale Bilddaten.
 

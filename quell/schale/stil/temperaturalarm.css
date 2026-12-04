@@ -315,6 +315,32 @@
 .ta-tabelle caption { padding: 8px; text-align: left; font-weight: 650; }
 .ta-tabelle td, .ta-tabelle th { padding: 3px 8px; border-bottom: 1px solid var(--ta-line); white-space: nowrap; }
 .ta-tabelle tr.markiert { background: color-mix(in srgb, var(--ta-blue) 15%, var(--bg)); }
+.ta-leiterfilter { display: flex; flex-wrap: wrap; gap: 5px; padding: 8px; border-bottom: 1px solid var(--ta-line); }
+.ta-labor .ta-leiterfilter button { font-size: .85rem; }
+.ta-aderart { display: flex; align-items: center; gap: 8px; font-size: .86rem; }
+.ta-aderetiketten { pointer-events: none; }
+.ta-aderetiketten [data-leiter].abgeblendet { opacity: .27; }
+.ta-aderetiketten rect { fill: var(--bg); stroke: var(--ta-leiter, var(--ta-line)); stroke-width: 1.5; }
+.ta-aderetiketten path { fill: none; stroke: var(--ta-leiter, var(--ta-line)); stroke-width: 1.2; }
+.ta-aderetiketten text { fill: var(--text); font-size: 12px; font-weight: 700; }
+.ta-leitermarke {
+  display: inline-block;
+  min-width: 28px;
+  padding: 2px 6px;
+  border: 1px solid var(--ta-leiter, var(--ta-line));
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--ta-leiter, var(--ta-line)) 14%, var(--bg));
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  text-align: center;
+}
+.ta-labor [data-leiter="L"], .ta-labor [data-leiter="L1"] { --ta-leiter: #a67558; }
+.ta-labor [data-leiter="L2"] { --ta-leiter: #7b8195; }
+.ta-labor [data-leiter="L3"] { --ta-leiter: #a6a9b1; }
+.ta-labor [data-leiter="N"] { --ta-leiter: #508ff4; }
+.ta-labor [data-leiter="PE"] { --ta-leiter: #73994d; }
+.ta-labor [data-leiter="Steuer"] { --ta-leiter: #a581cf; }
 .ta-diagnose { display: grid; gap: 5px; max-height: 230px; overflow: auto; margin-top: 6px; }
 .ta-offen { color: var(--text); border-bottom: 2px dotted var(--ta-ende); }
 .ta-kabelliste { list-style: none; padding: 0; margin: 0; }
@@ -429,6 +455,17 @@
 .ta-stromlegende span { display: inline-flex; align-items: center; gap: 7px; }
 .ta-stromlegende i { display: inline-block; width: 22px; border-block-start: 3px dashed var(--ta-flow); }
 .ta-stromlegende i.ta-legende-potential { border-block-start: 3px dotted var(--ta-potential); }
+.ta-labor .ta-stromlegende button.ta-kennzeichen-knopf { min-height: 32px; padding: 4px 8px; font-size: .82rem; }
+@container ta-labor (max-width: 580px) {
+  .ta-labor .ta-stromlegende button.ta-kennzeichen-knopf { min-height: 44px; }
+  .ta-tabelle table { table-layout: fixed; font-size: .77rem; }
+  .ta-tabelle th, .ta-tabelle td { padding-inline: 4px; white-space: normal; overflow-wrap: anywhere; }
+  .ta-tabelle thead th:first-child { width: 13%; }
+  .ta-tabelle thead th:nth-child(4) { width: 23%; }
+  .ta-tabelle thead th:last-child { width: 19%; }
+  .ta-labor .ta-tabelle button { width: 100%; padding-inline: 3px; }
+  .ta-tabelle .ta-leitermarke { padding-inline: 3px; }
+}
 .ta-massstab { stroke: var(--ta-blue); fill: none; stroke-width: 2; stroke-dasharray: 7 4; }
 .ta-symbol .ta-motorbrett { fill: none; stroke: var(--text); }
 .ta-symbol .ta-eigen-ein { fill: var(--ta-flow); }

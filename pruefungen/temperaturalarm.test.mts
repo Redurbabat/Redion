@@ -74,6 +74,38 @@ test('Die automatische rechtwinklige Aderführung umgeht ein Schaltzeichen', () 
   assert.equal(JSON.stringify(m.orthogonal(start, ziel, wegpunkte)), '[[50,150],[50,185],[350,185],[350,150]]');
 });
 
+test('Aderkennzeichen folgen Quellklemmen und behalten ihre manuelle Beschriftung beim Teilen', () => {
+  const projekt = m.beispiel('kennzeichen-adern', 'stern');
+  const modell = m.fuerProjekt(projekt);
+  const ableitung = modell.leiterKennzeichen(projekt);
+  assert.deepEqual([...ableitung], [['a1', 'L1'], ['a2', 'L2'], ['a3', 'L3'], ['a4', 'PE']]);
+  const ohneStrom = modell.takt(projekt, 20, {}, {}, {}, 0, false).ergebnis;
+  assert.equal(modell.aderstroeme(projekt, ohneStrom).get('a2'), 0);
+  assert.equal(modell.leiterKennzeichen(projekt).get('a2'), 'L2');
+  const vorher = modell.takt(projekt, 20, {}, {}, {}).ergebnis;
+  projekt.adern[0].kennzeichen = 'Steuer';
+  projekt.adern[1].kennzeichen = null;
+  assert.equal(modell.aderstroeme(projekt, modell.takt(projekt, 20, {}, {}, {}).ergebnis).get('a1'),
+    modell.aderstroeme(projekt, vorher).get('a1'));
+  const geteilt = m.abzweigen(projekt, [345, 210], 'a1').projekt;
+  assert.equal(geteilt.adern.at(-1).kennzeichen, 'Steuer');
+  assert.equal(m.fuerProjekt(geteilt).leiterKennzeichen(geteilt).get(geteilt.adern.at(-1).id), 'L1');
+  const wieder = m.importieren(m.exportieren(geteilt), 'kennzeichen-import');
+  assert.equal(wieder.adern[1].kennzeichen, null);
+  assert.equal(wieder.adern.at(-1).kennzeichen, 'Steuer');
+  wieder.adern[0].kennzeichen = 'L9';
+  assert.equal(m.istProjekt(wieder), false);
+});
+
+test('Ein widersprüchlich verdrahteter Anschluss erhält keine automatische Phase', () => {
+  const projekt = m.beispiel('kennzeichen-konflikt', 'stern');
+  projekt.adern.push({ id: 'a7', von: 'G1:L1', nach: 'G1:L2', ziel: 'G1:L2' });
+  const ableitung = m.fuerProjekt(projekt).leiterKennzeichen(projekt);
+  assert.equal(ableitung.has('a1'), false);
+  assert.equal(ableitung.has('a2'), false);
+  assert.equal(ableitung.get('a3'), 'L3');
+});
+
 test('Ein neues Betriebsmittelkennzeichen erhält Adern, Schaltzustand und Orte', () => {
   const alt = m.beispiel('kennzeichen', 'stern');
   const neu = m.kennzeichenAendern(alt, 'M1', 'M2');

@@ -1,5 +1,10 @@
 "use strict";
 const TemperaturalarmModell = (() => {
+    const leiter = {
+        L: 'Aussenleiter', L1: 'Aussenleiter 1', L2: 'Aussenleiter 2', L3: 'Aussenleiter 3',
+        N: 'Neutralleiter', PE: 'Schutzleiter', Steuer: 'Steuerader'
+    };
+    const istKennzeichen = (wert) => typeof wert === 'string' && Object.hasOwn(leiter, wert);
     const quelle = 'T1';
     const grenze = 50;
     const schwelle = 1e-6;
@@ -428,6 +433,7 @@ const TemperaturalarmModell = (() => {
             const id = nummer('a', n => aderIds.has(n));
             aderIds.add(id);
             adern.push({ id, von, nach, ziel: pins.get(a.ziel) ?? nach,
+                ...(a.kennzeichen === undefined ? {} : { kennzeichen: a.kennzeichen }),
                 ...(a.wegpunkte ? { wegpunkte: a.wegpunkte.map(p => punktVerschieben(p, versatz)) } : {}) });
         }
         const namen = { ...e.namen }, front = { ...e.front }, orte = { ...projekt.orte };
@@ -563,7 +569,8 @@ const TemperaturalarmModell = (() => {
         const id = neu.entwurf.teile.at(-1).id;
         return { ...neu, adern: neu.adern.map(a => a.id === ader.id
                 ? { ...a, nach: id + ':+', ziel: id + ':+', wegpunkte: [] } : a)
-                .concat({ id: naechsteAder(projekt), von: id + ':−', nach: ader.nach, ziel: ader.nach }) };
+                .concat({ id: naechsteAder(projekt), von: id + ':−', nach: ader.nach, ziel: ader.nach,
+                ...(ader.kennzeichen === undefined ? {} : { kennzeichen: ader.kennzeichen }) }) };
     }
     const naechsteAder = (projekt) => 'a' + (Math.max(0, ...projekt.adern.map(a => Number(a.id.slice(1)))) + 1);
     function abzweigen(projekt, punkt, aderId) {
@@ -574,7 +581,8 @@ const TemperaturalarmModell = (() => {
         const a = projekt.adern.find(w => w.id === aderId);
         const adern = a?.nach
             ? projekt.adern.map(w => w.id === a.id ? { ...w, nach: id, ziel: id, wegpunkte: [] } : w)
-                .concat({ id: naechsteAder(projekt), von: id, nach: a.nach, ziel: a.nach })
+                .concat({ id: naechsteAder(projekt), von: id, nach: a.nach, ziel: a.nach,
+                ...(a.kennzeichen === undefined ? {} : { kennzeichen: a.kennzeichen }) })
             : projekt.adern;
         return { id, projekt: { ...projekt, adern, entwurf: { ...entwurf, knoten: { ...entwurf.knoten, [id]: punkt } } } };
     }
@@ -1013,6 +1021,59 @@ const TemperaturalarmModell = (() => {
         }
         const istPin = (v) => typeof v === 'string' && (pinTeile.has(v) || Object.hasOwn(knoten, v));
         const istGeraet = (v) => typeof v === 'string' && Object.hasOwn(geraete, v);
+        function leiterKennzeichen(projekt) {
+            const nachbarn = new Map();
+            const verbinden = (a, b) => {
+                const von = nachbarn.get(a) ?? [];
+                const nach = nachbarn.get(b) ?? [];
+                von.push(b);
+                nach.push(a);
+                nachbarn.set(a, von);
+                nachbarn.set(b, nach);
+            };
+            for (const a of projekt.adern)
+                if (a.nach)
+                    verbinden(a.von, a.nach);
+            const quellen = new Map();
+            for (const t of teile) {
+                if (t.zeichen === 'wechselspannung' || t.zeichen === 'drehstromquelle') {
+                    for (const nr of t.klemmen)
+                        if (istKennzeichen(nr))
+                            quellen.set(t.id + ':' + nr, nr);
+                }
+                const verhalten = Stromfluss.verhalten(t.zeichen);
+                if (verhalten?.art === 'leiter' && verhalten.von && verhalten.nach)
+                    verbinden(t.id + ':' + verhalten.von, t.id + ':' + verhalten.nach);
+            }
+            const gesehen = new Set();
+            const amPin = new Map();
+            for (const start of quellen.keys()) {
+                if (gesehen.has(start))
+                    continue;
+                const zusammen = new Set([start]);
+                const kennungen = new Set();
+                for (const pin of zusammen) {
+                    gesehen.add(pin);
+                    const art = quellen.get(pin);
+                    if (art)
+                        kennungen.add(art);
+                    for (const nach of nachbarn.get(pin) ?? [])
+                        zusammen.add(nach);
+                }
+                if (kennungen.size !== 1)
+                    continue;
+                const [art] = kennungen;
+                for (const pin of zusammen)
+                    amPin.set(pin, art);
+            }
+            const ergebnis = new Map();
+            for (const a of projekt.adern) {
+                const art = amPin.get(a.von);
+                if (art)
+                    ergebnis.set(a.id, art);
+            }
+            return ergebnis;
+        }
         const istPunkt = (v) => Array.isArray(v) && v.length === 2
             && v.every(n => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 820);
         const istProjekt = (v) => {
@@ -1027,7 +1088,8 @@ const TemperaturalarmModell = (() => {
                 && (k.typ === undefined || istText(k.typ, 45)))
                 && Array.isArray(p.adern) && p.adern.every(a => !!a && /^a[0-9]+$/.test(a.id) && istPin(a.von)
                 && istPin(a.ziel) && (a.nach === null || istPin(a.nach))
-                && (a.abgezogen === undefined || typeof a.abgezogen === 'boolean'))
+                && (a.abgezogen === undefined || typeof a.abgezogen === 'boolean')
+                && (a.kennzeichen == null || istKennzeichen(a.kennzeichen)))
                 && new Set(p.adern.map(a => a.id)).size === p.adern.length;
         };
         const vorlagenZiel = (ader) => {
@@ -1036,7 +1098,7 @@ const TemperaturalarmModell = (() => {
             const soll = vorlage.adern[Number(ader.id.slice(1)) - 1];
             return soll && soll[0] === ader.von ? soll[1] : null;
         };
-        return { ...vorlage, zeitAngaben, zeitLaeuft, takt, signalAn, schutzteile, motorwerte, motorBestromt, durchgang, diagnose, grenze, vorlagenZiel, fabrik, pinTeile, pinNamen, pinKoordinaten, rechnen, schritt, spannung, aderstroeme, adernMitPotential, stromweg, istProjekt, istPin, istGeraet };
+        return { ...vorlage, zeitAngaben, zeitLaeuft, takt, signalAn, schutzteile, motorwerte, motorBestromt, durchgang, diagnose, grenze, vorlagenZiel, fabrik, pinTeile, pinNamen, pinKoordinaten, rechnen, schritt, spannung, aderstroeme, adernMitPotential, stromweg, leiterKennzeichen, istProjekt, istPin, istGeraet };
     }
     const bauteilId = (id) => typeof id === 'string' && /^[A-Z][A-Za-z0-9]{0,20}$/.test(id);
     const istText = (v, max) => typeof v === 'string' && v.length <= max;
@@ -1088,6 +1150,7 @@ const TemperaturalarmModell = (() => {
             && adern.every(a => !!a && typeof a.id === 'string' && /^a[1-9]\d{0,8}$/.test(a.id) &&
                 pins.has(a.von) && pins.has(a.ziel) && (a.nach === null || (a.nach !== a.von && pins.has(a.nach))) &&
                 (a.abgezogen === undefined || typeof a.abgezogen === 'boolean')
+                && (a.kennzeichen == null || istKennzeichen(a.kennzeichen))
                 && (a.wegpunkte === undefined || (Array.isArray(a.wegpunkte) && a.wegpunkte.length <= 100 && a.wegpunkte.every(punktGueltig))))
             && new Set(adern.map(a => a.id)).size === adern.length;
         if (!adernGueltig(p.adern))
@@ -1250,5 +1313,5 @@ const TemperaturalarmModell = (() => {
     };
     const fuerProjekt = (p) => p.entwurf ? fuer('eigen', entwurfsvorlage(p)) : modelle[vorlagenCode(p)];
     return { ...modelle.alarm, modelle, codes, aufgabeVon, istAufgabe, istModus, istProjekt, fuerProjekt,
-        katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, amperemeterEinsetzen, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, kennzeichenAendern, gruppeKopieren, punktVerschieben, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen };
+        katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, amperemeterEinsetzen, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, kennzeichenAendern, gruppeKopieren, punktVerschieben, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen, leiter, istKennzeichen };
 })();
