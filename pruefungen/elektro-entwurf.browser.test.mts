@@ -141,6 +141,11 @@ try {
     await click('Ton ausschalten');
 
     await click('Geräteansicht');
+    const druecker = graph().locator('.ta-frontbedienung[data-id="S1"]');
+    await druecker.press('Enter');
+    await status('P1 · Büroglocke ertönt');
+    await status('P1 · Büroglocke still');
+    assert.equal(await druecker.getAttribute('aria-pressed'), 'false');
     await teil('P1').click();
     await click('Position eingeben');
     await dialog().getByLabel('X', { exact: true }).fill('520');

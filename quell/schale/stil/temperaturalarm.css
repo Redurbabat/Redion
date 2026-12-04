@@ -337,6 +337,18 @@
 .ta-typ-taster .ta-einsatz { fill: #dc5b52; }
 .ta-typ-taster.aktiv .ta-einsatz { fill: #aa352f; }
 .ta-typ-lampe.aktiv .ta-einsatz { fill: #fbc34d; }
+.ta-frontbedienung[data-aktion] { cursor: pointer; }
+.ta-frontbedienung:not([data-aktion]) { pointer-events: none; }
+.ta-fronttreffer { fill: transparent; }
+.ta-front-schalter, .ta-front-wahler { fill: var(--ta-flaeche); stroke: var(--ta-dim); stroke-width: 1.5; }
+.ta-front-wippe { fill: var(--ta-line); stroke: var(--ta-dim); }
+.ta-frontbedienung[aria-pressed="true"] .ta-front-wippe { fill: color-mix(in srgb, var(--ta-flow) 30%, var(--bg)); stroke: var(--ta-flow); }
+.ta-frontbedienung path { stroke: var(--text); stroke-linecap: round; stroke-width: 2.5; }
+.ta-frontbedienung .ta-front-taster { fill: #ca534d; stroke: var(--ta-ende); stroke-width: 1.5; }
+.ta-frontbedienung .ta-front-taster-rand { fill: none; stroke: #fff7; }
+.ta-frontbedienung[aria-pressed="true"] .ta-front-taster { fill: #88322e; }
+.ta-frontbedienung[data-aktion]:is(:hover, :focus-visible) .ta-fronttreffer { stroke: var(--ta-blue); stroke-width: 1.5; }
+.ta-plan .ta-frontbedienung text { font-size: 10px; font-weight: 700; }
 .ta-lueftung { stroke: var(--ta-dim); fill: none; stroke-width: 1; }
 .ta-plan .ta-geraet-id { font-weight: 700; font-size: 14px; }
 .ta-plan .ta-geraet-name { font-size: 10px; }

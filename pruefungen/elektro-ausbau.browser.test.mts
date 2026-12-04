@@ -1,10 +1,12 @@
-import { werkstattKlick, werkstattMenue } from './elektro-bedienung.mts';
+import { werkstattKlick } from './elektro-bedienung.mts';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { chromium } from 'playwright';
 
 const html = await readFile(new URL('../redion-einzeldatei.html', import.meta.url), 'utf8');
 const url = 'https://elektro-ausbau.test/';
+const bilder = process.env.REDION_SCREENSHOTS;
 const browser = await chromium.launch(process.env.REDION_CHROMIUM ? { executablePath: process.env.REDION_CHROMIUM } : {});
 
 try {
@@ -117,9 +119,32 @@ try {
     await inspektor.getByRole('button', { name: 'Am offenen Kontakt messen' }).click();
     assert.match((await inspektor.locator('.ta-wert').textContent())!, /24\s*V/);
 
-    await werkstattMenue(labor, 'ta-simmenue');
-    await labor.locator('.ta-schalter [data-id="S1"]').click();
+    await click('Geräteansicht');
+    if (mobil) await click('Plan einpassen');
+    const schalter = graph.locator('.ta-frontbedienung[data-id="S1"]');
+    const wippe = schalter.locator('.ta-front-wippe');
+    assert.equal(await schalter.getAttribute('aria-pressed'), 'false');
+    if (mobil) await wippe.tap();
+    else await wippe.click();
+    assert.equal(await schalter.getAttribute('aria-pressed'), 'true');
     await labor.locator('.ta-signale').getByText('M1 · Wechselstrommotor in Betrieb').waitFor();
+    assert.ok(await graph.locator('.ta-ader.aktiv').count() > 0);
+    if (bilder) {
+      const offline = page.locator('#offline-streifen button[data-a="zu"]');
+      if (await offline.isVisible()) await offline.click();
+      await page.evaluate(() => document.getElementById('scroll')?.scrollTo(0, 0));
+      await page.screenshot({ path: join(bilder, `Redion-Geraete-Bedienen-${mobil ? 'Handy' : 'Desktop'}.png`), animations: 'disabled' });
+    }
+    await schalter.press('Enter');
+    await labor.locator('.ta-signale').getByText('M1 · Wechselstrommotor aus').waitFor();
+    assert.equal(await schalter.getAttribute('aria-pressed'), 'false');
+    assert.ok(await schalter.evaluate(el => document.activeElement === el));
+    await schalter.press('Space');
+    await labor.locator('.ta-signale').getByText('M1 · Wechselstrommotor in Betrieb').waitFor();
+    await click('Anschlussseite');
+    assert.equal(await schalter.count(), 0);
+    await click('Gerätefront');
+    assert.equal(await schalter.getAttribute('aria-pressed'), 'true');
     await click('Verdrahtung');
     await click('Ader 7');
     await click('Amperemeter in Ader einsetzen');

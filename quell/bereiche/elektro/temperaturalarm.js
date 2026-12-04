@@ -1185,6 +1185,8 @@ const Temperaturalarm = (() => {
             if (gruppenmodus || panoramamodus || !bearbeitbar() || (ansicht !== 'stromlauf' && ansicht !== 'geraete' && ansicht !== 'grundriss')
                 || (event.button !== 0) || !(event.target instanceof Element) || knotenEin || knickEinfuegen || zeichenwerkzeug || platzieren)
                 return;
+            if (event.target.closest('.ta-frontbedienung'))
+                return;
             const bild = event.target.closest('.ta-plan[data-drag="true"]');
             if (!bild || !event.isPrimary)
                 return;
@@ -2217,7 +2219,23 @@ const Temperaturalarm = (() => {
         ${bild}<text x="${breitesSymbol ? -77 : t.zeichen === 'temperaturfuehler' ? -54 : -26}" y="4" text-anchor="end">${t.bmk}</text>
         ${beschriftung ? `<text x="-26" y="17" text-anchor="end" class="ta-symbolname">${esc(beschriftung.slice(0, 25))}</text>` : ''}</g>`;
         }
-        function gehaeuseSvg(id) {
+        function frontBedienung(b, x, y) {
+            const an = !!stellungen[b.id];
+            const bild = b.art === 'schalter'
+                ? `<rect class="ta-front-schalter" x="4" y="2" width="47" height="26" rx="7"/>
+          <rect class="ta-front-wippe" x="${an ? 27 : 7}" y="5" width="21" height="20" rx="4"/>
+          <text x="${an ? 37.5 : 17.5}" y="19" text-anchor="middle">${an ? 'I' : 'O'}</text>`
+                : b.art === 'wahl'
+                    ? `<circle class="ta-front-wahler" cx="20" cy="15" r="14"/>
+            <path d="M20 15L${an ? 27 : 13} 8"/><text x="3" y="9" text-anchor="end">1</text><text x="37" y="9">2</text>`
+                    : '<circle class="ta-front-taster" cx="20" cy="15" r="14"/><circle class="ta-front-taster-rand" cx="20" cy="15" r="9"/>';
+            const name = b.name + ' bedienen';
+            return `<g class="ta-frontbedienung" transform="translate(${x} ${y})" ${attrs('bedienen', b.id, name, an)}>
+        <title>${esc(name)}</title>
+        <rect class="ta-fronttreffer" x="-5" y="-8" width="62" height="46" rx="7"/>
+        ${bild}</g>`;
+        }
+        function gehaeuseSvg(id, bedienung, direktBedienbar) {
             const [x, y] = geraetePosition(id);
             const pins = geraetPins(id);
             if (anschlussseite) {
@@ -2231,23 +2249,23 @@ const Temperaturalarm = (() => {
         </g>`;
             }
             const breite = Math.max(119, pins.length * rasterweite(id) + 13);
+            const teile = modell.teile.filter(t => t.bmk === id);
             const signal = modell.signale.find(a => a.id === id);
-            const bedienung = modell.bedienung.find(b => b.id === id);
-            if (modell.teile.some(t => t.bmk === id && t.katalog === 'reihenklemme'))
+            if (teile.some(t => t.katalog === 'reihenklemme'))
                 return `<g class="ta-gehaeuse ta-reihenklemme${auswahl === id ? ' markiert' : ''}" transform="translate(${x} ${y})"
           ${attrs('geraet', id, id + ' · Reihenklemme', auswahl === id)}>
           <rect class="ta-koerper" x="-13" y="-34" width="33" height="68" rx="4"/>
           <text class="ta-geraet-id" y="5" text-anchor="middle">${id}</text></g>`;
             const aktiv = geraetAktiv(id);
-            if (modell.teile.some(t => t.bmk === id && t.katalog === 'motorbrett'))
+            if (teile.some(t => t.katalog === 'motorbrett'))
                 return `
         <g class="ta-gehaeuse ta-motor-front${auswahl === id ? ' markiert' : ''}${aktiv ? ' aktiv' : ''}" transform="translate(${x} ${y})"
           ${attrs('geraet', id, id + ' · Motorenklemmenbrett', auswahl === id)}>
           <rect class="ta-koerper" x="-17" y="-33" width="171" height="110" rx="7"/>
           <text x="-3" y="-15" class="ta-geraet-id">${id} · 3~</text>
         </g>`;
-            const eigen = modell.teile.find(t => t.bmk === id)?.eigen;
-            const element = eigen?.bild
+            const eigen = teile[0]?.eigen;
+            const element = bedienung && direktBedienbar && !eigen?.bild ? '' : eigen?.bild
                 ? `<image x="1" y="-4" width="${breite - 36}" height="43" href="${eigen.bild}" preserveAspectRatio="xMinYMid meet"/>`
                 : bedienung || signal?.art === 'lampe'
                     ? '<circle class="ta-einsatz" cx="20" cy="15" r="13"/>'
@@ -2255,7 +2273,7 @@ const Temperaturalarm = (() => {
                         ? '<rect class="ta-einsatz" x="7" y="1" width="27" height="28" rx="5"/><path class="ta-lueftung" d="M12 8H29M12 15H29M12 22H29"/>'
                         : '<rect class="ta-einsatz" x="7" y="2" width="25" height="25" rx="3"/><path class="ta-lueftung" d="M12 8H27M12 15H27M12 22H27"/>';
             return `<g class="ta-gehaeuse ta-typ-${bedienung ? 'taster' : signal?.art ?? 'grundgeraet'}${auswahl === id ? ' markiert' : ''}${aktiv ? ' aktiv' : ''}" transform="translate(${x} ${y})"
-        ${bedienung && !bearbeitbar() ? attrs('bedienen', id, bedienung.name + ' bedienen') : attrs('geraet', id, id + ' · ' + modell.geraete[id], auswahl === id)}>
+        ${bedienung && !bearbeitbar() ? attrs('bedienen', bedienung.id, bedienung.name + ' bedienen') : attrs('geraet', id, id + ' · ' + modell.geraete[id], auswahl === id)}>
         <rect class="ta-koerper" x="-18" y="-31" width="${breite}" height="112" rx="9"/>
         <path class="ta-lueftung" d="M-11 49H${breite - 25} M-11 55H${breite - 25}"/>
         <title>${esc(id + ' · ' + (modell.geraete[id] ?? id))}</title>
@@ -2284,6 +2302,8 @@ const Temperaturalarm = (() => {
         function stromBild(raster = 'ta-raster', zeigenKennzeichen = beschriften) {
             const real = ansicht === 'geraete';
             const sichtbar = new Set(geraete());
+            const bedienungen = new Map(real ? modell.bedienung.map(b => [modell.teile.find(t => t.id === b.id)?.bmk, b]) : []);
+            const direktBedienbar = real && bearbeitbar() && !anschlussseite && !platzieren && !panoramamodus;
             const schienen = real ? '<path class="ta-tragschiene" d="M43 116H780 M43 343H780"/>' : `<text class="ta-svg-titel" x="34" y="30">${modell.spannungen}</text>`;
             return `<svg class="ta-plan${real ? ' ta-geraete' : ''}" viewBox="0 0 820 490" data-drag="${bearbeitbar()}" data-pausiert="${pausiert}" role="group" aria-label="${ansichten[ansicht].label}">
         <defs><pattern id="${raster}" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20"/></pattern></defs>
@@ -2291,13 +2311,17 @@ const Temperaturalarm = (() => {
         ${real && projekt.entwurf?.plan?.marken.some(m => m.art === 'schiene') ? '' : schienen}
         <g class="ta-schaltungsinhalt">
         ${real ? planMarken(true) : ''}
-        ${real ? geraete().map(gehaeuseSvg).join('') : ''}
+        ${real ? [...sichtbar].map(id => gehaeuseSvg(id, bedienungen.get(id), direktBedienbar)).join('') : ''}
         ${projekt.adern.map(aenderSvg).join('')}
         <g class="ta-kreuzungen">${kreuzungsSvg()}</g>${bearbeiteteKnicke()}
         ${real ? '' : modell.teile.filter(t => sichtbar.has(t.bmk)).map(zeichenSvg).join('')}
         ${Object.keys(modell.knoten).map(p => pinSvg(p, false)).join('')}
         ${[...modell.pinTeile].filter(([, t]) => sichtbar.has(t.bmk)).map(([p]) => pinSvg(p, true)).join('')}
         <g class="ta-aderetiketten" aria-hidden="true">${zeigenKennzeichen ? aderEtiketten() : ''}</g>
+        ${direktBedienbar ? [...sichtbar].map(id => {
+                const b = bedienungen.get(id);
+                return b ? frontBedienung(b, ...geraetePosition(id)) : '';
+            }).join('') : ''}
         </g>
         <g class="ta-ausrichtung">${ausrichtungsLinien()}</g>
         <g class="ta-drahtvorschau" aria-hidden="true"></g>
