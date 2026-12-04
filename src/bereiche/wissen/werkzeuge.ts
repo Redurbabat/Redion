@@ -1954,6 +1954,7 @@ const Werkzeuge = (() => {
       for (const f of files) {
         const name = f.name.toLowerCase();
         try {
+          if (Temperaturalarm.istProjektDatei(name)) { await Temperaturalarm.importDatei(f); n++; continue; }
           if (/\.zip$/i.test(name) && typeof ArchivImport !== 'undefined') {
             const erg = await ArchivImport.importZip(f, null, { still: true });
             UI.toast(erg.hinweis, 9000); n++; continue;

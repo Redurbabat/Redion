@@ -49,6 +49,11 @@
       "extraResources": [{ "from": "../build/red-ion-plugin", "to": "redion-mcp", "filter": ["**/*"] }],
       "fileAssociations": [
         {
+          "ext": "redion-elektro",
+          "name": "Redion-Elektroprojekt",
+          "role": "Editor"
+        },
+        {
           "ext": "redion",
           "name": "Redion-Sicherung",
           "role": "Editor"

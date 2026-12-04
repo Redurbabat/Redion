@@ -23,16 +23,18 @@ if (!paket) {
 require(${JSON.stringify(path.join(root, 'windows/main.cjs'))});`);
 }
 
-const starten = () => electron.launch({
+const starten = (aufnahme?: string) => electron.launch({
     executablePath: paket ? path.resolve(root, paket) : require('../windows/node_modules/electron'),
-    args: paket ? ['--redion-test-profile=' + kennung] : [bootstrap, ...(process.platform === 'linux' ? ['--disable-dev-shm-usage', '--no-sandbox'] : [])]
+    args: [...(paket ? ['--redion-test-profile=' + kennung]
+      : [bootstrap, ...(process.platform === 'linux' ? ['--disable-dev-shm-usage', '--no-sandbox'] : [])]),
+      ...(aufnahme ? [aufnahme] : [])]
 });
 
 let app: Awaited<ReturnType<typeof electron.launch>> | undefined;
 try {
   app = await starten();
   assert.equal(await app.evaluate(({ app }) => app.getPath('userData')), path.join(appData, 'Redion'));
-  const datei = path.join(temp, 'Windows-Rufanlage.redion-elektro.json');
+  const datei = path.join(temp, 'Windows-Rufanlage.redion-elektro');
   const planDatei = path.join(temp, 'Windows-Rufanlage.pdf');
   await app.evaluate(({ dialog }, files) => {
     dialog.showSaveDialog = async (_fenster: unknown, options: { defaultPath?: string }) => ({
@@ -82,30 +84,47 @@ try {
   assert.equal(exportiert.projekt.adern.length, 3);
   await labor.locator('.ta-projektmenue summary').click();
   await taste('Plan als PDF speichern').click();
+  await labor.getByRole('status').getByText('Plan-PDF erstellt.').waitFor({ timeout: 40000 });
   await expectDatei(planDatei);
   assert.equal((await readFile(planDatei)).subarray(0, 5).toString(), '%PDF-');
   await page.evaluate(() => RedionDesktop.pick());
   await page.getByRole('button', { name: 'Übernehmen', exact: true }).click();
   await labor.getByText('Projekt als neue Kopie importiert.', { exact: true }).waitFor();
   assert.notEqual(await projekt.inputValue(), original);
+  const importiert = await projekt.inputValue();
   await taste('S1 · Taster').click();
   await labor.locator('.ta-signale').getByText('P1 · Glocke ertönt', { exact: true }).waitFor();
+  await page.evaluate(text => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([text], 'Rufanlage-alt.redion-elektro.json', { type: 'application/json' }));
+    document.body.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }));
+  }, JSON.stringify(exportiert));
+  await page.getByRole('button', { name: 'Übernehmen', exact: true }).click();
+  await labor.getByRole('navigation', { name: 'Zuletzt geöffnete Elektroprojekte' })
+    .getByRole('button').nth(2).waitFor();
   const importId = await projekt.inputValue();
+  assert.notEqual(importId, importiert);
+  await labor.locator('.ta-projektmenue summary').click();
+  await taste('Werkstatt beim Start öffnen').click();
   await page.evaluate(() => Store.flush());
   assert.deepEqual(errors, []);
   await app.close();
   app = await starten();
   const neu = await app.firstWindow();
   await neu.waitForFunction(() => typeof Store !== 'undefined' && !!document.querySelector('#page')?.firstElementChild);
-  await neu.evaluate(() => Elektrostart.oeffne());
-  await neu.locator('button[data-weg="e-temperaturalarm"]').click();
   const wieder = neu.locator('.ta-labor');
   const liste = wieder.getByRole('combobox', { name: 'Projekt', exact: true });
-  await wieder.getByRole('combobox', { name: 'Aufgabe', exact: true }).selectOption('eigen');
-  await liste.selectOption(importId);
+  await wieder.getByRole('navigation', { name: 'Zuletzt geöffnete Elektroprojekte' })
+    .getByRole('button').nth(2).waitFor();
+  assert.equal(await liste.inputValue(), importId);
   await wieder.getByRole('button', { name: 'S1 · Taster', exact: true }).click();
   await wieder.locator('.ta-signale').getByText('P1 · Glocke ertönt', { exact: true }).waitFor();
-  console.log('Start, Editor, Stromfluss, Ton, Projektdatei, PDF und Wiederöffnen geprüft: '
+  await app.close();
+  app = await starten(datei);
+  const dateiStart = await app.firstWindow();
+  await dateiStart.getByRole('button', { name: 'Übernehmen', exact: true }).click();
+  await dateiStart.locator('.ta-labor').getByText('Projekt als neue Kopie importiert.', { exact: true }).waitFor();
+  console.log('Start mit Projektdatei, Dateiauswahl, Dateiablage per Ziehen, PDF und zuletzt geöffnete Projekte geprüft: '
     + (paket ? 'Windows-EXE' : 'Electron auf ' + process.platform));
 } finally {
   await app?.close();

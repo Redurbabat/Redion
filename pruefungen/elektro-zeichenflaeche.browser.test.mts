@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+
+const html = await readFile(new URL('../redion-einzeldatei.html', import.meta.url), 'utf8');
+const url = 'https://elektro-zeichenflaeche.test/';
+const screenshots = process.env.REDION_SCREENSHOTS;
+const browser = await chromium.launch(process.env.REDION_CHROMIUM ? { executablePath: process.env.REDION_CHROMIUM } : {});
+
+try {
+  for (const mobil of [false, true]) {
+    const context = await browser.newContext({
+      viewport: { width: mobil ? 390 : 1440, height: mobil ? 950 : 1150 },
+      deviceScaleFactor: mobil ? 2 : 1, isMobile: mobil, hasTouch: mobil, serviceWorkers: 'block'
+    });
+    await context.route('**/*', route => {
+      const request = route.request();
+      return request.isNavigationRequest() && request.url() === url
+        ? route.fulfill({ contentType: 'text/html', body: html }) : route.abort();
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(12000);
+    const fehler: string[] = [];
+    page.on('pageerror', e => fehler.push(e.message));
+    await page.goto(url + '#elektro-werkstatt');
+    await page.getByRole('button', { name: /Loslegen/ }).click();
+    const labor = page.locator('.ta-labor');
+    const taste = (name: string) => labor.getByRole('button', { name, exact: true });
+    const klick = (name: string) => mobil ? taste(name).tap() : taste(name).click();
+    const plan = labor.locator('.ta-plan');
+    const palette = labor.getByRole('complementary', { name: 'Bauteilpalette' });
+    const suche = palette.getByRole('searchbox', { name: 'Bauteile suchen' });
+    const dialog = page.getByRole('dialog');
+    const punkt = async (x: number, y: number) => plan.evaluate((svg, [x, y]) => {
+      svg.scrollIntoView({ block: 'center', inline: 'start' });
+      const p = new DOMPoint(x, y).matrixTransform((svg as SVGSVGElement).getScreenCTM()!);
+      return { x: p.x, y: p.y };
+    }, [x, y]);
+    const g1 = plan.locator('.ta-symbol[data-id="G1"]');
+
+    await klick('Leeres Projekt');
+    await klick('Bauteilpalette');
+    await suche.fill('Wechselspannungsquelle');
+    if (mobil) {
+      await klick('Wechselspannungsquelle');
+      const p = await punkt(110, 110);
+      await page.touchscreen.tap(p.x, p.y);
+    } else {
+      const quelle = taste('Wechselspannungsquelle');
+      await quelle.dragTo(plan, { targetPosition: { x: 100, y: 130 } });
+    }
+    await g1.waitFor();
+
+    await suche.fill('Lampe');
+    await klick('Lampe');
+    const lampenOrt = await punkt(250, 310);
+    if (mobil) await page.touchscreen.tap(lampenOrt.x, lampenOrt.y);
+    else await page.mouse.click(lampenOrt.x, lampenOrt.y);
+    const lampe = plan.locator('.ta-symbol[data-id="P1"]');
+    await lampe.waitFor();
+
+    await klick('Bauteilpalette schliessen');
+    if (mobil) {
+      await klick('P1');
+      await klick('Kennzeichen ändern');
+    } else {
+      const symbol = lampe.locator('.ta-symboltreffer');
+      await symbol.dblclick();
+    }
+    await dialog.getByLabel('Betriebsmittelkennzeichen').fill('H1');
+    await dialog.getByRole('button', { name: 'Kennzeichen speichern' }).click();
+    await lampe.getByText('H1', { exact: true }).waitFor();
+
+    const pin = (id: string) => plan.locator('.ta-pin[data-id="' + id + '"]');
+    await pin('G1:L').press('Enter');
+    assert.ok(await pin('P1:X1').evaluate(el => el.classList.contains('ta-anschlussziel')));
+    if (!mobil) {
+      await pin('P1:X1').hover();
+      await plan.locator('.ta-drahtvorschau text').getByText('H1:X1').waitFor();
+    }
+    await pin('P1:X1').press('Enter');
+    await pin('G1:N').press('Enter');
+    await pin('P1:X2').press('Enter');
+    assert.equal(await plan.locator('.ta-ader.aktiv').count(), 2);
+    await klick('Geräteansicht');
+    await plan.locator('.ta-gehaeuse[data-id="H1"]').waitFor();
+    await klick('Grundriss');
+    await plan.locator('.ta-ort[data-id="H1"]').waitFor();
+    await klick('Stromlaufschema');
+    if (screenshots && !mobil) {
+      await klick('Bauteilpalette');
+      await suche.fill('Lampe');
+      await page.evaluate(() => document.getElementById('scroll')?.scrollTo(0, 0));
+      await page.screenshot({ path: join(screenshots, 'Redion-Bauteilpalette-Desktop.png'), animations: 'disabled' });
+    }
+    assert.deepEqual(fehler, []);
+    console.log((mobil ? 'Handy' : 'Desktop') + ': Palette, Klemmenvorschau, Verdrahtung und Kennzeichen in mehreren Ansichten geprüft.');
+    await context.close();
+  }
+} finally {
+  await browser.close();
+}

@@ -144,13 +144,26 @@ const TemperaturalarmTon = (() => {
       'VVVVVVVVVVU=',
   };
   type Klang = keyof typeof aufnahmen;
+  const kanaele = { taster: 'Taster', relais: 'Relais', summer: 'Summer', motor: 'Motor', hupe: 'Horn', glocke: 'Glocke' };
+  type Kanal = keyof typeof kanaele;
 
   function erstellen() {
     let kontext: AudioContext | null = null;
-    const melderQuellen = new Map<string, AudioBufferSourceNode>();
+    const melderQuellen = new Map<string, () => void>();
     let master: GainNode | null = null;
     let bereit: Promise<void> | null = null;
     const puffer = new Map<Klang, AudioBuffer>();
+    const ausgaenge = new Map<Kanal, GainNode>();
+    const pegelWerte = new Map<Kanal, number>();
+
+    function pegel(kanal: Kanal, wert?: number): number {
+      if (wert === undefined) return pegelWerte.get(kanal) ?? 100;
+      const neu = Math.max(0, Math.min(100, Number.isFinite(wert) ? wert : 100));
+      pegelWerte.set(kanal, neu);
+      const node = ausgaenge.get(kanal);
+      if (node && kontext) node.gain.setTargetAtTime(neu / 100, kontext.currentTime, .03);
+      return neu;
+    }
 
     async function start() {
       if (!kontext) {
@@ -159,6 +172,12 @@ const TemperaturalarmTon = (() => {
         master = aktuell.createGain();
         master.gain.value = 0;
         master.connect(aktuell.destination);
+        for (const name of Object.keys(kanaele) as Kanal[]) {
+          const kanal = aktuell.createGain();
+          kanal.gain.value = pegel(name) / 100;
+          kanal.connect(master);
+          ausgaenge.set(name, kanal);
+        }
         bereit = Promise.all((Object.entries(aufnahmen) as [Klang, string][]).map(async ([name, daten]) => {
           const bytes = Uint8Array.from(atob(daten), x => x.charCodeAt(0));
           puffer.set(name, await aktuell.decodeAudioData(bytes.buffer));
@@ -168,32 +187,63 @@ const TemperaturalarmTon = (() => {
       if (master) master.gain.value = 0.32;
     }
 
-    function abspielen(typ: Klang, schleife: boolean, schneller = 1) {
+    function abspielen(typ: Klang, schleife: boolean, schneller = 1, kanal: Kanal = typ) {
       const daten = puffer.get(typ);
-      if (!kontext || !master || !daten) return null;
+      const ausgang = ausgaenge.get(kanal);
+      if (!kontext || !ausgang || !daten) return null;
       const quelle = kontext.createBufferSource();
       const pegel = kontext.createGain();
       quelle.buffer = daten;
       quelle.loop = schleife;
       quelle.playbackRate.value = schneller;
       pegel.gain.value = schleife ? 0.6 : 1;
-      quelle.connect(pegel).connect(master);
+      quelle.connect(pegel).connect(ausgang);
       quelle.onended = () => { quelle.disconnect(); pegel.disconnect(); };
       quelle.start();
       return quelle;
     }
 
-    function melder(id: string, typ: 'hupe' | 'summer' | 'glocke', an: boolean) {
-      const quelle = melderQuellen.get(id);
-      if (an && !quelle) {
-        const neu = abspielen(typ === 'glocke' ? typ : 'hupe', typ !== 'glocke', typ === 'summer' ? 1.17 : 1);
-        if (neu) melderQuellen.set(id, neu);
+    function motor() {
+      const aktuell = kontext;
+      const ausgang = ausgaenge.get('motor');
+      if (!aktuell || !ausgang) return null;
+      const brummen = aktuell.createGain();
+      brummen.gain.setValueAtTime(0, aktuell.currentTime);
+      brummen.gain.setTargetAtTime(.09, aktuell.currentTime, .18);
+      brummen.connect(ausgang);
+      const toene = [49, 100, 151].map((hz, i) => {
+        const ton = aktuell.createOscillator();
+        const oberton = aktuell.createGain();
+        oberton.gain.value = 1 / (i + 1) ** 2;
+        ton.frequency.setValueAtTime(hz * .78, aktuell.currentTime);
+        ton.frequency.setTargetAtTime(hz, aktuell.currentTime, .19);
+        ton.connect(oberton).connect(brummen);
+        ton.onended = () => { ton.disconnect(); oberton.disconnect(); };
+        ton.start();
+        return ton;
+      });
+      return () => {
+        for (const ton of toene) ton.stop();
+        brummen.disconnect();
+      };
+    }
+
+    function melder(id: string, typ: 'hupe' | 'summer' | 'glocke' | 'motor', an: boolean) {
+      const beenden = melderQuellen.get(id);
+      if (an && !beenden) {
+        if (typ === 'motor') {
+          const stoppMotor = motor();
+          if (stoppMotor) melderQuellen.set(id, stoppMotor);
+          return;
+        }
+        const neu = abspielen(typ === 'glocke' ? typ : 'hupe', typ !== 'glocke', typ === 'summer' ? 1.17 : 1, typ);
+        if (neu) melderQuellen.set(id, () => neu.stop());
       }
-      if (!an && quelle) { quelle.stop(); melderQuellen.delete(id); }
+      if (!an && beenden) { beenden(); melderQuellen.delete(id); }
     }
 
     function melderStoppen() {
-      for (const quelle of melderQuellen.values()) quelle.stop();
+      for (const beenden of melderQuellen.values()) beenden();
       melderQuellen.clear();
     }
 
@@ -211,9 +261,10 @@ const TemperaturalarmTon = (() => {
       if (kontext) void kontext.close().catch(() => undefined);
       kontext = null;
       master = null;
+      ausgaenge.clear();
     }
 
-    return { start, melder, melderStoppen, impuls, stopp, schliessen };
+    return { start, melder, melderStoppen, impuls, stopp, schliessen, pegel };
   }
-  return { erstellen };
+  return { erstellen, kanaele };
 })();

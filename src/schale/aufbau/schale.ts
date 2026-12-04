@@ -4807,6 +4807,7 @@ const App = (() => {
       if (wunsch === 'workspace') startAnsichtZeigen = () => Produktwelten.workspace('start');
       if (wunsch === 'posteingang') startAnsichtZeigen = () => Ansichten.posteingang();
       if (wunsch === 'journal') startAnsichtZeigen = () => Werkzeuge.journal();
+      if (wunsch === 'elektro-werkstatt') startAnsichtZeigen = () => Temperaturalarm.oeffne();
       /* Die Notizhefte (E264): beide Enden im SELBEN Schritt wie die
          Einstellungs-Werte verdrahtet — die E236-Lehre („die Wahl gab es,
          nur hat sie nie jemand ausgewertet") wiederholt sich nicht. */

@@ -137,13 +137,16 @@ if (!lock) {
   const offerFiles = paths => serial(async () => {
     let skipped = 0;
     for (const filename of paths) {
-      try { if (!await files.offer(filename)) skipped++; }
+      try {
+        if (!await files.offer(filename)) skipped++;
+        else if (process.platform === 'win32' && /\.redion-elektro(?:\.json)?$/i.test(filename)) app.addRecentDocument(filename);
+      }
       catch { skipped++; }
     }
     if (skipped) dialog.showErrorBox('Nicht alle Dateien geöffnet', skipped + ' Datei(en) konnten nicht geöffnet werden. Höchstens 16 Dateien gleichzeitig, unterstütztes Format und maximal 4 GB. Unlesbare oder veränderte Dateien bitte erneut auswählen. Originale bleiben unverändert.');
     mainWindow?.webContents.send('redion:files:available');
   });
-  const argumentsFiles = args => args.filter(value => path.isAbsolute(value) && /\.(?:redion(?:-elektro\.json)?|pdf)$/i.test(value));
+  const argumentsFiles = args => args.filter(value => path.isAbsolute(value) && /\.(?:redion(?:-elektro(?:\.json)?)?|pdf)$/i.test(value));
   // macOS Finder opens documents using open-file, sometimes before app.ready.
   // Keep paths in memory until the existing read-only import bridge is ready.
   app.on('open-file', (event, filename) => {
@@ -159,7 +162,7 @@ if (!lock) {
   const chooseFiles = async () => {
     const result = await dialog.showOpenDialog(mainWindow, {
       title: 'In Redion öffnen', properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'Redion, PDF, Notizen und Bilder', extensions: ['redion', 'json', 'pdf', 'md', 'txt', 'png', 'jpg', 'jpeg', 'webp', 'gif'] }]
+      filters: [{ name: 'Redion, PDF, Notizen und Bilder', extensions: ['redion', 'redion-elektro', 'json', 'pdf', 'md', 'txt', 'png', 'jpg', 'jpeg', 'webp', 'gif'] }]
     });
     if (!result.canceled) await offerFiles(result.filePaths);
   };
@@ -670,14 +673,14 @@ if (!lock) {
       app.setUserTasks(jumpTasks(process.execPath));
     }
     launchWindow();
+    void offerFiles(argumentsFiles(process.argv));
     // Silent background checks ONLY in a signed NSIS release with a verified
     // HTTPS feed. An ordinary local/unsigned build remains fully offline.
-    if (!TEST_PROFILE) updateController = startRedionAutoUpdates({
+    if (process.platform === 'win32' && !TEST_PROFILE) updateController = startRedionAutoUpdates({
       app,
       updater: require('electron-updater').autoUpdater,
       yaml: require('js-yaml')
     });
-    void offerFiles(argumentsFiles(process.argv));
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) launchWindow();
     });

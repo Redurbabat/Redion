@@ -623,7 +623,7 @@ bearbeiten und vor einem Rückwechsel eine `.redion`-Sicherung behalten.
 
 ## Einzelne Projekte der Elektro-Werkstatt
 
-Eine `.redion-elektro.json` enthält ein Werkstattprojekt. Das JSON-Objekt hat
+Eine `.redion-elektro` oder `.redion-elektro.json` enthält ein Werkstattprojekt. Das JSON-Objekt hat
 `format: "redion-elektro-uebung"`, `version: 1` und `projekt`. Beim Einlesen
 wird der Inhalt geprüft und eine neue lokale Projekt-ID vergeben.
 
@@ -645,6 +645,9 @@ erwartete Signalstellung, Temperatur, Schalterstellungen und Wartezeit.
 Optionale `schritte` laufen vor der Prüfung in ihrer gespeicherten Reihenfolge
 ab. Ein älterer Auftrag mit einem einzelnen `prueffall` wird weiterhin
 eingelesen. Die Lernkopie hat eine eigene Projekt-ID und Verdrahtung.
+Der Assistent kann Bauteile für Lernende zurückhalten. `entwurf.auftrag.freieBauteile`
+speichert deren Betriebsmittelkennzeichen. In der Lernkopie hält `entwurf.eingesetzt`
+fest, welche dieser Bauteile bereits platziert wurden.
 Optionale Felder ergänzen das gleiche Format. `kabel[].typ` gruppiert
 Kabelwege in der Materialliste. `entwurf.plan.kalibrierung` speichert die
 Endpunkte einer Referenzstrecke und deren tatsächliche Länge in Metern.

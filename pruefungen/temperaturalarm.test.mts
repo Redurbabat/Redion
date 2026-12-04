@@ -65,6 +65,29 @@ test('Ideale Paralleldrähte haben keinen eindeutig bestimmbaren Einzelstrom', (
   assert.ok(strom.get('a25') > 0);
 });
 
+test('Die automatische rechtwinklige Aderführung umgeht ein Schaltzeichen', () => {
+  const start = [50, 150];
+  const ziel = [350, 150];
+  const rechteck = { links: 140, rechts: 240, oben: 110, unten: 185 };
+  const wegpunkte = m.leitungsKnicke(start, ziel, [rechteck]);
+  assert.equal(JSON.stringify(wegpunkte), '[[50,185],[350,185]]');
+  assert.equal(JSON.stringify(m.orthogonal(start, ziel, wegpunkte)), '[[50,150],[50,185],[350,185],[350,150]]');
+});
+
+test('Ein neues Betriebsmittelkennzeichen erhält Adern, Schaltzustand und Orte', () => {
+  const alt = m.beispiel('kennzeichen', 'stern');
+  const neu = m.kennzeichenAendern(alt, 'M1', 'M2');
+  assert.ok(neu && m.istProjekt(neu));
+  assert.equal(neu.adern, alt.adern);
+  assert.equal(neu.orte.M2, alt.orte.M1);
+  assert.equal(neu.entwurf.front.M2, alt.entwurf.front.M1);
+  const modell = m.fuerProjekt(neu);
+  const stand = modell.takt(neu, 20, {}, {}, {});
+  assert.equal(modell.pinNamen('M1:U1'), 'M2:U1');
+  assert.ok(modell.stromweg(neu, stand.ergebnis, 'M2', modell.aderstroeme(neu, stand.ergebnis)).has('a1'));
+  assert.equal(m.kennzeichenAendern(neu, 'M2', 'G1'), null);
+});
+
 test('Die Verdrahtungsübung hat Geräte und lose Adern und kann gespeichert werden', () => {
   const projekt = m.fabrik('test-uebung', 'uebung');
   const kopie = JSON.parse(JSON.stringify(projekt));

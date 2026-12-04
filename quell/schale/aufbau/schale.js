@@ -3409,6 +3409,8 @@ const App = (() => {
                 startAnsichtZeigen = () => Ansichten.posteingang();
             if (wunsch === 'journal')
                 startAnsichtZeigen = () => Werkzeuge.journal();
+            if (wunsch === 'elektro-werkstatt')
+                startAnsichtZeigen = () => Temperaturalarm.oeffne();
             if (wunsch === 'notizhefte')
                 startAnsichtZeigen = () => globalThis.Notebook?.oeffnen?.();
             if (wunsch === 'notizheft')
