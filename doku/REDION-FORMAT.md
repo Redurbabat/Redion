@@ -653,7 +653,13 @@ Der Assistent kann Bauteile für Lernende zurückhalten. `entwurf.auftrag.freieB
 speichert deren Betriebsmittelkennzeichen. In der Lernkopie hält `entwurf.eingesetzt`
 fest, welche dieser Bauteile bereits platziert wurden.
 Optionale Felder ergänzen das gleiche Format. `kabel[].typ` gruppiert
-Kabelwege in der Materialliste. `entwurf.plan.kalibrierung` speichert die
+Kabelwege in der Materialliste. `kabel[].adern` hält die Ader-IDs eines
+Kabelwegs fest. Ohne dieses Feld markiert die Werkstatt einen Kabelweg
+über die beiden übereinstimmenden Geräteanschlüsse. `letzteAdernummer`
+hält die höchste vergebene Nummer fest, damit neue Adern die Nummer
+einer gelöschten Ader nicht wiederverwenden. `messungen` speichert bis zu
+50 freie Messungen mit Messart, beiden Klemmen und Ergebnis.
+`entwurf.plan.kalibrierung` speichert die
 Endpunkte einer Referenzstrecke und deren tatsächliche Länge in Metern.
 `entwurf.teile[].eigen` enthält eine Kopie des verwendeten Bibliotheksgeräts
 mit Anschlussnamen, Symbol und optionalem Bild.

@@ -151,6 +151,10 @@
 .ta-signale:empty { display: none; }
 .ta-signale span { padding: 3px 7px; border: 1px solid var(--ta-line); border-radius: 5px; font-size: .8rem; }
 .ta-signale span.aktiv { border-color: var(--ta-flow); }
+.ta-schaltfolge { padding: 8px 12px 14px; border-block-start: 1px solid var(--ta-line); font-size: .86rem; }
+.ta-schaltfolge h2 { margin: 0; font-size: .95rem; }
+.ta-schaltfolge :is(ol,p) { margin-block: 6px 0; }
+.ta-schaltfolge li + li { margin-block-start: 5px; }
 .ta-ansichtsbereich { position: sticky; top: 0; z-index: 4; padding-block: 2px 7px; background: var(--bg); }
 .ta-ansichtwahl { display: none; }
 .ta-ansichten {
@@ -265,6 +269,15 @@
 .ta-planmeldung .ta-stromwert { color: var(--ta-flow); }
 :root[data-theme="dark"] .ta-planmeldung .ta-stromwert { color: var(--ta-flow-bright); }
 .ta-planmeldung strong:empty { display: none; }
+.ta-messgeraet { display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 10px; border-block-end: 1px solid var(--ta-line); }
+.ta-labor .ta-messgeraet button { font-size: .82rem; padding-inline: 8px; }
+.ta-messgeraet [data-id="rot"] { border-color: #da5852; }
+.ta-messgeraet [data-id="schwarz"] { border-color: var(--ta-dim); }
+.ta-messgeraet [aria-pressed="true"] { box-shadow: inset 0 -2px currentColor; }
+.ta-messverlauf { padding: 8px 12px; border-block-end: 1px solid var(--ta-line); }
+.ta-messverlauf h2 { font-size: .9rem; margin: 0; }
+.ta-messverlauf ol { display: grid; gap: 5px; max-height: 30dvh; overflow-y: auto; margin-block: 6px 0; }
+.ta-messverlauf p { margin-block: 6px 0; color: var(--ta-dim); }
 .ta-labor .ta-planstatus button { flex: none; min-width: 38px; padding: 0; font-size: 1.25rem; }
 .ta-bild { overflow: auto; min-width: 0; background: var(--ta-flaeche); }
 .ta-bild[data-gezoomt="true"] { max-height: min(63vh, 570px); }
@@ -318,14 +331,18 @@
 .ta-pintreffer, .ta-symboltreffer { fill: transparent; stroke: none; }
 .ta-klemme { fill: var(--bg); stroke: var(--ta-dim); stroke-width: 1.5; }
 .ta-pin.markiert .ta-klemme, .ta-pin:hover .ta-klemme { stroke: var(--ta-blue); stroke-width: 3; }
+.ta-pin.ta-aderende .ta-klemme { fill: var(--ta-blue); stroke: var(--bg); stroke-width: 2; }
 .ta-pin.fehler .ta-klemme { stroke: var(--ta-ende); stroke-width: 4; }
 .ta-pin.ta-anschlussziel .ta-klemme { stroke: var(--ta-blue); stroke-width: 2.3; }
 .ta-plan-messung, .ta-drahtvorschau { pointer-events: none; }
 :is(.ta-plan-messung, .ta-drahtvorschau) > path { fill: none; stroke: var(--ta-blue); stroke-width: 1.75; stroke-dasharray: 4 3; }
+.ta-plan-messung > path.ta-messleitung-rot { stroke: #e04542; }
+.ta-plan-messung > path.ta-messleitung-schwarz { stroke: var(--ta-dim); }
 :is(.ta-plan-messung, .ta-drahtvorschau) rect { fill: var(--bg); stroke: var(--ta-blue); stroke-width: 1.5; }
 :is(.ta-plan-messung, .ta-drahtvorschau) text { font-size: 12px; font-weight: 700; }
 .ta-symbol path, .ta-symbol > circle { stroke: var(--text); stroke-width: 1.6; fill: none; }
 .ta-symbol.markiert .ta-symboltreffer, .ta-symbol:hover .ta-symboltreffer { fill: color-mix(in srgb, var(--ta-blue) 16%, transparent); }
+.ta-symbol.ta-teilfokus .ta-symboltreffer { stroke: var(--ta-blue); stroke-width: 1.4; }
 .ta-symbol.aktiv > .ta-lampenscheibe { fill: #fbc34d; }
 .ta-symbol.aktiv > .ta-lampenscheibe + path { stroke: #534015; }
 .ta-geraete { background: var(--ta-flaeche); }
@@ -361,6 +378,7 @@
 .ta-ort.markiert circle { stroke: var(--ta-blue); stroke-width: 3; }
 .ta-ort.markiert text { font-weight: 700; }
 .ta-kabel { stroke: var(--ta-blue); stroke-width: 2.4; }
+.ta-kabel.markiert { stroke: var(--ta-blue); stroke-width: 6; }
 .ta-kabel-offen { stroke-dasharray: 5 5; }
 .ta-legende { padding: 9px 11px; color: var(--ta-dim); font-size: .84rem; }
 .ta-inspektor {
@@ -410,7 +428,8 @@
 .ta-diagnose { display: grid; gap: 5px; max-height: 230px; overflow: auto; margin-top: 6px; }
 .ta-offen { color: var(--text); border-bottom: 2px dotted var(--ta-ende); }
 .ta-kabelliste { list-style: none; padding: 0; margin: 0; }
-.ta-kabelliste li { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+.ta-kabelliste li { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 5px; }
+.ta-kabel-aderwahl { display: grid; gap: 6px; max-height: 44dvh; overflow: auto; }
 .ta-meldung { color: var(--ta-dim); }
 .ta-meldung:empty { margin: 0; }
 @container ta-labor (max-width: 820px) {

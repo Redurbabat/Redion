@@ -3693,7 +3693,13 @@ const Planflaeche = (() => {
     const werkstattOeffnen = (): void => {
       if (typeof Temperaturalarm === 'undefined') return;
       if (z.voll) vollAus();
-      Temperaturalarm.oeffne();
+      try {
+        if (z.plan.art.startsWith('stromlauf') && z.plan.teile.length) Temperaturalarm.schaltplanUebernehmen(z.plan);
+        else Temperaturalarm.oeffne();
+      } catch (fehler) {
+        Temperaturalarm.oeffne();
+        UI.toast(fehler instanceof Error ? fehler.message : 'Der Schaltplan konnte nicht übernommen werden.');
+      }
     };
 
     /* KEIN dblclick-Horcher mehr: das Doppeltippen erkennt der

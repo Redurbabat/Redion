@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+import { werkstattKlick, werkstattProjektwahl } from './elektro-bedienung.mts';
+
+declare const Store: {
+  addPage(parent: null, data: { text: string }): { id: string };
+  addBlock(id: string, art: string, data: { text: string }): unknown;
+  flush(): Promise<void>;
+};
+declare const App: { zeichneBaum(): void; oeffne(id: string): void };
+
+const html = await readFile(new URL('../redion-einzeldatei.html', import.meta.url), 'utf8');
+const url = 'https://elektro-schaltplanuebernahme.test/';
+const browser = await chromium.launch(process.env.REDION_CHROMIUM ? { executablePath: process.env.REDION_CHROMIUM } : {});
+
+try {
+  for (const mobil of [false, true]) {
+    const context = await browser.newContext({
+      viewport: { width: mobil ? 390 : 1440, height: mobil ? 950 : 1100 },
+      isMobile: mobil, hasTouch: mobil, deviceScaleFactor: mobil ? 2 : 1, acceptDownloads: true,
+      serviceWorkers: 'block'
+    });
+    await context.route('**/*', route => route.request().isNavigationRequest() && route.request().url() === url
+      ? route.fulfill({ contentType: 'text/html', body: html }) : route.abort());
+    const page = await context.newPage();
+    page.setDefaultTimeout(12000);
+    const fehler: string[] = [];
+    page.on('pageerror', e => fehler.push(e.message));
+    await page.goto(url + '#elektro-werkstatt');
+    await page.getByRole('button', { name: /Loslegen/ }).click();
+
+    await page.evaluate(async () => {
+      const seite = Store.addPage(null, { text: 'Wechselschaltung' });
+      Store.addBlock(seite.id, 'schaltplan', { text: '' });
+      await Store.flush();
+      App.zeichneBaum();
+      App.oeffne(seite.id);
+    });
+    const editor = page.locator('.sp-wrap');
+    await editor.getByRole('group', { name: 'Leerer Schaltplan' }).getByRole('button', { name: 'Beispielschaltung' }).click();
+    await page.getByRole('button', { name: 'Wechselschaltung — Treppenhaus' }).click();
+    if (mobil) {
+      await editor.getByRole('button', { name: 'Bereiche' }).click();
+      await page.locator('[data-bereich="elektro-werkstatt"]').click();
+    } else await editor.getByRole('button', { name: 'Elektro-Werkstatt', exact: true }).click();
+
+    const labor = page.locator('.ta-labor');
+    const click = (name: string) => werkstattKlick(labor, name, mobil);
+    const plan = labor.locator('.ta-bild');
+    const status = labor.locator('.ta-signale');
+    const messung = labor.locator('.ta-planmeldung');
+    const bild = async (name: string) => {
+      if (!process.env.REDION_SCREENSHOTS) return;
+      await page.evaluate(() => document.getElementById('scroll')?.scrollTo(0, 0));
+      await page.screenshot({ path: join(process.env.REDION_SCREENSHOTS, 'Redion-' + name + (mobil ? '-Handy.png' : '-Desktop.png')), animations: 'disabled' });
+    };
+    await labor.getByRole('heading', { name: 'Schaltplan aus Fachzeichnen', exact: true }).waitFor();
+    assert.equal(await plan.locator('.ta-symbol').count(), 4);
+    await plan.locator('.ta-symbol[data-id="G1"]').getByText('230 V~', { exact: true }).waitFor();
+    await click('Plan einpassen');
+    const [download] = await Promise.all([page.waitForEvent('download'), click('Projekt exportieren')]);
+    const projekt = JSON.parse(await readFile((await download.path())!, 'utf8')).projekt;
+    const ader = projekt.adern.find((a: { von: string; nach?: string }) =>
+      [a.von, a.nach].includes('Q1:1') && [a.von, a.nach].includes('Q2:2'));
+    assert.ok(ader, JSON.stringify(projekt.adern));
+    const nr = ader.id.slice(1);
+    await click('Adernummern');
+    await plan.locator(`.ta-aderetiketten [data-ader="${ader.id}"]`).getByText(nr, { exact: true }).waitFor();
+    const vorher = await status.innerText();
+    await click('Geräteansicht');
+    await plan.locator('.ta-frontbedienung[data-id="Q1"]').press('Enter');
+    assert.notEqual(await status.innerText(), vorher);
+    await click('Stromlaufschema');
+    await plan.locator(`.ta-ader[data-id="${ader.id}"]`).press('Enter');
+    await page.locator('#toast.show').waitFor({ state: 'hidden' });
+    await bild('Plan-Uebernahme');
+    await click('Geräteansicht');
+    assert.deepEqual(await plan.locator('.ta-pin.ta-aderende').evaluateAll(els =>
+      els.map(el => el.getAttribute('data-id')).sort()), ['Q1:1', 'Q2:2']);
+    await click('Verdrahtung');
+    await plan.locator(`tr[data-ader="${ader.id}"].markiert`).waitFor();
+    await click('Installationsplan');
+    await click('Kabelweg zeichnen');
+    await plan.locator('.ta-ort[data-id="Q1"]').press('Enter');
+    await plan.locator('.ta-ort[data-id="Q2"]').press('Enter');
+    await click('Stromlaufschema');
+    await plan.locator(`.ta-ader[data-id="${ader.id}"]`).press('Enter');
+    await click('Installationsplan');
+    assert.equal(await plan.locator('.ta-kabel.markiert').count(), 1);
+
+    const [etiketten] = await Promise.all([page.waitForEvent('download'), click('Aderetiketten als CSV speichern')]);
+    const csv = await readFile((await etiketten.path())!, 'utf8');
+    assert.ok(csv.includes(`"${nr}";"";"Q1:1";"Q2:2"`) || csv.includes(`"${nr}";"";"Q2:2";"Q1:1"`));
+
+    await click('Stromlaufschema');
+    await click('Spannung messen');
+    await click('Schwarze Messspitze setzen');
+    await plan.locator('.ta-pin[data-id="G1:N"]').press('Enter');
+    await click('Rote Messspitze setzen');
+    await plan.locator('.ta-pin[data-id="G1:L"]').press('Enter');
+    await messung.getByText('230 V', { exact: true }).waitFor();
+    await click('Messwert speichern');
+    const verlauf = labor.getByRole('region', { name: 'Messprotokoll', exact: true });
+    const gespeicherteMessung = verlauf.getByRole('button', { name: /G1:L ↔ G1:N · 230 V/ });
+    await gespeicherteMessung.waitFor();
+    await click('Messpunkte zurücksetzen');
+    await gespeicherteMessung.click();
+    await messung.getByText('230 V', { exact: true }).waitFor();
+    await click('Messprotokoll');
+    await bild('Virtuelles-Multimeter');
+
+    await werkstattProjektwahl(labor, labor.locator('[data-feld="aufgabe"]'), 'alarm');
+    await click('65 °C');
+    await click('Schaltfolge');
+    const folge = labor.getByRole('region', { name: 'Schaltfolge', exact: true });
+    await folge.getByText(/K1 · Spule angezogen.*K1:13.*geschlossen.*P1 leuchtet/).waitFor();
+    if (!mobil && process.env.REDION_SCREENSHOTS) {
+      await folge.screenshot({ path: join(process.env.REDION_SCREENSHOTS, 'Redion-Schaltfolge.png'), animations: 'disabled' });
+    }
+    await labor.locator('.ta-inspektor').getByRole('button', { name: 'K1', exact: true }).click();
+    await click('Spule zeigen');
+    await plan.locator('[data-teil="K1s"].ta-teilfokus').waitFor();
+
+    await click('Beispiel öffnen');
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Schaltung').selectOption('stern');
+    await dialog.getByRole('button', { name: 'Beispiel als Projekt öffnen' }).click();
+    await click('Fehlersuche als Lernkopie öffnen');
+    for (const pin of ['G1:L1', 'G1:L2']) await plan.locator(`.ta-pin[data-id="${pin}"]`).press('Enter');
+    await click('Messwert speichern');
+    await verlauf.getByRole('button', { name: /G1:L1 ↔ G1:L2 · (?:398(?:[.,]\d+)?|400) V/ }).waitFor();
+    assert.deepEqual(fehler, []);
+    await context.close();
+    console.log((mobil ? 'Handy' : 'Desktop') + ': Übernahme, Schalten, Aderverfolgung, Etiketten, Kontaktspiegel und Fehlersuche geprüft.');
+  }
+} finally {
+  await browser.close();
+}

@@ -3399,7 +3399,16 @@ const Planflaeche = (() => {
                 return;
             if (z.voll)
                 vollAus();
-            Temperaturalarm.oeffne();
+            try {
+                if (z.plan.art.startsWith('stromlauf') && z.plan.teile.length)
+                    Temperaturalarm.schaltplanUebernehmen(z.plan);
+                else
+                    Temperaturalarm.oeffne();
+            }
+            catch (fehler) {
+                Temperaturalarm.oeffne();
+                UI.toast(fehler instanceof Error ? fehler.message : 'Der Schaltplan konnte nicht übernommen werden.');
+            }
         };
         const studioHelfer = () => StudioHilfe;
         const studioLetzteLaden = () => {
