@@ -36,6 +36,12 @@ try {
     const labor = page.locator('.ta-labor');
     const taste = (name: string) => labor.getByRole('button', { name, exact: true });
     const click = (name: string) => mobil ? taste(name).tap() : taste(name).click();
+    const projektClick = async (name: string) => {
+      const summary = labor.locator('.ta-projektmenue summary');
+      if (mobil) await summary.tap();
+      else await summary.click();
+      await click(name);
+    };
     const dialog = () => page.getByRole('dialog');
     const auswahl = labor.getByRole('combobox', { name: 'Aufgabe', exact: true });
     const projekte = labor.getByRole('combobox', { name: 'Projekt', exact: true });
@@ -82,7 +88,7 @@ try {
     await page.getByRole('button', { name: /Loslegen/ }).click();
     await context.setOffline(true);
     await click('Leeres Projekt');
-    await click('Projekt benennen');
+    await projektClick('Projekt benennen');
     await dialog().getByLabel('Projektname').fill('Mein Büroruf');
     await dialog().getByRole('button', { name: 'Name speichern' }).click();
     await labor.getByRole('heading', { name: 'Mein Büroruf' }).waitFor();
@@ -185,7 +191,7 @@ try {
     await arbeitsgang(false);
     await click('Musterlösung laden');
     await arbeitsgang(true);
-    const [datei] = await Promise.all([page.waitForEvent('download'), click('Projekt exportieren')]);
+    const [datei] = await Promise.all([page.waitForEvent('download'), projektClick('Projekt exportieren')]);
     assert.ok(datei.suggestedFilename().endsWith('.redion-elektro.json'));
     const pfad = await datei.path();
     const exportiert = JSON.parse(await readFile(pfad, 'utf8'));
@@ -209,7 +215,7 @@ try {
 
     await auswahl.selectOption('alarm');
     await labor.getByRole('heading', { name: 'Temperaturalarm', exact: true }).waitFor();
-    await click('Als eigene Übung kopieren');
+    await projektClick('Als eigene Übung kopieren');
     await labor.getByRole('heading', { name: 'Temperaturalarm · Kopie', exact: true }).waitFor();
     await teil('P1').click();
     await click('Bauteil entfernen');

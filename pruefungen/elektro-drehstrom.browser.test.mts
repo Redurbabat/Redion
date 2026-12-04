@@ -28,6 +28,12 @@ try {
     await context.setOffline(true);
     const taste = (name: string) => labor.getByRole('button', { name, exact: true });
     const click = (name: string) => mobil ? taste(name).tap() : taste(name).click();
+    const projektClick = async (name: string) => {
+      const summary = labor.locator('.ta-projektmenue summary');
+      if (mobil) await summary.tap();
+      else await summary.click();
+      await click(name);
+    };
     const dialog = page.getByRole('dialog');
     const graph = page.locator('.ta-bild svg');
     const inspektor = labor.locator('.ta-inspektor');
@@ -104,7 +110,7 @@ try {
     await click('Wicklung U messen');
     assert.match((await inspektor.locator('.ta-wert').textContent())!, /39[78](?:[.,]\d+)?\s*V/);
 
-    const [pdf] = await Promise.all([page.waitForEvent('download'), click('Plan als PDF speichern')]);
+    const [pdf] = await Promise.all([page.waitForEvent('download'), projektClick('Plan als PDF speichern')]);
     await click('Grundriss');
     await click('PDF-Grundriss laden');
     await dialog.getByLabel('PDF-Datei').setInputFiles({ name: 'Grundriss.pdf', mimeType: 'application/pdf', buffer: await readFile((await pdf.path())!) });
@@ -134,7 +140,7 @@ try {
     const [csv] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'CSV speichern' }).click()]);
     assert.match(await readFile((await csv.path())!, 'utf8'), /"Kabelweg";"G1 → M1";"8\.32";"m";"4 × 1\.5 mm²"/);
 
-    await click('Eigenes Gerät anlegen');
+    await projektClick('Eigenes Gerät anlegen');
     await dialog.getByLabel('Gerätename').fill('Prüflast');
     await dialog.getByLabel(/^Schaltverhalten/).selectOption('widerstand');
     await dialog.getByLabel('Widerstand in Ohm').fill('48');
@@ -156,7 +162,7 @@ try {
     await graph.locator('.ta-gehaeuse[data-id="R1"] image').waitFor();
 
     if (!mobil) {
-      const [projektDatei] = await Promise.all([page.waitForEvent('download'), click('Projekt exportieren')]);
+      const [projektDatei] = await Promise.all([page.waitForEvent('download'), projektClick('Projekt exportieren')]);
       const projektInhalt = await readFile((await projektDatei.path())!);
       const gross = Buffer.concat([projektInhalt, Buffer.alloc(2 * 1024 * 1024, 32)]);
       await labor.locator('input[data-feld="import"]').setInputFiles({

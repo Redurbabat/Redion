@@ -24,6 +24,12 @@ try {
     const labor = page.locator('.ta-labor');
     const taste = (name: string) => labor.getByRole('button', { name, exact: true });
     const click = (name: string) => mobil ? taste(name).tap() : taste(name).click();
+    const projektClick = async (name: string) => {
+      const summary = labor.locator('.ta-projektmenue summary');
+      if (mobil) await summary.tap();
+      else await summary.click();
+      await click(name);
+    };
     const dialog = page.getByRole('dialog');
     const graph = page.locator('.ta-bild svg');
     const svgKlick = async (x: number, y: number) => {
@@ -165,7 +171,7 @@ try {
     await ziehen(klemme.locator('rect'));
     assert.notEqual(await klemme.getAttribute('transform'), alteKlemmenposition);
 
-    const [pdf] = await Promise.all([page.waitForEvent('download'), click('Plan als PDF speichern')]);
+    const [pdf] = await Promise.all([page.waitForEvent('download'), projektClick('Plan als PDF speichern')]);
     assert.match(pdf.suggestedFilename(), /\.pdf$/);
     const bytes = await readFile((await pdf.path())!);
     assert.equal(bytes.subarray(0, 5).toString(), '%PDF-');

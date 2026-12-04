@@ -74,11 +74,13 @@ try {
   await taste('S1 · Taster').click();
   await labor.locator('.ta-signale').getByText('P1 · Glocke ertönt', { exact: true }).waitFor();
   assert.ok(await labor.locator('.ta-ader.aktiv').count() > 0);
+  await labor.locator('.ta-projektmenue summary').click();
   await taste('Projekt exportieren').click();
   await expectDatei(datei);
   const exportiert = JSON.parse(await readFile(datei, 'utf8'));
   assert.equal(exportiert.projekt.id, original);
   assert.equal(exportiert.projekt.adern.length, 3);
+  await labor.locator('.ta-projektmenue summary').click();
   await taste('Plan als PDF speichern').click();
   await expectDatei(planDatei);
   assert.equal((await readFile(planDatei)).subarray(0, 5).toString(), '%PDF-');
