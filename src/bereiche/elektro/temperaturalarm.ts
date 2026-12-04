@@ -1,0 +1,3494 @@
+const Temperaturalarm = (() => {
+  const werkstatt = TemperaturalarmModell;
+  type Projekt = ReturnType<typeof werkstatt.fabrik>;
+  type Ader = Projekt['adern'][number];
+  type LeiterKennzeichen = NonNullable<Ader['kennzeichen']>;
+  type Punkt = Projekt['kabel'][number]['punkte'][number];
+  type Geraet = string;
+  type Bedienung = ReturnType<typeof werkstatt.fuerProjekt>['bedienung'][number];
+  type Messung = NonNullable<Projekt['messungen']>[number];
+  type Aufgabe = NonNullable<Projekt['aufgabe']>;
+  type Entwurf = NonNullable<Projekt['entwurf']>;
+  const speicher = 'elektro:temperaturalarm:v1';
+  const speicherGeraete = 'elektro:eigene-geraete:v1';
+  const speicherTon = 'elektro:tonpegel:v1';
+  const speicherZuletzt = 'elektro:zuletzt:v1';
+  const istProjektDatei = (name: string) => /\.redion-elektro(?:\.json)?$/i.test(name);
+  const projektDateiLimit = 16 * 1024 * 1024;
+  type EigenesGeraet = Parameters<typeof werkstatt.eigenesGeraetEinsetzen>[1];
+  type Messauftrag = NonNullable<NonNullable<Entwurf['auftrag']>['fehlersuche']>['schritte'][number];
+  type Schutzstand = ReturnType<ReturnType<typeof werkstatt.fuerProjekt>['takt']>['schutz'];
+  const laengenFormat = new Intl.NumberFormat('de-CH', { maximumFractionDigits: 2, useGrouping: false });
+  const datenURL = (bild: Blob) => new Promise<string>((fertig, fehler) => {
+    const leser = new FileReader();
+    leser.onerror = fehler;
+    leser.onload = () => fertig(String(leser.result));
+    leser.readAsDataURL(bild);
+  });
+  const ansichten = {
+    stromlauf: { label: 'Stromlaufschema', icon: 'graph' },
+    geraete: { label: 'Geräteansicht', icon: 'box' },
+    grundriss: { label: 'Grundriss', icon: 'home' },
+    installation: { label: 'Installationsplan', icon: 'grid' },
+    verdrahtung: { label: 'Verdrahtung', icon: 'clipboard' }
+  };
+  type Ansicht = keyof typeof ansichten;
+  const symbol = (id: string, groesse = 18): string =>
+    typeof Register !== 'undefined' ? Register.symbole?.alsSvg(id, groesse) ?? '' : '';
+  const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  const wert = (n: number | null | undefined, einheit: 'A' | 'V') =>
+    n == null ? 'Nicht bestimmbar' : Stromfluss.zeige(Math.abs(n) < 1e-6 ? 0 : n, einheit);
+  const titel = (p: Projekt) => p.entwurf ? p.entwurf.name + (p.entwurf.lernkopie ? ' · Lernkopie' : '') : ({ fertig: 'Fertig verdrahtet', uebung: 'Selbst verdrahten', fehler: 'Fehlersuche' })[p.art];
+  const laden = (): Projekt[] => {
+    const liste: unknown = Store.getMeta(speicher, []);
+    return Array.isArray(liste) ? liste.filter(werkstatt.istProjekt) : [];
+  };
+
+  async function leseProjektDatei(datei: File): Promise<Projekt> {
+    if (datei.size > projektDateiLimit) throw new Error('Die Projektdatei ist grösser als 16 MB.');
+    const projekt = werkstatt.importieren(await datei.text(), Ids.long());
+    if (!projekt) throw new Error('Die Datei enthält kein gültiges RED-ION-Elektroprojekt der Version 1.');
+    return projekt;
+  }
+
+  function zeichnen(wrap: HTMLElement, ziel?: Aufgabe, eingang?: Projekt) {
+    let projekte = laden();
+    const letztesProjekt = (code: Aufgabe) => projekte.filter(p => werkstatt.aufgabeVon(p) === code).at(-1);
+    const zuletzt = ziel ?? Store.getMeta(speicher + ':aufgabe', 'alarm');
+    let aufgabe = werkstatt.istModus(zuletzt) ? zuletzt : 'alarm';
+    const neuesProjekt = (code: Aufgabe) => code === 'eigen' ? werkstatt.leer(Ids.long()) : werkstatt.modelle[code].fabrik(Ids.long(), 'fertig');
+    let projekt = eingang ?? letztesProjekt(aufgabe) ?? neuesProjekt(aufgabe);
+    if (eingang) aufgabe = werkstatt.aufgabeVon(projekt);
+    let modell = werkstatt.fuerProjekt(projekt);
+    let beschriften = true;
+    let adernummern = false;
+    let leiterFilter: LeiterKennzeichen | null = null;
+    let letzteVerdrahtung: Projekt['adern'] | null = null;
+    let letztesLeiterModell: typeof modell | null = null;
+    let abgeleiteteKennzeichen = new Map<string, LeiterKennzeichen>();
+    let ansicht: Ansicht = 'stromlauf';
+    const sichtFokus = new Map<Ansicht, Punkt>();
+    const eingepasst = new Set<Ansicht>();
+    const zoom = new Map<Ansicht, number>();
+    let schaltAusschnitt: { projekt: Projekt; rahmen: [number, number, number, number] | null } | null = null;
+    let vergleich: Ansicht | null = null;
+    let anschlussseite = false;
+    let inspektorOffen = false;
+    let panoramamodus = false;
+    let gruppe = new Set<string>();
+    let gruppenmodus = false;
+    let gruppengeste: { pointer: number; start: Punkt; delta: Punkt; basis: Projekt; verschieben: boolean } | null = null;
+    let gruppenklickUnterdrueckt = false;
+    let lernvorschau: Projekt | null = null;
+    let lernBauteil: string | null = null;
+    let lernMarkierung: string | null = null;
+    let sichtWiederherstellen: Punkt | null = null;
+    let temperatur = 20;
+    let stellungen: Record<string, number> = {};
+    const tastTimer = new Map<string, number>();
+    let uhren: Record<string, number> = {};
+    let schutz: Schutzstand = {};
+    let letzterTakt = performance.now();
+    let pausiert = false;
+    let folgeSichtbar = false;
+    let schaltfolge: string[][] = [];
+    let ergebnis = modell.takt(projekt, temperatur, stellungen, {}, {}).ergebnis;
+    let stroeme = modell.aderstroeme(projekt, ergebnis);
+    let spannungsAdern = modell.adernMitPotential(projekt, ergebnis);
+    let fokusAdern = new Set<string>();
+    let fehlerHinweis: string | null = null;
+    let paletteOffen = false;
+    let palettenTeil: string | null = null;
+    let zielPin: string | null = null;
+    let letzterSymbolklick: { id: string; zeit: number; x: number; y: number } | null = null;
+    let auswahl: Geraet | null = null;
+    let teilAuswahl: string | null = null;
+    let knotenEin = false;
+    let markiert: string | null = null;
+    let offen: string | null = null;
+    let modus: 'verdrahten' | 'messen' | 'durchgang' = werkstatt.fehlerAktiv(projekt) ? 'messen' : 'verdrahten';
+    let versorgt = true;
+    let ersterPin: string | null = null;
+    let zweiterPin: string | null = null;
+    let messspitze: 'rot' | 'schwarz' | null = null;
+    let messprotokollOffen = false;
+    let platzieren = false;
+    let weg: { von: Geraet | null; punkte: Punkt[] } | null = null;
+    let rueck: Projekt[] = [];
+    let vor: Projekt[] = [];
+    let hinweis = '';
+    let pruefbericht: ReturnType<typeof werkstatt.pruefen> | null = null;
+    let ton = false;
+    const audio = TemperaturalarmTon.erstellen();
+    const tonkanaele = Object.keys(TemperaturalarmTon.kanaele) as (keyof typeof TemperaturalarmTon.kanaele)[];
+    const pegel = Store.getMeta(speicherTon, {}) as Partial<Record<(typeof tonkanaele)[number], number>> | null;
+    for (const kanal of tonkanaele) audio.pegel(kanal, typeof pegel?.[kanal] === 'number' ? pegel[kanal] : 100);
+    const istAn = (id: string) => {
+      if (!ergebnis.ok || ergebnis.konvergiert === false) return false;
+      const motor = modell.teile.find(t => t.id === id && t.katalog === 'motorbrett');
+      if (motor) return modell.motorBestromt(projekt, ergebnis, motor);
+      const signal = modell.signale.find(s => s.id === id);
+      return signal ? modell.signalAn(signal, ergebnis, uhren) : !!ergebnis.werte[id]?.fliesst;
+    };
+    const relay = (id: string) => {
+      const signal = modell.signale.find(s => s.id === id && s.art === 'relais');
+      return !!signal && ergebnis.ok && ergebnis.konvergiert !== false && modell.signalAn(signal, ergebnis, uhren);
+    };
+    const gespeicherteAder = () => projekt.adern.find(a => a.id === markiert);
+    function leiterVon(ader: Ader): LeiterKennzeichen | null {
+      if (ader.kennzeichen !== undefined) return ader.kennzeichen;
+      if (letzteVerdrahtung !== projekt.adern || letztesLeiterModell !== modell) {
+        abgeleiteteKennzeichen = modell.leiterKennzeichen(projekt);
+        letzteVerdrahtung = projekt.adern;
+        letztesLeiterModell = modell;
+      }
+      return abgeleiteteKennzeichen.get(ader.id) ?? null;
+    }
+    const leiterMarke = (kennzeichen: LeiterKennzeichen | null) => kennzeichen
+      ? `<span class="ta-leitermarke" data-leiter="${kennzeichen}" title="${werkstatt.leiter[kennzeichen]}">${kennzeichen}</span>` : '—';
+    const geraete = () => {
+      const fehlt = new Set(werkstatt.fehlendeBauteile(projekt));
+      return Object.keys(modell.geraete).filter(id => !fehlt.has(id));
+    };
+    const bearbeitbar = () => !!projekt.entwurf && !projekt.entwurf.lernkopie;
+    const teilGewahlt = () => modell.teile.find(t => t.id === teilAuswahl)
+      ?? modell.teile.find(t => t.bmk === auswahl);
+    const gruppeZeigen = (id: string) => {
+      const t = modell.teile.find(k => k.id === id);
+      if (!t) return;
+      geraetKlick(t.bmk);
+      teilAuswahl = t.id;
+    };
+    const geraetAktiv = (id: string) => {
+      const teil = modell.teile.find(t => t.bmk === id);
+      const physisch = teil?.id ?? id;
+      const signal = modell.signale.find(a => a.id === id || a.id === physisch);
+      if (signal?.art === 'relais') return relay(signal.id);
+      if (modell.bedienung.some(b => b.id === physisch)) return !!stellungen[physisch];
+      const fuehler = modell.teile.find(t => t.bmk === id && t.zeichen === 'temperaturfuehler');
+      if (fuehler) return temperatur >= (fuehler.werte?.T ?? modell.grenze);
+      return (versorgt && (physisch === 'T1' || physisch === 'G1')) || istAn(signal?.id ?? physisch);
+    };
+    const istGrafik = () => ansicht === 'stromlauf' || ansicht === 'geraete';
+    const attrs = (befehl: string, id: string, label: string, pressed?: boolean) =>
+      `role="button" tabindex="0" data-aktion="${befehl}" data-id="${id}" aria-label="${esc(label)}"${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}`;
+    const aktion = (id: string, label: string, name = '', extra = '') =>
+      `<button type="button" data-aktion="${id}"${name ? ` data-id="${name}"` : ''} ${extra}>${label}</button>`;
+
+    const wurzel = document.createElement('section');
+    wurzel.className = 'ta-labor';
+    wurzel.innerHTML = `
+      <header class="ta-header">
+        <div class="ta-identitaet">
+          <div class="ta-projekttitel">
+            ${aktion('zurueck', symbol('arrowL', 17), '', 'class="ta-zurueck" aria-label="Zur Elektro-Übersicht" title="Zur Elektro-Übersicht"')}
+            <h1></h1>
+          </div>
+          <p class="ta-beschreibung"></p>
+        </div>
+        <div class="ta-kopfaktionen">
+          ${aktion('versorgung', '', '', 'class="ta-stromknopf" aria-pressed="true"')}
+          <details class="ta-simmenue" data-werkstattmenue>
+            <summary>Simulation</summary>
+            <div class="ta-menuefeld ta-bedienung">
+              <label class="ta-temp">Temperatur <output for="ta-temperatur">20 °C</output>
+                <input type="range" id="ta-temperatur" min="0" max="100" value="20" aria-describedby="ta-grenze">
+                <small id="ta-grenze">Beispielschwelle 50 °C</small>
+              </label>
+              <div class="ta-reihe ta-temp-knopfe">${aktion('kalt', '20 °C')}${aktion('warm', '65 °C')}</div>
+              <div class="ta-reihe ta-schalter"></div>
+              <div class="ta-reihe ta-zeit" hidden>
+                <span id="ta-zeitstand"></span>${aktion('zeit', '+30 s simulieren')}
+              </div>
+              <div class="ta-simulation" role="group" aria-label="Simulationszeit und Ton">
+                ${aktion('sim-pause', 'Simulation pausieren', '', 'aria-pressed="false"')}
+                ${aktion('sim-schritt', 'Einzelschritt +1 s')}
+                ${aktion('ton', 'Ton einschalten', '', 'aria-pressed="false"')}
+                ${aktion('tonpegel', 'Lautstärken')}
+                ${aktion('schaltfolge', 'Schaltfolge', '', 'aria-pressed="false"')}
+              </div>
+            </div>
+          </details>
+          <details class="ta-projektmenue" data-werkstattmenue>
+            <summary>Projektmenü</summary>
+            <section class="ta-menuefeld ta-projekte" aria-label="Projekt auswählen">
+              <div class="ta-reihe ta-header-aktionen">
+                ${aktion('beispiele', 'Beispiel öffnen', '', 'class="ta-hauptaktion"')}
+                ${aktion('eigen-neu', 'Leeres Projekt')}
+              </div>
+              <div class="ta-projektzeile">
+                <label class="ta-projektfeld"><span id="ta-aufgabe-label">Aufgabe</span>
+                  <select data-feld="aufgabe" aria-labelledby="ta-aufgabe-label">${werkstatt.codes.map(code => {
+                    const v = werkstatt.modelle[code];
+                    return `<option value="${code}">${esc(v.kapitel + ' · ' + v.titel)}</option>`;
+                  }).join('')}<option value="eigen">Eigene Übungen</option></select>
+                </label>
+                <label class="ta-projektfeld"><span id="ta-projekt-label">Projekt</span>
+                  <select data-feld="projekt" aria-labelledby="ta-projekt-label"></select>
+                </label>
+              </div>
+              <div class="ta-reihe ta-vorlagen" role="group" aria-label="Neue Kopie">
+                <span>Neue Kopie</span>
+                ${aktion('neu', 'Fertig verdrahtet', 'fertig')}${aktion('neu', 'Selbst verdrahten', 'uebung')}${aktion('neu', 'Fehlersuche', 'fehler')}
+              </div>
+              <nav class="ta-zuletzt" aria-label="Zuletzt geöffnete Elektroprojekte" hidden></nav>
+              <div class="ta-datei">
+                ${aktion('projekt-kopie', 'Als eigene Übung kopieren')}
+                ${aktion('projekt-name', 'Projekt benennen')}
+                ${aktion('geraet-erstellen', 'Eigenes Gerät anlegen')}
+                ${aktion('import', 'Projekt importieren')}${aktion('export', 'Projekt exportieren')}
+                ${aktion('aderetiketten-export', 'Aderetiketten als CSV speichern')}
+                ${aktion('plan-drucken', 'Plan als PDF speichern')}
+                ${aktion('start-werkstatt', 'Werkstatt beim Start öffnen')}
+              </div>
+            </section>
+          </details>
+          <input type="file" data-feld="import" accept=".redion-elektro,.redion-elektro.json,.json,application/json" hidden>
+        </div>
+      </header>
+      <div class="ta-ansichtsbereich">
+        <div class="ta-ansichten" role="group" aria-label="Ansichten">
+          ${Object.entries(ansichten).map(([id, a]) => aktion('ansicht', symbol(a.icon) + '<span>' + a.label + '</span>', id,
+            `aria-pressed="${id === ansicht}"`)).join('')}
+        </div>
+        <label class="ta-ansichtwahl">Ansicht
+          <select data-feld="ansicht">${Object.entries(ansichten).map(([id, a]) =>
+            `<option value="${id}"${id === ansicht ? ' selected' : ''}>${a.label}</option>`).join('')}</select>
+        </label>
+      </div>
+      <div class="ta-arbeit">
+        <aside class="ta-katalog" aria-label="Bauteilpalette" hidden>
+          <div class="ta-katalog-kopf">
+            <h2>Bauteilpalette</h2>
+            ${aktion('palette', '×', '', 'aria-label="Bauteilpalette schliessen"')}
+          </div>
+          <input type="search" class="ta-katalog-suche" placeholder="Bauteile suchen" aria-label="Bauteile suchen">
+          <div class="ta-katalog-liste"></div>
+        </aside>
+        <div class="ta-haupt" tabindex="-1" aria-label="Plan und Werkzeuge">
+          <div class="ta-werkzeuge">
+            <div class="ta-werkzeuggruppe" role="group" aria-label="Direkte Werkzeuge"></div>
+            <div class="ta-werkzeugoptionen">
+              <details class="ta-werkzeugmenue" data-werkstattmenue>
+                <summary>Werkzeuge</summary>
+                <div class="ta-menuefeld ta-weitere-werkzeuge"></div>
+              </details>
+              <div class="ta-verlauf"></div>
+            </div>
+            <div class="ta-gruppenleiste"></div>
+          </div>
+          <div class="ta-planstatus" hidden>
+            <div class="ta-planmeldung" role="status" aria-atomic="true"></div>
+            ${aktion('plan-auswahl-leeren', '×', '', 'aria-label="Auswahl aufheben" title="Auswahl aufheben"')}
+          </div>
+          <div class="ta-messgeraet" role="group" aria-label="Virtuelles Multimeter" hidden></div>
+          <section class="ta-messverlauf" aria-label="Messprotokoll" hidden></section>
+          <div class="ta-plaene">
+            <div class="ta-planfeld">
+              <div class="ta-bild"></div>
+              <button class="ta-mini" type="button" aria-label="Planausschnitt zur Mitte verschieben" hidden>
+                <svg viewBox="0 0 100 60" aria-hidden="true"><g></g><rect/></svg>
+              </button>
+            </div>
+            <section class="ta-vergleich" aria-label="Vergleichsansicht" hidden>
+              <label>Zweite Ansicht <select data-feld="vergleich"></select></label>
+              <div class="ta-vergleichsbild"></div>
+            </section>
+          </div>
+          <div class="ta-legende"></div>
+          <div class="ta-signale" aria-live="polite"></div>
+          <section class="ta-schaltfolge" aria-label="Schaltfolge" hidden></section>
+        </div>
+        <aside class="ta-inspektor" tabindex="-1" aria-label="Anschlüsse und Messwerte"></aside>
+      </div>
+      <p class="ta-meldung" role="status"></p>
+      <section class="ta-autor" hidden></section>
+      <details class="ta-quellen"><summary>Tonquellen</summary>
+        <p>Gekürzte Aufnahmen von <a href="https://freesound.org/s/740267/">FOSSarts</a>,
+          <a href="https://freesound.org/s/384698/">bassmosphere</a> und
+          <a href="https://freesound.org/s/183995/">qubodup</a> unter
+          <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>.
+          Die Büroglocke verwendet einen bearbeiteten Ausschnitt von
+          <a href="https://freesound.org/s/7056/">bell.wav von mystiscool</a> unter
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p></details>`;
+    wrap.replaceChildren(wurzel);
+    const ui = (name: string) => wurzel.querySelector<HTMLElement>(name)!;
+    const aufgabenFeld = wurzel.querySelector<HTMLSelectElement>('[data-feld="aufgabe"]')!;
+    const projektFeld = wurzel.querySelector<HTMLSelectElement>('[data-feld="projekt"]')!;
+    const ansichtFeld = wurzel.querySelector<HTMLSelectElement>('[data-feld="ansicht"]')!;
+    const importFeld = wurzel.querySelector<HTMLInputElement>('[data-feld="import"]')!;
+    const lauftext = (nachricht: string) => {
+      hinweis = nachricht;
+      ui('.ta-meldung').textContent = nachricht;
+    };
+
+    function schreiben(entwurf: Entwurf) {
+      setzen({ ...projekt, entwurf });
+    }
+
+    function dialog(titel: string, inhalt: string, tastentext: string,
+      speichern: (daten: FormData) => string | void) {
+      const fenster = document.createElement('dialog');
+      fenster.className = 'ta-dialog';
+      fenster.setAttribute('aria-label', titel);
+      fenster.innerHTML = `<form><h2>${esc(titel)}</h2>${inhalt}<p class="ta-dialog-fehler" role="alert"></p>
+        <div class="ta-reihe"><button type="submit">${esc(tastentext)}</button>
+        <button type="button" data-dialog-abbrechen>Abbrechen</button></div></form>`;
+      wurzel.append(fenster);
+      const form = fenster.querySelector('form')!;
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        const fehler = speichern(new FormData(form));
+        if (fehler) { fenster.querySelector('.ta-dialog-fehler')!.textContent = fehler; return; }
+        fenster.close();
+        aktualisieren();
+      });
+      fenster.querySelector('[data-dialog-abbrechen]')!.addEventListener('click', () => fenster.close());
+      fenster.addEventListener('close', () => fenster.remove(), { once: true });
+      fenster.showModal();
+      return form;
+    }
+
+    function eigeneKopie(neu: Projekt, meldung: string) {
+      schalten(neu);
+      ansicht = 'stromlauf';
+      Store.setMeta(speicher + ':aufgabe', aufgabe);
+      speichern();
+      hinweis = meldung;
+    }
+
+    function projektName() {
+      const e = projekt.entwurf;
+      if (!e || !bearbeitbar()) return;
+      dialog('Projekt benennen', `<label>Projektname <input name="name" maxlength="90" required value="${esc(e.name)}"></label>`,
+        'Name speichern', daten => {
+          const name = String(daten.get('name') ?? '').trim();
+          if (!name) return 'Gib einen Projektnamen ein.';
+          schreiben({ ...e, name });
+          return undefined;
+        });
+    }
+
+    function kennzeichenDialog(id: string) {
+      if (!bearbeitbar() || !modell.istGeraet(id)) return;
+      dialog('Kennzeichen ändern', `<label>Betriebsmittelkennzeichen
+        <input name="bmk" maxlength="21" pattern="[A-Z][A-Za-z0-9]{0,20}" required value="${esc(id)}">
+      </label>`, 'Kennzeichen speichern', daten => {
+        const bmk = String(daten.get('bmk') ?? '').trim();
+        const neu = werkstatt.kennzeichenAendern(projekt, id, bmk);
+        if (!neu) return 'Wähle ein freies Kennzeichen mit einem Grossbuchstaben am Anfang.';
+        if (neu !== projekt) { setzen(neu); geraetKlick(bmk); hinweis = 'Kennzeichen geändert.'; }
+        return undefined;
+      }).querySelector('input')?.select();
+    }
+
+    function aderKennzeichenDialog(id: string) {
+      const a = projekt.adern.find(w => w.id === id);
+      if (!a || !bearbeitbar()) return;
+      const auswahl = a.kennzeichen === undefined ? 'auto' : a.kennzeichen ?? 'leer';
+      const auto = a.kennzeichen === undefined ? leiterVon(a) : modell.leiterKennzeichen(projekt).get(a.id);
+      const optionen = Object.entries(werkstatt.leiter).map(([zeichen, name]) =>
+        `<option value="${zeichen}">${zeichen} · ${name}</option>`).join('');
+      const form = dialog('Aderkennzeichen ändern', `
+        <label>Aderkennzeichen <select name="leiter">
+          <option value="auto">Automatisch${auto ? ' · ' + auto : ''}</option>
+          <option value="leer">Ohne Kennzeichen</option>${optionen}
+        </select></label>`, 'Aderkennzeichen speichern', daten => {
+        const art = daten.get('leiter');
+        if (art !== 'auto' && art !== 'leer' && !werkstatt.istKennzeichen(art)) return 'Wähle ein Aderkennzeichen.';
+        const { kennzeichen: _bisher, ...basis } = a;
+        const neu: Ader = art === 'auto' ? basis : { ...basis, kennzeichen: art === 'leer' ? null : art };
+        if (neu.kennzeichen !== a.kennzeichen) {
+          setzen({ ...projekt, adern: projekt.adern.map(w => w.id === id ? neu : w) });
+          if (leiterFilter && leiterVon(neu) !== leiterFilter) leiterFilter = null;
+          hinweis = 'Aderkennzeichen gespeichert.';
+        }
+        return undefined;
+      });
+      form.querySelector<HTMLSelectElement>('select[name="leiter"]')!.value = auswahl;
+    }
+
+    function eigenesGeraetDialog() {
+      if (!bearbeitbar()) return;
+      const form = dialog('Eigenes Gerät anlegen', `
+        <label>Gerätename <input name="name" maxlength="45" required></label>
+        <label>Schaltverhalten <select name="basis">${Object.entries(werkstatt.eigenBasis).map(([id, name]) =>
+          `<option value="${id}">${esc(name)}</option>`).join('')}</select></label>
+        <label data-widerstand hidden>Widerstand in Ohm <input name="r" type="number" min="0.1" max="1000000" step="any" value="100"></label>
+        <div class="ta-form-zeile"><label>Erster Anschluss <input name="k1" value="1" maxlength="12" required></label>
+        <label>Zweiter Anschluss <input name="k2" value="2" maxlength="12" required></label>
+        <label data-dritte-klemme hidden>Dritter Anschluss <input name="k3" value="3" maxlength="12" required></label></div>
+        <label>Symbolform <select name="form"><option value="kasten">Rechteck</option>
+          <option value="kreis">Kreis</option><option value="schaltzeichen">Fachzeichen des Schaltverhaltens</option></select></label>
+        <label>Symbolkürzel im Schema <input name="symbol" maxlength="12" placeholder="z. B. KT" required></label>
+        <label>Gerätebild (optional) <input name="bild" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      `, 'Gerät in Bibliothek speichern', daten => {
+        const name = String(daten.get('name') ?? '').trim(), symbol = String(daten.get('symbol') ?? '').trim();
+        const basis = String(daten.get('basis')) as EigenesGeraet['basis'];
+        const klemmen = (basis === 'wechsler' ? ['k1', 'k2', 'k3'] : ['k1', 'k2'])
+          .map(k => String(daten.get(k) ?? '').trim());
+        const form = String(daten.get('form')) as EigenesGeraet['form'] & string;
+        const eigen = { id: Ids.long(), name, symbol, basis, klemmen, form,
+          ...(basis === 'widerstand' ? { widerstand: Number(daten.get('r')) } : {}) };
+        if (!werkstatt.istEigenesGeraet(eigen)) return 'Ergänze Namen, Symbol und unterschiedliche Anschlussnamen.';
+        const bild = daten.get('bild');
+        if (bild instanceof File && bild.size && (!['image/png', 'image/jpeg', 'image/webp'].includes(bild.type) || bild.size > 88000))
+          return 'Verwende für das Gerätebild PNG, JPEG oder WebP bis 88 KB.';
+        void (async () => {
+          let eintrag = eigen;
+          if (bild instanceof File && bild.size) {
+            const url = await datenURL(bild);
+            const kleinteil = { ...eigen, bild: url };
+            if (!werkstatt.istEigenesGeraet(kleinteil)) throw new Error('Ungültiges Gerätebild');
+            eintrag = kleinteil;
+          }
+          await Store.metaListeAendern(speicherGeraete, (liste: unknown[]) => liste.filter(werkstatt.istEigenesGeraet).concat(eintrag));
+          if (wurzel.isConnected) lauftext('Eigenes Gerät gespeichert. Es ist unter «Bauteil hinzufügen» verfügbar.');
+        })().catch(() => {
+          if (wurzel.isConnected) lauftext('Das eigene Gerät konnte nicht gespeichert werden.');
+        });
+        return undefined;
+      });
+      const basis = form.querySelector<HTMLSelectElement>('[name="basis"]')!;
+      basis.addEventListener('change', () => {
+        form.querySelector<HTMLElement>('[data-widerstand]')!.hidden = basis.value !== 'widerstand';
+        form.querySelector<HTMLElement>('[data-dritte-klemme]')!.hidden = basis.value !== 'wechsler';
+      });
+    }
+
+    function eigeneGeraete() {
+      const roh: unknown = Store.getMeta(speicherGeraete, []);
+      return Array.isArray(roh) ? roh.filter(werkstatt.istEigenesGeraet) : [];
+    }
+
+    function katalogEinsetzen(art: string, bezug: string | null, punkt: Punkt) {
+      if (!bearbeitbar()) return 'In dieser Übung können keine Bauteile ergänzt werden.';
+      const eigen = eigeneGeraete().find(g => art === 'eigen:' + g.id);
+      const neu = eigen ? werkstatt.eigenesGeraetEinsetzen(projekt, eigen, punkt)
+        : werkstatt.istKatalog(art) ? werkstatt.einfuegen(projekt, art, bezug, punkt) : null;
+      if (!neu) return !bezug ? 'Wähle die Relais- oder Zeitrelaisspule für diesen Kontakt.'
+        : 'Dieses Relais hat schon einen Kontakt mit diesen Klemmen.';
+      setzen(neu);
+      perspektive('stromlauf');
+      gruppeZeigen(neu.entwurf!.teile.at(-1)!.id);
+      hinweis = 'Bauteil eingesetzt. Klemmen antippen, um es zu verdrahten.';
+      palettenTeil = null;
+      return undefined;
+    }
+
+    function paletteMalen() {
+      const palette = ui('.ta-katalog');
+      const sichtbar = paletteOffen && bearbeitbar() && ansicht === 'stromlauf';
+      const arbeit = ui('.ta-arbeit');
+      arbeit.classList.toggle('ta-mit-katalog', sichtbar);
+      palette.hidden = !sichtbar;
+      if (!sichtbar) return;
+      const filter = wurzel.querySelector<HTMLInputElement>('.ta-katalog-suche')!.value.trim().toLocaleLowerCase('de-CH');
+      const teile = Object.entries(werkstatt.katalog).map(([id, art]) => ({
+        id, name: art.name, zeichen: art.zeichen, kuerzel: art.praefix
+      })).concat(eigeneGeraete().map(g => ({ id: 'eigen:' + g.id, name: g.name, zeichen: g.basis, kuerzel: g.symbol })));
+      const liste = ui('.ta-katalog-liste');
+      const inhalt = teile.filter(t => !filter || [t.name, t.zeichen, t.kuerzel].some(w => w.toLocaleLowerCase('de-CH').includes(filter)))
+        .map(t => aktion('palette-teil', '<b>' + esc(t.kuerzel) + '</b><span>' + esc(t.name) + '</span>', esc(t.id),
+          `draggable="true" aria-label="${esc(t.name)}" aria-pressed="${palettenTeil === t.id}"`)).join('')
+        || '<p>Keine passenden Bauteile.</p>';
+      if (liste.innerHTML !== inhalt) liste.innerHTML = inhalt;
+    }
+
+    function platzierePalettenTeil(art: string, punkt: Punkt) {
+      if (werkstatt.istKatalog(art) && 'kontakt' in werkstatt.katalog[art]) {
+        katalogDialog(art, punkt);
+      } else {
+        const fehler = katalogEinsetzen(art, null, punkt);
+        if (fehler) hinweis = fehler;
+      }
+    }
+
+    function katalogDialog(vorwahl?: string, planPunkt?: Punkt) {
+      if (!bearbeitbar()) return;
+      const relayIds = modell.teile.filter(t => t.zeichen.startsWith('spule')).map(t => t.bmk);
+      const eigene = eigeneGeraete();
+      const auswahl = Object.entries(werkstatt.katalog).map(([id, art]) =>
+        `<option value="${id}">${esc(art.name)}</option>`).join('')
+        + (eigene.length ? `<optgroup label="Eigene Geräte">${eigene.map(g => `<option value="eigen:${g.id}">${esc(g.name)}</option>`).join('')}</optgroup>` : '');
+      const optionen = relayIds.map(id => `<option value="${id}">${id} · ${esc(modell.geraete[id] ?? id)}</option>`).join('');
+      const form = dialog('Bauteil hinzufügen', `<label>Bauteil <select name="art" aria-label="Bauteil">${auswahl}</select></label>
+        <label data-relay hidden>Kontakt gehört zu <select name="relais" aria-label="Kontakt gehört zu">
+          <option value="">Relais wählen</option>${optionen}</select></label>`, 'Einsetzen', daten => {
+        const art = daten.get('art');
+        const eigen = eigene.find(g => art === 'eigen:' + g.id);
+        if (!eigen && !werkstatt.istKatalog(art)) return 'Wähle ein Bauteil aus.';
+        const dazu = String(daten.get('relais') ?? '') || null;
+        const belegt = modell.teile.map(t => t.punkt);
+        const punkte = Array.from({ length: 24 }, (_, i): Punkt => [90 + (i % 6) * 120, 90 + Math.floor(i / 6) * 100]);
+        const frei = punkte.find(([x, y]) => !belegt.some(([u, v]) => Math.abs(x - u) < 75 && Math.abs(y - v) < 75));
+        return katalogEinsetzen(String(art), dazu, planPunkt ?? frei ?? [410, 245]);
+      });
+      const art = form.querySelector<HTMLSelectElement>('[name="art"]')!;
+      if (vorwahl) art.value = vorwahl;
+      const relais = form.querySelector<HTMLElement>('[data-relay]')!;
+      const kontakt = () => {
+        const wert = art.value;
+        relais.hidden = !werkstatt.istKatalog(wert) || !('kontakt' in werkstatt.katalog[wert]);
+      };
+      art.addEventListener('change', kontakt);
+      kontakt();
+    }
+
+    const einstellungen: Record<string, { name: string; min: number; max: number; schritt: string }> = {
+      In: { name: 'Auslöseschwelle in Ampere', min: 0.01, max: 1000, schritt: 'any' },
+      Idn: { name: 'Fehlerstromschwelle in Ampere', min: 0.001, max: 1, schritt: 'any' },
+      U: { name: 'Spannung in Volt', min: 1, max: 1000, schritt: 'any' },
+      Un: { name: 'Nennspannung in Volt', min: 1, max: 1000, schritt: 'any' },
+      ue: { name: 'Übersetzung Primärspannung / Sekundärspannung', min: 0.001, max: 1000, schritt: 'any' },
+      T: { name: 'Schaltschwelle in °C', min: 0, max: 100, schritt: 'any' },
+      R: { name: 'Modellwiderstand in Ohm', min: 0.1, max: 10000000, schritt: 'any' },
+      dauer: { name: 'Verzögerung in Sekunden', min: 1, max: 3600, schritt: '1' }
+    };
+    function teilDialog() {
+      const e = projekt.entwurf;
+      const t = teilGewahlt();
+      if (!bearbeitbar() || !e || !t) return;
+      const art = werkstatt.benutzbar(t);
+      const katalog: { name: string; werte?: Record<string, number> } | undefined = art ? werkstatt.katalog[art] : undefined;
+      const werte = { ...katalog?.werte, ...t.werte };
+      const felder = Object.entries(werte).filter(([key]) => Object.hasOwn(einstellungen, key));
+      dialog(t.id + ' bearbeiten', `<label>Beschriftung <input name="name" required maxlength="45" value="${esc(e.namen[t.bmk] ?? t.bmk)}"></label>
+        ${felder.map(([schluessel, wert]) => {
+          const f = einstellungen[schluessel]!;
+          return `<label>${f.name} <input required type="number" name="${schluessel}" min="${f.min}" max="${f.max}" step="${f.schritt}" value="${wert}"></label>`;
+        }).join('')}`, 'Bauteil speichern', daten => {
+        const name = String(daten.get('name') ?? '').trim();
+        if (!name) return 'Gib eine Beschriftung ein.';
+        const naechste = { ...werte, ...Object.fromEntries(felder.map(([key]) => [key, Number(daten.get(key))])) };
+        schreiben({ ...e, namen: { ...e.namen, [t.bmk]: name },
+          teile: e.teile.map(k => k.id === t.id ? { ...k, werte: naechste } : k) });
+        return undefined;
+      });
+    }
+
+    type PlanMarke = NonNullable<Entwurf['plan']>['marken'][number];
+    type Zeichenwerkzeug = PlanMarke['art'] | 'kalibrierung' | 'messstrecke';
+    let zeichenwerkzeug: Zeichenwerkzeug | null = null;
+    let linienStart: Punkt | null = null;
+    let knickEinfuegen = false;
+    let ausrichtung: { x?: number; y?: number } = {};
+    let zieh: { pointer: number; id: string; teil: boolean; knick: number | null; cx: number; cy: number; basis: Projekt; start: Punkt; bewegt: boolean } | null = null;
+    let scrollGeste: { pointer: number; x: number; y: number; bewegt: boolean } | null = null;
+
+    function waehleWerkzeug(art: Zeichenwerkzeug | null) {
+      zeichenwerkzeug = zeichenwerkzeug === art ? null : art;
+      linienStart = null;
+      platzieren = knotenEin = knickEinfuegen = false;
+    }
+
+    function zeichneMarke(punkt: Punkt) {
+      const e = projekt.entwurf;
+      const art = zeichenwerkzeug;
+      if (!e || !art || !bearbeitbar()) return;
+      if (!linienStart) { linienStart = punkt; return; }
+      const von = linienStart;
+      if (art === 'kalibrierung') {
+        if (von[0] === punkt[0] && von[1] === punkt[1]) return;
+        linienStart = null;
+        massstabDialog(von, punkt);
+        return;
+      }
+      const nach: Punkt = art === 'mass' || art === 'messstrecke' ? punkt : Math.abs(von[0] - punkt[0]) >= Math.abs(von[1] - punkt[1])
+        ? [punkt[0], von[1]] : [von[0], punkt[1]];
+      if (von[0] === nach[0] && von[1] === nach[1]) return;
+      const plan = e.plan ?? { marken: [] };
+      const id = 'z' + (Math.max(0, ...plan.marken.map(m => Number(m.id.slice(1)))) + 1);
+      const speichern = (typ: PlanMarke['art'], text?: string) => schreiben({ ...e, plan: { ...plan,
+        marken: plan.marken.concat({ id, art: typ, von, nach, ...(text ? { text } : {}) }) } });
+      linienStart = null;
+      if (art === 'messstrecke') {
+        schreiben({ ...e, plan: { ...plan, marken: plan.marken.concat({ id, art: 'mass', von, nach, automatisch: true }) } });
+        return;
+      }
+      if (art === 'mass') {
+        dialog('Masslinie beschriften', '<label>Mass mit Einheit <input name="mass" maxlength="40" placeholder="3,25 m" required></label>',
+          'Mass übernehmen', daten => {
+            const text = String(daten.get('mass') ?? '').trim();
+            if (!text) return 'Gib das gemessene Mass mit Einheit ein.';
+            speichern('mass', text);
+            return undefined;
+          });
+        return;
+      }
+      speichern(art);
+    }
+
+    function planMarken(geraeteansicht: boolean): string {
+      const marken = projekt.entwurf?.plan?.marken ?? [];
+      return marken.filter(m => geraeteansicht === (m.art === 'schiene' || m.art === 'kanal')).map(m => {
+        const [x, y] = m.von;
+        const [u, v] = m.nach;
+        const d = `M${x} ${y}L${u} ${v}`;
+        if (m.art === 'tuer') {
+          const dx = u - x, dy = v - y, r = Math.hypot(dx, dy);
+          return `<path class="ta-tueroeffnung" d="${d}"/><path class="ta-tuer" d="M${x} ${y}L${x-dy} ${y+dx} A${r} ${r} 0 0 0 ${u} ${v}"/>`;
+        }
+        if (m.art === 'mass') {
+          const faktor = werkstatt.meterProEinheit(projekt);
+          const text = m.automatisch ? meter(faktor === null ? null : faktor * Math.hypot(u - x, v - y)) : m.text ?? '';
+          return `<path class="ta-masslinie" d="${d} M${x-4} ${y+5}l8 -10 M${u-4} ${v+5}l8 -10"/>
+            <text class="ta-masszahl" x="${(x+u)/2}" y="${(y+v)/2-7}" text-anchor="middle">${esc(text)}</text>`;
+        }
+        const klasse = { wand: 'ta-wand', schiene: 'ta-tragschiene', kanal: 'ta-kabelkanal' }[m.art];
+        return `<path class="${klasse}" d="${d}"/>`;
+      }).join('');
+    }
+
+    const meter = (wert: number | null) => wert === null ? 'Massstab fehlt' : laengenFormat.format(wert) + ' m';
+
+    function massstabDialog(von: Punkt, nach: Punkt) {
+      const e = projekt.entwurf;
+      if (!e || !bearbeitbar()) return;
+      dialog('Grundriss kalibrieren', `<label>Tatsächliche Länge in Metern
+        <input name="meter" type="number" min="0.001" max="100000" step="any" required></label>`,
+      'Massstab speichern', daten => {
+        schreiben({ ...e, plan: { ...e.plan, marken: e.plan?.marken ?? [],
+          kalibrierung: { von, nach, meter: Number(daten.get('meter')) } } });
+        zeichenwerkzeug = null;
+        hinweis = 'Der Massstab ist gespeichert. Leitungslängen folgen dem eingezeichneten Kabelweg.';
+      });
+    }
+
+    function materialDialog() {
+      const liste = werkstatt.materialliste(projekt);
+      const gesamt = werkstatt.meterProEinheit(projekt) === null ? null
+        : liste.kabel.reduce((summe, k) => summe + (k.meter ?? 0), 0);
+      const zeilen = liste.kabel.map(k => [k.von + ' → ' + k.nach + (k.typ ? ' · ' + k.typ : ''), meter(k.meter)]);
+      const dateiname = (modell.titel.replace(/[^a-z0-9äöüéà -]/gi, '-').trim() || 'elektro-uebung') + '-Materialliste.csv';
+      dialog('Materialliste', `<h3>Bauteile</h3>
+        ${liste.geraete.length ? `<ul>${liste.geraete.map(([name, anzahl]) => `<li>${anzahl} × ${esc(name)}</li>`).join('')}</ul>`
+          : '<p>Keine Bauteile eingesetzt.</p>'}
+        <h3>Kabelwege</h3>${zeilen.length ? `<ul>${zeilen.map(([weg, laenge]) => `<li>${esc(weg!)} · ${laenge}</li>`).join('')}</ul>`
+          : '<p>Keine Kabelwege eingezeichnet.</p>'}
+        ${liste.kabeltypen.length ? `<h3>Länge pro Kabeltyp</h3>
+          <ul>${liste.kabeltypen.map(([typ, n]) => `<li>${esc(typ)} · ${meter(n)}</li>`).join('')}</ul>` : ''}
+        <p>Gesamtlänge der Kabelwege · ${meter(gesamt)}</p>
+        <small>Die Länge folgt den gezeichneten Wegpunkten. Reserve und vertikale Strecken separat berücksichtigen.</small>`,
+      'CSV speichern', () => {
+        const csv = (v: string | number) => {
+          const text = String(v);
+          return '"' + (/^[\s]*[=+@-]/.test(text) ? "'" : '') + text.replaceAll('"', '""') + '"';
+        };
+        const zeilen: (string | number)[][] = [
+          ['Position','Bezeichnung','Menge','Einheit','Kabeltyp'],
+          ...liste.geraete.map(([name, n]) => ['Bauteil', name, n, 'Stück', '']),
+          ...liste.kabel.map(k => ['Kabelweg', k.von + ' → ' + k.nach, k.meter === null ? '' : laengenFormat.format(k.meter), 'm', k.typ]),
+          ...liste.kabeltypen.map(([typ, n]) => ['Teilsumme', 'Kabelwege', n === null ? '' : laengenFormat.format(n), 'm', typ]),
+          ['Summe','Kabelwege', gesamt === null ? '' : laengenFormat.format(gesamt), 'm', '']
+        ];
+        const blob = new Blob(['\uFEFF' + zeilen.map(z => z.map(csv).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+        void Austausch.laden(blob, dateiname).catch(() => lauftext('Die Materialliste konnte nicht gespeichert werden.'));
+      });
+    }
+
+    function pdfDialog() {
+      if (!bearbeitbar()) return;
+      dialog('PDF-Grundriss laden', `
+        <label>PDF-Datei <input name="pdf" type="file" accept=".pdf,application/pdf" required></label>
+        <label>Seite <input name="seite" type="number" min="1" step="1" value="1" required></label>
+      `, 'Grundriss übernehmen', daten => {
+        const datei = daten.get('pdf');
+        if (!(datei instanceof File) || !datei.size) return 'Wähle eine PDF-Datei aus.';
+        if (datei.size > 40 * 1024 * 1024) return 'Die PDF-Datei darf höchstens 40 MB gross sein.';
+        const projektId = projekt.id;
+        const seite = Number(daten.get('seite'));
+        lauftext('Die gewählte PDF-Seite wird geladen.');
+        void (async () => {
+          const pdf = await PdfLeser.oeffne(await datei.arrayBuffer());
+          try {
+            if (seite > pdf.seiten) throw new Error('Die PDF-Datei hat ' + pdf.seiten + ' Seiten.');
+            const g = await pdf.geometrie(seite);
+            const bild = await pdf.alsBild(seite, Math.max(1, Math.round(1200 * Math.min(1, g.bw / g.bh))));
+            if (bild.size > 1124000) throw new Error('Diese PDF-Seite ist für den Hintergrund zu gross.');
+            const url = await datenURL(bild);
+            if (!wurzel.isConnected || projekt.id !== projektId || !projekt.entwurf || !bearbeitbar()) return;
+            schreiben({ ...projekt.entwurf, plan: { marken: projekt.entwurf.plan?.marken ?? [], hintergrund: url } });
+            hinweis = 'PDF-Seite ' + seite + ' als Hintergrund übernommen.';
+            aktualisieren();
+          } finally {
+            pdf.schliessen();
+          }
+        })().catch(e => {
+          if (wurzel.isConnected && projekt.id === projektId)
+            lauftext(e instanceof Error ? e.message : 'Die PDF-Seite konnte nicht geladen werden.');
+        });
+        return undefined;
+      });
+    }
+
+    async function druckPDF(variante: 'plan' | 'aufgabe' | 'loesung' = 'plan') {
+      const name = modell.titel;
+      const auftrag = projekt.entwurf?.auftrag;
+      const aktuell = projekt, aktuellesModell = modell;
+      const quelle = variante === 'aufgabe' ? werkstatt.lernkopie(projekt.id, projekt)
+        : variante === 'loesung' && auftrag?.muster ? { ...projekt, adern: auftrag.muster } : projekt;
+      if (!quelle || (variante !== 'plan' && !auftrag?.muster)) throw new Error('Speichere zuerst die Lernaufgabe.');
+      const vorher = ansicht;
+      let schema: string, grundriss: string;
+      let adern: string[][], klemmen: string[][];
+      try {
+        projekt = quelle;
+        modell = werkstatt.fuerProjekt(quelle);
+        ansicht = 'stromlauf';
+        schema = stromBild('ta-raster', true);
+        ansicht = 'installation';
+        grundriss = grundrissBild();
+        adern = projekt.adern.map(a => [a.id.slice(1), modell.pinNamen(a.von), a.nach ? modell.pinNamen(a.nach) : 'Offen', leiterVon(a) ?? '—']);
+        klemmen = [...modell.pinTeile].map(([p, t]) => [modell.pinNamen(p), t.bmk, modell.geraete[t.bmk] ?? t.bmk]);
+      } finally {
+        projekt = aktuell;
+        modell = aktuellesModell;
+        ansicht = vorher;
+      }
+      const breite = 1122, hoehe = 794;
+      const dateiname = name.replace(/[^a-z0-9äöüéà -]/gi, '-').trim() || 'elektro-uebung';
+      const seite = (titel: string, nummer: number) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = breite * 2;
+        canvas.height = hoehe * 2;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Die PDF-Zeichenfläche ist nicht verfügbar.');
+        ctx.scale(2, 2);
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, breite, hoehe);
+        ctx.fillStyle = '#172534';
+        ctx.font = 'bold 31px sans-serif';
+        ctx.fillText(name, 40, 60, breite - 80);
+        ctx.font = '20px sans-serif';
+        ctx.fillText(titel, 40, 96);
+        ctx.font = '14px sans-serif';
+        ctx.fillText('RED ION · Elektro-Werkstatt', 40, hoehe - 26);
+        ctx.fillText(String(nummer), breite - 55, hoehe - 26);
+        return { canvas, ctx };
+      };
+      const seiten: { blob: Blob; w: number; h: number }[] = [];
+      const sammeln = async (canvas: HTMLCanvasElement) => {
+        const blob = await new Promise<Blob | null>(fertig => canvas.toBlob(fertig, 'image/png'));
+        canvas.width = canvas.height = 0;
+        if (!blob) throw new Error('Die Druckseite konnte nicht erzeugt werden.');
+        seiten.push({ blob, w: 841.89, h: 595.28 });
+      };
+      const svgStil = `
+        svg { background: white; font-family: sans-serif; }
+        text { fill: #172534; font-size: 12px; } .ta-symbolname, .ta-ortname { font-size: 10px; }
+        .ta-svg-titel, .ta-raumtitel { font-size: 15px; font-weight: bold; }
+        pattern path { stroke: #e1e6ec; fill: none; stroke-width: .6; }
+        .ta-adertreffer, .ta-fluss, .ta-pintreffer, .ta-symboltreffer, .ta-ausrichtung, .ta-knick, .ta-kabel-offen,
+        .ta-drahtvorschau, .ta-plan-messung, .ta-gruppenrahmen { display: none; }
+        .ta-aderlinie, .ta-kabel, .ta-wand, .ta-tuer, .ta-masslinie { stroke: #253b51; stroke-width: 1.65; fill: none; }
+        .ta-ader.lose .ta-aderlinie { stroke-dasharray: 4 3; }
+        .ta-wand { stroke-width: 5; } .ta-kabel, .ta-masslinie { stroke: #205a9f; }
+        .ta-kreuzungsabstand, .ta-tueroeffnung { fill: none; stroke: white; stroke-width: 7; }
+        .ta-symbol path, .ta-symbol > circle, .ta-symbol .ta-motorbrett { fill: none; stroke: #172534; stroke-width: 1.6; }
+        .ta-klemme, .ta-ort circle, .ta-raum { fill: white; stroke: #253b51; stroke-width: 1.5; }
+        .ta-verbindungspunkt, .ta-loses-ende { fill: #253b51; } .ta-planhintergrund { opacity: .75; }
+        .ta-aderetiketten rect { fill: white; stroke: #253b51; }
+        .ta-aderetiketten path { fill: none; stroke: #253b51; }
+        .ta-aderetiketten text { font-size: 12px; font-weight: bold; }
+      `;
+      if (variante === 'aufgabe') {
+        let { canvas, ctx } = seite('Aufgabenblatt', 1);
+        ctx.font = '18px sans-serif';
+        ctx.fillText('Name _________________________     Datum ___________________', 40, 145);
+        let y = 188;
+        const schreiben = async (zeile: string) => {
+          if (y > 650) {
+            await sammeln(canvas);
+            ({ canvas, ctx } = seite('Aufgabenblatt · Fortsetzung', seiten.length + 1));
+            ctx.font = '18px sans-serif';
+            y = 140;
+          }
+          ctx.fillText(zeile, 40, y, breite - 80);
+          y += 26;
+        };
+        for (const absatz of (auftrag?.text ?? '').split('\n')) {
+          let zeile = '';
+          for (const wort of absatz.split(/\s+/)) {
+            const vorschlag = zeile ? zeile + ' ' + wort : wort;
+            if (zeile && ctx.measureText(vorschlag).width > breite - 80) {
+              await schreiben(zeile);
+              zeile = wort;
+            } else zeile = vorschlag;
+          }
+          await schreiben(zeile);
+        }
+        await schreiben('');
+        await schreiben('Messwerte und Beobachtungen');
+        for (let i = 0; i < 5; i++) await schreiben('____________________________________________________________________________________________');
+        await sammeln(canvas);
+      }
+      const plaene = variante === 'plan' ? [['Stromlaufschema', schema], ['Installationsplan', grundriss]] as const
+        : [[variante === 'loesung' ? 'Musterlösung' : 'Stromlaufschema', schema]] as const;
+      for (const [titel, markup] of plaene) {
+        const { canvas, ctx } = seite(titel, seiten.length + 1);
+        const svg = new DOMParser().parseFromString(markup.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '), 'image/svg+xml').documentElement;
+        svg.setAttribute('width', '820');
+        svg.setAttribute('height', titel === 'Installationsplan' ? '475' : '490');
+        const stil = svg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'style');
+        stil.textContent = svgStil;
+        svg.prepend(stil);
+        const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));
+        try {
+          const bild = new Image();
+          bild.src = url;
+          await bild.decode();
+          const w = breite - 80;
+          ctx.drawImage(bild, 40, 105, w, w * bild.height / bild.width);
+          await sammeln(canvas);
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      }
+      for (const { titel, kopf, zeilen } of variante === 'aufgabe' ? [] : [
+        { titel: 'Klemmenliste', kopf: ['Klemme', 'Bauteil', 'Bezeichnung'], zeilen: klemmen },
+        { titel: 'Aderliste', kopf: ['Ader', 'Von', 'Nach', 'Kennzeichen'], zeilen: adern }
+      ]) {
+        for (let start = 0; start < Math.max(1, zeilen.length); start += 24) {
+          const { canvas, ctx } = seite(titel, seiten.length + 1);
+          const spalten = titel === 'Aderliste' ? [50, 176, 491, 806] : [50, 300, 650];
+          ctx.font = 'bold 16px sans-serif';
+          kopf.forEach((text, i) => ctx.fillText(text, spalten[i]!, 129));
+          ctx.font = '16px sans-serif';
+          for (const [i, zeile] of zeilen.slice(start, start + 24).entries()) {
+            const y = 155 + i * 24;
+            ctx.fillStyle = i % 2 ? '#eff3f8' : '#fff';
+            ctx.fillRect(40, y - 18, breite - 80, 23);
+            ctx.fillStyle = '#172534';
+            const spaltenbreiten = titel === 'Aderliste' ? [108, 295, 295, 255] : [230, 330, 425];
+            zeile.forEach((text, j) => ctx.fillText(text, spalten[j]!, y, spaltenbreiten[j]!));
+          }
+          if (!zeilen.length) ctx.fillText('Keine Einträge', 50, 155);
+          await sammeln(canvas);
+        }
+      }
+      const ende = variante === 'aufgabe' ? '-Aufgabenblatt' : variante === 'loesung' ? '-Musterloesung' : '';
+      await Austausch.laden(await PdfOriginal.ausBildern(seiten), dateiname + ende + '.pdf');
+    }
+
+    function planWerkzeuge(): string {
+      if (!bearbeitbar()) return '';
+      const gruppe = ansicht === 'geraete' ? [['schiene', 'Hutschiene'], ['kanal', 'Kabelkanal']]
+        : ansicht === 'grundriss' ? [['wand', 'Wand'], ['tuer', 'Tür'], ['mass', 'Masslinie']] : [];
+      const marken = projekt.entwurf?.plan?.marken ?? [];
+      const loeschbar = gruppe.some(([art]) => marken.some(m => m.art === art));
+      return gruppe.map(([art, text]) => aktion('plan-zeichnen', text!, art, `aria-pressed="${zeichenwerkzeug === art}"`)).join('')
+        + (loeschbar ? aktion('planmarke-entfernen', 'Zeichenelement entfernen') : '')
+        + (ansicht === 'grundriss'
+          ? aktion('pdf-hintergrund', 'PDF-Grundriss laden') + (projekt.entwurf?.plan?.hintergrund ? aktion('pdf-entfernen', 'PDF entfernen') : '')
+            + aktion('plan-zeichnen', 'Massstab kalibrieren', 'kalibrierung', `aria-pressed="${zeichenwerkzeug === 'kalibrierung'}"`)
+            + aktion('plan-zeichnen', 'Strecke messen', 'messstrecke', `aria-pressed="${zeichenwerkzeug === 'messstrecke'}" ${werkstatt.meterProEinheit(projekt) === null ? 'disabled' : ''}`)
+          : '');
+    }
+
+    function knickSetzen(index: number | null, punkt: Punkt) {
+      const a = gespeicherteAder();
+      if (!a?.nach || !bearbeitbar()) return;
+      const punkte = [...(a.wegpunkte ?? [])];
+      if (index === null) punkte.push(punkt);
+      else if (index < punkte.length) punkte[index] = punkt;
+      setzen({ ...projekt, adern: projekt.adern.map(k => k.id === a.id ? { ...k, wegpunkte: punkte } : k) });
+      knickEinfuegen = false;
+    }
+
+    function knickDialog(index: number) {
+      const a = gespeicherteAder();
+      const punkt = a?.wegpunkte?.[index];
+      if (!a || !punkt || !bearbeitbar()) return;
+      dialog('Knickpunkt bearbeiten', `<label>X <input name="x" type="number" min="0" max="820" required value="${punkt[0]}"></label>
+        <label>Y <input name="y" type="number" min="0" max="490" required value="${punkt[1]}"></label>
+        <label class="ta-check"><input type="checkbox" name="entfernen"> Knickpunkt entfernen</label>`,
+        'Knickpunkt speichern', daten => {
+          if (!daten.has('entfernen')) { knickSetzen(index, [Number(daten.get('x')), Number(daten.get('y'))]); return; }
+          setzen({ ...projekt, adern: projekt.adern.map(k => k.id === a.id
+            ? { ...k, wegpunkte: k.wegpunkte?.filter((_p, i) => i !== index) ?? [] } : k) });
+        });
+    }
+
+    function lageProjekt(basis: Projekt, id: string, teil: boolean, punkt: Punkt): Projekt {
+      const e = basis.entwurf;
+      if (!e) return basis;
+      if (ansicht === 'grundriss') return { ...basis, orte: { ...basis.orte, [id]: punkt } };
+      if (ansicht === 'geraete') return { ...basis, entwurf: { ...e, front: { ...e.front, [id]: punkt } } };
+      return teil ? { ...basis, entwurf: { ...e, teile: e.teile.map(t => t.id === id ? { ...t, punkt } : t) } } : basis;
+    }
+
+    function gruppenLage(basis: Projekt, position: (p: Punkt, id: string) => Punkt): Projekt {
+      const e = basis.entwurf!;
+      return { ...basis, entwurf: { ...e, teile: e.teile.map(t =>
+        gruppe.has(t.bmk) ? { ...t, punkt: position(t.punkt, t.bmk) } : t) } };
+    }
+
+    function gruppenAktion(art: string) {
+      if (!bearbeitbar() || ansicht !== 'stromlauf' || !gruppe.size) return;
+      if (art === 'kopieren') {
+        const neu = werkstatt.gruppeKopieren(projekt, gruppe);
+        if (neu) { setzen(neu.projekt); gruppe = neu.auswahl; hinweis = 'Bauteile und interne Adern kopiert.'; }
+        return;
+      }
+      const anker = new Map<string, Punkt>();
+      for (const t of modell.teile) if (gruppe.has(t.bmk) && !anker.has(t.bmk)) anker.set(t.bmk, t.punkt);
+      const erstes = anker.values().next().value;
+      if (!erstes) return;
+      setzen(gruppenLage(projekt, (p, id) => {
+        const start = anker.get(id)!;
+        return werkstatt.punktVerschieben(p, art === 'links' ? [erstes[0] - start[0], 0] : [0, erstes[1] - start[1]]);
+      }));
+    }
+
+    function gruppenZeiger(event: PointerEvent) {
+      const bild = ui('.ta-bild');
+      const svg = bild.querySelector<SVGSVGElement>('svg.ta-plan');
+      if (!svg || !event.isPrimary || (event.type !== 'pointerdown' && !gruppengeste)) return;
+      const punkt = punktBei(svg, event);
+      if (!punkt) return;
+      if (event.type === 'pointerdown') {
+        gruppenklickUnterdrueckt = false;
+        if (!gruppenmodus || event.button !== 0 || !(event.target instanceof Element)) return;
+        const id = event.target.closest<SVGElement>('.ta-symbol')?.dataset.id;
+        const geraet = modell.teile.find(t => t.id === id)?.bmk;
+        gruppengeste = { pointer: event.pointerId, start: punkt, delta: [0, 0], basis: projekt,
+          verschieben: !!geraet && gruppe.has(geraet) };
+        return;
+      }
+      const z = gruppengeste;
+      if (!z || z.pointer !== event.pointerId) return;
+      const [x, y] = punkt, [a, b] = z.start;
+      const rahmen = svg.querySelector('.ta-gruppenrahmen')!;
+      if (event.type === 'pointermove') {
+        if (x === a && y === b && !gruppenklickUnterdrueckt) return;
+        if (!gruppenklickUnterdrueckt) bild.setPointerCapture(event.pointerId);
+        gruppenklickUnterdrueckt = true;
+        if (z.verschieben) {
+          const punkte = z.basis.entwurf!.teile.filter(t => gruppe.has(t.bmk)).map(t => t.punkt);
+          const dx = Math.min(820 - Math.max(...punkte.map(p => p[0])), Math.max(x - a, -Math.min(...punkte.map(p => p[0]))));
+          const dy = Math.min(490 - Math.max(...punkte.map(p => p[1])), Math.max(y - b, -Math.min(...punkte.map(p => p[1]))));
+          z.delta = [dx, dy];
+          projekt = gruppenLage(z.basis, p => werkstatt.punktVerschieben(p, z.delta));
+          modell = werkstatt.fuerProjekt(projekt);
+          ziehVorschau(svg);
+        } else {
+          rahmen.setAttribute('x', String(Math.min(x, a)));
+          rahmen.setAttribute('y', String(Math.min(y, b)));
+          rahmen.setAttribute('width', String(Math.abs(x - a)));
+          rahmen.setAttribute('height', String(Math.abs(y - b)));
+        }
+        return;
+      }
+      gruppengeste = null;
+      if (!gruppenklickUnterdrueckt) return;
+      if (z.verschieben) {
+        const neu = projekt;
+        projekt = z.basis;
+        modell = werkstatt.fuerProjekt(projekt);
+        if (event.type === 'pointerup') setzen(neu);
+      } else if (event.type === 'pointerup') {
+        gruppe = new Set(modell.teile.filter(t => t.punkt[0] >= Math.min(x, a) && t.punkt[0] <= Math.max(x, a)
+          && t.punkt[1] >= Math.min(y, b) && t.punkt[1] <= Math.max(y, b)).map(t => t.bmk));
+      }
+      aktualisieren(false);
+    }
+
+    function inAnsicht<T>(sicht: Ansicht, zeichnen: () => T): T {
+      const vorher = ansicht;
+      ansicht = sicht;
+      try { return zeichnen(); }
+      finally { ansicht = vorher; }
+    }
+
+    function vergleichMalen() {
+      const rahmen = ui('.ta-vergleich');
+      const sicht = vergleich;
+      rahmen.hidden = !sicht;
+      ui('.ta-plaene').classList.toggle('ta-mit-vergleich', !!sicht);
+      if (!sicht) return;
+      const feld = wurzel.querySelector<HTMLSelectElement>('[data-feld="vergleich"]')!;
+      const optionen = Object.entries(ansichten).filter(([id]) => id !== ansicht && id !== 'verdrahtung')
+        .map(([id, a]) => `<option value="${id}">${a.label}</option>`).join('');
+      if (feld.innerHTML !== optionen) feld.innerHTML = optionen;
+      feld.value = sicht;
+      const markup = inAnsicht(sicht, () => istGrafik() ? stromBild('ta-vergleich-raster') : grundrissBild());
+      const bild = ui('.ta-vergleichsbild');
+      const fokus = bild.contains(document.activeElement) ? (document.activeElement as SVGElement).dataset.id : undefined;
+      bild.innerHTML = markup;
+      bild.querySelectorAll<SVGElement>('[data-aktion]').forEach(el => {
+        if (el.matches('.ta-symbol,.ta-ort,.ta-gehaeuse')) {
+          const id = el.dataset.id ?? '';
+          const t = modell.teile.find(t => t.id === id);
+          el.dataset.aktion = 'vergleich-geraet';
+          el.dataset.id = t?.bmk ?? id;
+          if (fokus && fokus === el.dataset.id) el.focus({ preventScroll: true });
+        } else {
+          el.removeAttribute('data-aktion');
+          el.removeAttribute('tabindex');
+          el.removeAttribute('role');
+        }
+      });
+    }
+
+    function uebersichtMalen() {
+      const bild = ui('.ta-bild');
+      const mini = ui('.ta-mini');
+      const svg = bild.querySelector<SVGSVGElement>('svg.ta-plan');
+      const faktor = zoom.get(ansicht) ?? 1;
+      bild.dataset.gezoomt = String(faktor > 1);
+      if (svg) svg.style.width = faktor === 1 ? '' : eingepasst.has(ansicht) ? `${faktor * 100}%`
+        : `max(${faktor * 100}%, ${Math.round(faktor * 595)}px)`;
+      mini.hidden = !svg || faktor <= 1;
+      if (!svg || mini.hidden) return;
+      const punkte = ansicht === 'stromlauf' ? modell.teile.map(t => t.punkt)
+        : geraete().map(id => ansicht === 'geraete' ? geraetePosition(id) : projekt.orte[id]!);
+      const rahmen = svg.viewBox.baseVal;
+      mini.querySelector('g')!.innerHTML = punkte.map(([x, y]) =>
+        `<circle cx="${100 * (x - rahmen.x) / rahmen.width}" cy="${60 * (y - rahmen.y) / rahmen.height}" r="2"/>`).join('');
+      miniAusschnitt();
+    }
+
+    function miniAusschnitt() {
+      const bild = ui('.ta-bild');
+      const rect = ui('.ta-mini').querySelector('rect')!;
+      const breite = Math.max(bild.scrollWidth, 1), hoehe = Math.max(bild.scrollHeight, 1);
+      rect.setAttribute('x', String(100 * bild.scrollLeft / breite));
+      rect.setAttribute('y', String(60 * bild.scrollTop / hoehe));
+      rect.setAttribute('width', String(100 * bild.clientWidth / breite));
+      rect.setAttribute('height', String(60 * bild.clientHeight / hoehe));
+    }
+
+    function bildZoom(faktor: number, clientX?: number, clientY?: number) {
+      const bild = ui('.ta-bild');
+      const svg = bild.querySelector<SVGSVGElement>('svg.ta-plan');
+      const matrix = svg?.getScreenCTM();
+      if (!svg || !matrix) return;
+      const r = bild.getBoundingClientRect();
+      const mitte = new DOMPoint(clientX ?? r.left + r.width / 2, clientY ?? r.top + r.height / 2);
+      const planPunkt = mitte.matrixTransform(matrix.inverse());
+      zoom.set(ansicht, Math.max(1, Math.min(4, faktor)));
+      uebersichtMalen();
+      const neu = svg.getScreenCTM();
+      if (neu) {
+        const bildPunkt = planPunkt.matrixTransform(neu);
+        bild.scrollBy(bildPunkt.x - mitte.x, bildPunkt.y - mitte.y);
+      }
+      miniAusschnitt();
+    }
+
+    function ausschnittEinpassen(svg: SVGSVGElement) {
+      if (schaltAusschnitt?.projekt !== projekt) {
+        const inhalt = svg.querySelector<SVGGElement>('.ta-schaltungsinhalt')!;
+        const titel = svg.querySelector<SVGTextElement>('.ta-svg-titel')!;
+        const { x, y, width, height } = inhalt.getBBox();
+        const seite = svg.viewBox.baseVal;
+        const breite = Math.min(seite.width, Math.ceil(Math.max(320, width + 64, titel.getBBox().width + 32)));
+        const hoehe = Math.min(seite.height, Math.ceil(Math.max(218, height + 70)));
+        const links = Math.max(0, Math.min(seite.width - breite, Math.floor(x + (width - breite) / 2)));
+        const oben = Math.max(0, Math.min(seite.height - hoehe, Math.floor(y - 43)));
+        schaltAusschnitt = { projekt, rahmen: width > 0 && height > 0 ? [links, oben, breite, hoehe] : null };
+      }
+      const rahmen = schaltAusschnitt.rahmen;
+      if (!rahmen) return;
+      svg.setAttribute('viewBox', rahmen.join(' '));
+      svg.dataset.schaltausschnitt = 'true';
+      const titel = svg.querySelector('.ta-svg-titel')!;
+      titel.setAttribute('x', String(rahmen[0] + 16));
+      titel.setAttribute('y', String(rahmen[1] + 22));
+    }
+
+    function flaecheMalen() {
+      const bild = ui('.ta-bild');
+      bild.dataset.eingepasst = String(eingepasst.has(ansicht));
+      fokusAdern = modus === 'verdrahten' && auswahl && !markiert && !ersterPin && !werkstatt.fehlerAktiv(projekt)
+        ? modell.stromweg(projekt, ergebnis, auswahl, stroeme) : new Set<string>();
+      bild.innerHTML = istGrafik() ? stromBild() : ansicht === 'verdrahtung' ? verdrahtungBild() : grundrissBild();
+      const zeile = markiert && bild.querySelector<HTMLElement>(`tr[data-ader="${markiert}"]`);
+      if (zeile) {
+        const tabelle = zeile.closest<HTMLElement>('.ta-tabelle')!;
+        const abstand = zeile.getBoundingClientRect().top - tabelle.getBoundingClientRect().top;
+        if (abstand + zeile.offsetHeight > tabelle.clientHeight) tabelle.scrollTop = abstand - tabelle.clientHeight / 2;
+      }
+      const messwert = bild.querySelector('.ta-aderwert');
+      const pfad = bild.querySelector<SVGPathElement>('.ta-ader.markiert .ta-aderlinie');
+      if (messwert && pfad) {
+        const mitte = pfad.getPointAtLength(pfad.getTotalLength() / 2);
+        messwert.setAttribute('transform', messwertPosition(mitte.x, mitte.y));
+      }
+      const bearbeitetFlaeche = paletteOffen || lernBauteil || platzieren || knotenEin || knickEinfuegen || gruppenmodus;
+      if (ansicht === 'stromlauf' && eingepasst.has(ansicht) && !bearbeitetFlaeche) {
+        ausschnittEinpassen(bild.querySelector<SVGSVGElement>('.ta-plan')!);
+      }
+      uebersichtMalen();
+      vergleichMalen();
+    }
+
+    function ziehVorschau(svg: SVGSVGElement) {
+      const vorlage = document.createElement('template');
+      vorlage.innerHTML = istGrafik() ? stromBild() : grundrissBild();
+      const neu = vorlage.content.querySelector('svg')!;
+      // Keep the original pointer target alive for the duration of a touch gesture.
+      for (const attribute of ['transform', 'd', 'cx', 'cy']) {
+        const waehlen = (wurzel: Element) => [...wurzel.querySelectorAll('[' + attribute + ']')]
+          .filter(e => !e.closest('.ta-kreuzungen,.ta-ausrichtung,.ta-aderetiketten'));
+        const elemente = waehlen(svg);
+        const vorschau = waehlen(neu);
+        if (elemente.length !== vorschau.length) continue;
+        elemente.forEach((element, i) => {
+          const wert = vorschau[i]?.getAttribute(attribute);
+          if (wert !== null && wert !== undefined && wert !== element.getAttribute(attribute))
+            element.setAttribute(attribute, wert);
+        });
+      }
+      for (const klasse of ['.ta-kreuzungen', '.ta-ausrichtung', '.ta-aderetiketten']) {
+        const vorher = svg.querySelector(klasse), nachher = neu.querySelector(klasse);
+        if (vorher && nachher) vorher.replaceChildren(...nachher.children);
+      }
+    }
+
+    function ziehPosition(svg: SVGSVGElement, event: PointerEvent, start: Punkt, cx: number, cy: number, id: string, teil: boolean): Punkt {
+      const matrix = svg.getScreenCTM();
+      if (!matrix) return start;
+      const inverse = matrix.inverse();
+      const a = new DOMPoint(cx, cy).matrixTransform(inverse), b = new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse);
+      const maxX = ansicht === 'geraete' && !teil ? Math.max(80, 790 - geraetPins(id).length * rasterweite(id)) : 770;
+      const x = Math.max(50, Math.min(maxX, Math.round((start[0] + b.x - a.x) / 10) * 10));
+      const y = Math.max(65, Math.min(ansicht === 'geraete' ? 390 : 420, Math.round((start[1] + b.y - a.y) / 10) * 10));
+      const andere = teil ? modell.teile.filter(t => t.id !== id).map(t => t.punkt)
+        : geraete().filter(g => g !== id).map(g => ansicht === 'geraete' ? geraetePosition(g) : projekt.orte[g]!);
+      const gx = andere.find(p => Math.abs(p[0] - x) <= 6)?.[0];
+      const gy = andere.find(p => Math.abs(p[1] - y) <= 6)?.[1];
+      ausrichtung = { ...(gx === undefined ? {} : { x: gx }), ...(gy === undefined ? {} : { y: gy }) };
+      return [gx ?? x, gy ?? y];
+    }
+
+    function ziehStarten(event: PointerEvent) {
+      if (gruppenmodus || panoramamodus || !bearbeitbar() || (ansicht !== 'stromlauf' && ansicht !== 'geraete' && ansicht !== 'grundriss')
+        || (event.button !== 0) || !(event.target instanceof Element) || knotenEin || knickEinfuegen || zeichenwerkzeug || platzieren) return;
+      if (event.target.closest('.ta-frontbedienung')) return;
+      const bild = event.target.closest('.ta-plan[data-drag="true"]');
+      if (!bild || !event.isPrimary) return;
+      const ziehbar = (el: Element) => el.closest<SVGElement>(
+        '[data-aktion="teil"],[data-aktion="geraet"],[data-aktion="knick"]');
+      const direkt = ziehbar(event.target);
+      const ueberdeckt = ansicht === 'geraete' && !direkt
+        ? document.elementsFromPoint(event.clientX, event.clientY).map(ziehbar).find(el => el && bild.contains(el))
+        : undefined;
+      const ziel = direkt ?? ueberdeckt;
+      const id = ziel?.dataset.id;
+      const art = ziel?.dataset.aktion;
+      if (!id) {
+        if (event.pointerType === 'touch')
+          scrollGeste = { pointer: event.pointerId, x: event.clientX, y: event.clientY, bewegt: false };
+        return;
+      }
+      const index = art === 'knick' ? Number(id) : null;
+      const start = art === 'knick' ? gespeicherteAder()?.wegpunkte?.[index!]
+        : art === 'teil' ? modell.teile.find(t => t.id === id)?.punkt
+          : ansicht === 'geraete' ? geraetePosition(id) : projekt.orte[id];
+      if (!start) return;
+      zieh = { pointer: event.pointerId, id, teil: art === 'teil', knick: index,
+        cx: event.clientX, cy: event.clientY, start, basis: projekt, bewegt: false };
+      // Keep the original selection until drag initiation, so a tap still activates the normal click.
+    }
+
+    function ziehBewegen(event: PointerEvent) {
+      const z = zieh;
+      const bild = ui('.ta-bild');
+      const svg = bild.querySelector('svg');
+      const scroll = scrollGeste;
+      if (scroll?.pointer === event.pointerId) {
+        const dx = event.clientX - scroll.x, dy = event.clientY - scroll.y;
+        if (!scroll.bewegt && Math.hypot(dx, dy) < 7) return;
+        if (!scroll.bewegt) bild.setPointerCapture(event.pointerId);
+        scroll.bewegt = true;
+        scroll.x = event.clientX;
+        scroll.y = event.clientY;
+        bild.scrollLeft -= dx;
+        window.scrollBy(0, -dy);
+        return;
+      }
+      if (!z || z.pointer !== event.pointerId || !svg) return;
+      if (!z.bewegt && Math.hypot(event.clientX - z.cx, event.clientY - z.cy) < 5) return;
+      if (!z.bewegt) {
+        bild.setPointerCapture(event.pointerId);
+        z.bewegt = true;
+      }
+      const punkt = ziehPosition(svg, event, z.start, z.cx, z.cy, z.id, z.teil);
+      if (z.knick === null) projekt = lageProjekt(z.basis, z.id, z.teil, punkt);
+      else {
+        const a = gespeicherteAder();
+        if (!a?.wegpunkte) return;
+        const wegpunkte = a.wegpunkte.map((p, i) => i === z.knick ? punkt : p);
+        projekt = { ...z.basis, adern: z.basis.adern.map(k => k.id === a.id ? { ...a, wegpunkte } : k) };
+        ausrichtung = {};
+      }
+      modell = werkstatt.fuerProjekt(projekt);
+      ziehVorschau(svg);
+    }
+
+    function ziehBeenden(event: PointerEvent) {
+      if (scrollGeste?.pointer === event.pointerId) scrollGeste = null;
+      const z = zieh;
+      if (!z || z.pointer !== event.pointerId) return;
+      zieh = null;
+      if (!z.bewegt) return;
+      const neu = projekt;
+      projekt = z.basis;
+      modell = werkstatt.fuerProjekt(projekt);
+      ausrichtung = {};
+      if (event.type !== 'pointercancel') {
+        setzen(neu);
+        if (z.knick === null) {
+          if (z.teil) gruppeZeigen(z.id);
+          else geraetKlick(z.id);
+        }
+      }
+      aktualisieren(false);
+    }
+
+    function positionSetzen(p: Punkt) {
+      if (!auswahl) return;
+      const e = projekt.entwurf;
+      const id = auswahl;
+      if (ansicht === 'grundriss') setzen({ ...projekt, orte: { ...projekt.orte, [id]: p } });
+      else if (bearbeitbar() && e && ansicht === 'geraete') schreiben({ ...e, front: { ...e.front, [id]: p } });
+      else if (bearbeitbar() && e && ansicht === 'stromlauf') {
+        const t = teilGewahlt();
+        if (t) schreiben({ ...e, teile: e.teile.map(k => k.id === t.id ? { ...k, punkt: p } : k) });
+      }
+      platzieren = false;
+    }
+
+    function positionDialog() {
+      const t = teilGewahlt();
+      if (!t || !auswahl) return;
+      const [x, y] = ansicht === 'grundriss' ? projekt.orte[auswahl]!
+        : ansicht === 'geraete' ? geraetePosition(auswahl) : t.punkt;
+      const maxX = ansicht === 'geraete' ? Math.max(80, 790 - geraetPins(auswahl).length * rasterweite(auswahl)) : 770;
+      const maxY = ansicht === 'geraete' ? 395 : 420;
+      dialog('Position ändern', `
+        <label>X <input name="x" required type="number" min="50" max="${maxX}" value="${Math.min(maxX, Math.round(x))}"></label>
+        <label>Y <input name="y" required type="number" min="65" max="${maxY}" value="${Math.min(maxY, Math.round(y))}"></label>`,
+      'Position speichern', daten => positionSetzen([Number(daten.get('x')), Number(daten.get('y'))]));
+    }
+
+    function abzweigSetzen(punkt: Punkt, ader: string | null) {
+      const ergebnis = werkstatt.abzweigen(projekt, punkt, ader);
+      if (!ergebnis) return;
+      setzen(ergebnis.projekt);
+      knotenEin = false;
+      markiert = offen = null;
+      ersterPin = ergebnis.id;
+      zweiterPin = null;
+      auswahl = teilAuswahl = null;
+      modus = 'verdrahten';
+      hinweis = 'Abzweigung gesetzt. Wähle eine Klemme für die nächste Ader.';
+    }
+
+    function raeumeDialog() {
+      const e = projekt.entwurf;
+      if (!e || !bearbeitbar()) return;
+      dialog('Grundriss beschriften', `<p>Leere Felder lassen den jeweiligen Raum weg.</p>${[0, 1, 2].map(i =>
+        `<label>Raum ${i + 1} <input name="raum${i}" maxlength="32" value="${esc(e.raeume[i] ?? '')}"></label>`).join('')}`,
+      'Räume speichern', daten => {
+        const raeume = [0, 1, 2].map(i => String(daten.get('raum' + i) ?? '').trim()).filter(Boolean);
+        if (!raeume.length) return 'Gib mindestens einen Raum an.';
+        schreiben({ ...e, raeume });
+        return undefined;
+      });
+    }
+
+    function uebungsAssistent() {
+      const e = projekt.entwurf;
+      if (!e || !bearbeitbar()) return;
+      const muster = projekt.adern.filter(a => a.nach);
+      if (!muster.length || !modell.signale.length) {
+        lauftext('Verdrahte zuerst eine lauffähige Schaltung mit einem prüfbaren Melder.');
+        return;
+      }
+      const a = e.auftrag;
+      let schritt = 0;
+      const form = dialog('Übung erstellen', `
+        <fieldset data-assistent><legend>Aufgabenstellung</legend>
+          <label>Aufgabenstellung <textarea name="text" rows="4" required maxlength="3000">${esc(a?.text ?? '')}</textarea></label>
+        </fieldset>
+        <fieldset data-assistent hidden><legend>Was sollen Lernende ergänzen?</legend>
+          <div class="ta-assistent-auswahl">
+            <section><h3>Adern</h3>${muster.map(k => `<label class="ta-check">
+              <input type="checkbox" name="ader" value="${k.id}"
+                ${a?.start && !a.start.some(v => v.von === k.von && v.nach === k.nach) ? 'checked' : ''}>
+              ${esc(modell.pinNamen(k.von) + ' → ' + modell.pinNamen(k.nach!))}</label>`).join('')}</section>
+            <section><h3>Bauteile</h3>${geraete().map(id => `<label class="ta-check">
+              <input type="checkbox" name="geraet" value="${id}" ${a?.freieBauteile?.includes(id) ? 'checked' : ''}>
+              ${esc(id + ' · ' + modell.geraete[id])}</label>`).join('')}</section>
+          </div>
+        </fieldset>
+        <fieldset data-assistent hidden><legend>Musterlösung prüfen</legend>
+          ${werkstatt.faelleVon(a).length ? `<label class="ta-check"><input type="checkbox" name="behalten" checked>
+            Vorhandene Prüffälle übernehmen</label>` : ''}
+          <div data-neuer-prueffall>
+            <label>Prüfbarer Melder <select name="signal">${modell.signale.map(s =>
+              `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></label>
+            <label>Erwarteter Zustand <select name="aktiv"><option value="1">Aktiv</option><option value="0">Inaktiv</option></select></label>
+            <p>Redion prüft mit den aktuellen Schalterstellungen und der aktuellen Temperatur.</p>
+          </div>
+        </fieldset>
+        <button type="button" data-assistent-zurueck hidden>Vorheriger Schritt</button>
+      `, 'Weiter', daten => {
+        if (schritt < 2) { schritt++; schrittAnzeigen(); return ' '; }
+        const text = String(daten.get('text') ?? '').trim();
+        if (!text) { schritt = 0; schrittAnzeigen(); return 'Formuliere die Aufgabenstellung.'; }
+        const fehlende = new Set(daten.getAll('ader').map(String));
+        const freieBauteile = daten.getAll('geraet').map(String);
+        if (!fehlende.size && !freieBauteile.length) {
+          schritt = 1; schrittAnzeigen(); return 'Wähle mindestens eine Ader oder ein Bauteil aus.';
+        }
+        const prueffaelle = werkstatt.faelleVon(a);
+        const neuerFall = { name: 'Funktionsprüfung', signal: String(daten.get('signal') ?? ''),
+          aktiv: daten.get('aktiv') === '1', temperatur, stellungen: { ...stellungen },
+          sekunden: Math.ceil(Math.max(0, ...Object.values(uhren))) };
+        const { prueffall: _alt, ...rest } = a ?? { text: '' };
+        const auftrag = { ...rest, text, muster: structuredClone(muster),
+          start: structuredClone(muster.filter(k => !fehlende.has(k.id))), freieBauteile,
+          prueffaelle: prueffaelle.length && daten.has('behalten') ? prueffaelle : [neuerFall] };
+        const neu = { ...projekt, entwurf: { ...e, auftrag } };
+        const test = werkstatt.pruefen({ ...neu, adern: auftrag.muster });
+        if (!test.bestanden) return 'Musterlösung: ' + test.meldung;
+        setzen(neu);
+        hinweis = 'Übung und Musterlösung gespeichert.';
+        return undefined;
+      });
+      const zurueck = form.querySelector<HTMLButtonElement>('[data-assistent-zurueck]')!;
+      const schrittAnzeigen = () => {
+        form.querySelectorAll<HTMLElement>('[data-assistent]').forEach((el, i) => { el.hidden = i !== schritt; });
+        zurueck.hidden = schritt === 0;
+        form.querySelector<HTMLButtonElement>('[type="submit"]')!.textContent = schritt === 2 ? 'Übung speichern' : 'Weiter';
+        form.querySelector('.ta-dialog-fehler')!.textContent = '';
+      };
+      zurueck.addEventListener('click', () => { schritt--; schrittAnzeigen(); });
+      const signal = form.querySelector<HTMLSelectElement>('[name="signal"]')!;
+      const aktiv = form.querySelector<HTMLSelectElement>('[name="aktiv"]')!;
+      const zustand = () => { aktiv.value = istAn(signal.value) ? '1' : '0'; };
+      signal.addEventListener('change', zustand);
+      zustand();
+      const behalten = form.querySelector<HTMLInputElement>('[name="behalten"]');
+      const neuerFall = form.querySelector<HTMLElement>('[data-neuer-prueffall]')!;
+      const prueffallAnzeigen = () => { neuerFall.hidden = !!behalten?.checked; };
+      behalten?.addEventListener('change', prueffallAnzeigen);
+      prueffallAnzeigen();
+    }
+
+    function lernTeilEinsetzen(id: string, punkt: Punkt) {
+      const e = projekt.entwurf;
+      if (!e || !werkstatt.fehlendeBauteile(projekt).includes(id)) return;
+      const haupt = e.teile.find(t => t.bmk === id);
+      if (!haupt) return;
+      const delta: Punkt = [punkt[0] - haupt.punkt[0], punkt[1] - haupt.punkt[1]];
+      setzen({ ...projekt, entwurf: { ...e, eingesetzt: [...(e.eingesetzt ?? []), id],
+        teile: e.teile.map(t => t.bmk === id ? { ...t, punkt: werkstatt.punktVerschieben(t.punkt, delta) } : t) } });
+      lernBauteil = null;
+      hinweis = id + ' eingesetzt.';
+    }
+
+    function auftragDialog(index = 0) {
+      const e = projekt.entwurf;
+      if (!e || !bearbeitbar()) return;
+      if (!modell.signale.length) { lauftext('Setze zuerst einen Verbraucher oder ein Relais für den Soll-Zustand ein.'); return; }
+      const faelle = werkstatt.faelleVon(e.auftrag);
+      const alt = faelle[index];
+      const eingaben = (prefix: string, stand?: Pick<typeof faelle[number], 'temperatur' | 'sekunden' | 'stellungen'>) => `
+        ${modell.bedienung.length ? `<fieldset><legend>Bedienung bei der Prüfung</legend>${modell.bedienung.map(b =>
+          `<label class="ta-check"><input type="checkbox" name="${prefix}stell-${b.id}" ${stand?.stellungen[b.id] ? 'checked' : ''}>
+          ${esc(b.name)} · ${b.art === 'taster' ? 'gedrückt' : b.art === 'wahl' ? 'Stellung 2' : 'ein'}</label>`).join('')}</fieldset>` : ''}
+        ${modell.temperatur ? `<label>Prüftemperatur in °C <input name="${prefix}grad" type="number" min="0" max="100" required value="${stand?.temperatur ?? temperatur}"></label>` : ''}
+        <label>Simulierte Prüfzeit in Sekunden <input name="${prefix}zeit" type="number" min="0" max="3600" required value="${stand?.sekunden ?? 0}"></label>`;
+      const aufgabenSchritt = (schritt: number, stand?: Pick<typeof faelle[number], 'temperatur' | 'sekunden' | 'stellungen'>) => `
+        <fieldset data-nr="${schritt}"><legend>Vorlauf ${schritt + 1}</legend>
+          ${eingaben('schritt-' + schritt + '-', stand)}
+          <button type="button" data-schritt-entfernen>Schritt entfernen</button>
+        </fieldset>`;
+      const form = dialog('Lernaufgabe bearbeiten', `
+        <label>Aufgabenstellung <textarea name="text" rows="4" required maxlength="3000">${esc(e.auftrag?.text ?? '')}</textarea></label>
+        <label>Name des Prüffalls <input name="name" maxlength="64" value="${esc(alt?.name ?? 'Prüffall ' + (index + 1))}"></label>
+        <fieldset><legend>Vorlauf für Tastimpulse und Zeitabläufe</legend>
+          <div data-schritte>${(alt?.schritte ?? []).map((s, i) => aufgabenSchritt(i, s)).join('')}</div>
+          <button type="button" data-schritt-neu>Vorlaufschritt hinzufügen</button>
+        </fieldset>
+        <div class="ta-form-zeile"><label>Zu prüfender Melder
+          <select name="signal" aria-label="Zu prüfender Melder">${modell.signale.map(s => `<option value="${s.id}"
+          ${alt?.signal === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
+          <label>Erwarteter Zustand <select name="aktiv" aria-label="Erwarteter Zustand">
+            <option value="1">Aktiv</option><option value="0" ${alt?.aktiv === false ? 'selected' : ''}>Inaktiv</option></select></label></div>
+        ${modell.teile.some(t => t.katalog === 'motorbrett') ? `<label>Erwartete Motorbrücken
+          <select name="bruecken"><option value="">Beliebig</option>
+            <option ${alt?.bruecken === 'Stern' ? 'selected' : ''}>Stern</option>
+            <option ${alt?.bruecken === 'Dreieck' ? 'selected' : ''}>Dreieck</option></select>
+          </label>` : ''}
+        ${eingaben('', alt)}
+      `, 'Aufgabe speichern', daten => {
+        const text = String(daten.get('text') ?? '').trim();
+        const signal = String(daten.get('signal') ?? '');
+        if (!text || !modell.signale.some(s => s.id === signal)) return 'Ergänze die Aufgabenstellung und wähle einen Melder.';
+        const schritt = (prefix: string) => ({
+          temperatur: Number(daten.get(prefix + 'grad') ?? 20),
+          sekunden: Number(daten.get(prefix + 'zeit') ?? 0),
+          stellungen: Object.fromEntries(modell.bedienung.map(b => [b.id, Number(daten.has(prefix + 'stell-' + b.id))]))
+        });
+        const schritte = Array.from(form.querySelectorAll<HTMLElement>('[data-nr]'))
+          .map(feld => schritt('schritt-' + feld.dataset.nr + '-'));
+        const prueffaelle = [...faelle];
+        const bruecken = daten.get('bruecken');
+        const motor = modell.teile.some(t => t.id === signal && t.katalog === 'motorbrett');
+        prueffaelle[index] = { ...schritt(''), name: String(daten.get('name') ?? '').trim(),
+          signal, aktiv: daten.get('aktiv') === '1', schritte,
+          ...(motor && (bruecken === 'Stern' || bruecken === 'Dreieck') ? { bruecken } : {}) };
+        const { prueffall: _alt, ...rest } = e.auftrag ?? {};
+        schreiben({ ...e, auftrag: { ...rest, text, prueffaelle } });
+        return undefined;
+      });
+      const liste = form.querySelector<HTMLElement>('[data-schritte]')!;
+      const hinzufuegen = form.querySelector<HTMLButtonElement>('[data-schritt-neu]')!;
+      let nummer = alt?.schritte?.length ?? 0;
+      hinzufuegen.disabled = liste.children.length >= 20;
+      hinzufuegen.addEventListener('click', () => {
+        liste.insertAdjacentHTML('beforeend', aufgabenSchritt(nummer++));
+        hinzufuegen.disabled = liste.children.length >= 20;
+      });
+      liste.addEventListener('click', event => {
+        if (!(event.target instanceof Element)) return;
+        event.target.closest('[data-schritt-entfernen]')?.closest('[data-nr]')?.remove();
+        hinzufuegen.disabled = liste.children.length >= 20;
+      });
+    }
+
+    function fehlersucheDialog() {
+      const e = projekt.entwurf;
+      if (!e || !bearbeitbar()) return;
+      const adern = projekt.adern.filter(a => a.nach !== null);
+      if (!adern.length) { lauftext('Verdrahte zuerst mindestens eine Ader für die Fehlersuche.'); return; }
+      const alt = e.auftrag?.fehlersuche;
+      const optionen = [...modell.pinTeile.keys(), ...Object.keys(modell.knoten)];
+      const klemmen = (aktiv?: string) => optionen.map(pin =>
+        `<option value="${esc(pin)}" ${pin === aktiv ? 'selected' : ''}>${esc(modell.pinNamen(pin))}</option>`).join('');
+      const block = (i: number, s?: Messauftrag) => `
+        <fieldset data-messfolge="${i}"><legend>Messschritt ${i + 1}</legend>
+          <label>Messart <select name="art-${i}"><option value="messen">Spannung</option>
+            <option value="durchgang" ${s?.art === 'durchgang' ? 'selected' : ''}>Durchgang</option></select></label>
+          <div class="ta-form-zeile">
+            <label>Erste Messklemme <select name="von-${i}">${klemmen(s?.von)}</select></label>
+            <label>Zweite Messklemme <select name="nach-${i}">${klemmen(s?.nach ?? optionen[1])}</select></label>
+          </div>
+          <label>Hinweis für Lernende <input name="hinweis-${i}" maxlength="150" value="${esc(s?.hinweis ?? '')}"></label>
+          <button type="button" data-messung-entfernen>Messschritt entfernen</button>
+        </fieldset>`;
+      const form = dialog('Fehlersuche bearbeiten', `
+        <label>Aufgabenstellung <textarea name="text" rows="3" maxlength="1000">${esc(alt?.text ?? '')}</textarea></label>
+        <label>Unterbrochene Ader <select name="ader">${adern.map(a =>
+          `<option value="${a.id}" ${a.id === alt?.ader ? 'selected' : ''}>${esc(aderName(a))}</option>`).join('')}</select></label>
+        <div data-messfolge-liste>${(alt?.schritte ?? [undefined]).map((s, i) => block(i, s)).join('')}</div>
+        <button type="button" data-messung-neu>Messschritt hinzufügen</button>`, 'Fehlersuche speichern', daten => {
+        const adr = String(daten.get('ader') ?? '');
+        const schritte = [...form.querySelectorAll<HTMLElement>('[data-messfolge]')].map(feld => {
+          const i = feld.dataset.messfolge;
+          return {
+            art: daten.get('art-' + i) === 'durchgang' ? 'durchgang' as const : 'messen' as const,
+            von: String(daten.get('von-' + i) ?? ''), nach: String(daten.get('nach-' + i) ?? ''),
+            hinweis: String(daten.get('hinweis-' + i) ?? '').trim()
+          };
+        });
+        if (!schritte.length || schritte.some(s => s.von === s.nach)) return 'Lege mindestens einen Messschritt mit zwei verschiedenen Klemmen an.';
+        schreiben({ ...e, auftrag: { ...(e.auftrag ?? { text: '' }), fehlersuche: {
+          ader: adr, schritte, text: String(daten.get('text') ?? '').trim(), adern: structuredClone(projekt.adern)
+        } } });
+        hinweis = 'Fehlersuche gespeichert. Öffne eine Lernkopie, um sie durchzuspielen.';
+        return undefined;
+      });
+      const liste = form.querySelector<HTMLElement>('[data-messfolge-liste]')!;
+      const neu = form.querySelector<HTMLButtonElement>('[data-messung-neu]')!;
+      let n = alt?.schritte.length ?? 1;
+      neu.disabled = liste.children.length >= 10;
+      neu.addEventListener('click', () => {
+        liste.insertAdjacentHTML('beforeend', block(n++));
+        neu.disabled = liste.children.length >= 10;
+      });
+      liste.addEventListener('click', event => {
+        if (!(event.target instanceof Element)) return;
+        event.target.closest('[data-messung-entfernen]')?.closest('[data-messfolge]')?.remove();
+        neu.disabled = liste.children.length >= 10;
+      });
+    }
+
+    const aderName = (a: Ader) => 'Ader ' + a.id.slice(1) + ' · ' + modell.pinNamen(a.von)
+      + (a.nach ? ' → ' + modell.pinNamen(a.nach) : '');
+
+    function messungProtokollieren() {
+      if (!ersterPin || !zweiterPin || modus === 'verdrahten') { hinweis = 'Wähle die Messart und setze beide Messspitzen.'; return; }
+      if (modus === 'durchgang' && versorgt) { hinweis = 'Schalte für die Durchgangsprüfung die Versorgung aus.'; return; }
+      if (modus === 'messen' && !versorgt) { hinweis = 'Schalte für diese Spannungsmessung die Versorgung ein.'; return; }
+      const messwert = modus === 'messen' ? modell.spannung(projekt, ergebnis, ersterPin, zweiterPin)
+        : modell.durchgang(projekt, ergebnis, ersterPin, zweiterPin);
+      const neu = messwert === null ? null : werkstatt.diagnoseMessung(projekt, modus, ersterPin, zweiterPin, messwert);
+      if (!neu) { hinweis = 'Messart oder Messklemmen passen noch nicht zu diesem Schritt.'; return; }
+      setzen(neu);
+      hinweis = 'Messung protokolliert.';
+    }
+
+    function diagnoseAbgeben() {
+      const e = projekt.entwurf, fall = werkstatt.fehlerAktiv(projekt);
+      if (!e?.diagnoseStand || !fall || e.diagnoseStand.messungen.length !== fall.schritte.length) return;
+      dialog('Diagnose abgeben', `
+        <label>Welche Ader ist unterbrochen? <select name="ader">${projekt.adern.filter(a => a.nach).map(a =>
+          `<option value="${a.id}" ${a.id === e.diagnoseStand?.vermutung ? 'selected' : ''}>${esc(aderName(a))}</option>`).join('')}</select></label>
+      `, 'Diagnose prüfen', daten => {
+        const vermutung = String(daten.get('ader') ?? '');
+        schreiben({ ...e, diagnoseStand: { ...e.diagnoseStand!, vermutung } });
+        hinweis = vermutung === fall.ader ? 'Die Diagnose stimmt. Das Messprotokoll bleibt in der Lernkopie.'
+          : 'Diese Ader ist nicht unterbrochen. Vergleiche deine Messungen und prüfe erneut.';
+      });
+    }
+
+    function diagnoseLeiste() {
+      const fall = werkstatt.fehlerAktiv(projekt);
+      const d = projekt.entwurf?.diagnoseStand;
+      if (!fall || !d) return '';
+      const offen = fall.schritte[d.messungen.length];
+      return `<h2>Fehlersuche</h2>
+        ${fall.text ? `<p>${esc(fall.text)}</p>` : ''}
+        <ol class="ta-pruefbericht">${fall.schritte.map((s, i) => {
+          const messwert = d.messungen[i];
+          const name = s.art === 'durchgang' ? 'Durchgang' : 'Spannung';
+          if (messwert === undefined) return i === d.messungen.length
+            ? `<li><b>${name}</b> · ${esc(s.hinweis || (modell.pinNamen(s.von) + ' → ' + modell.pinNamen(s.nach)))}</li>`
+            : '<li>Nach dem vorherigen Messschritt</li>';
+          return `<li><b>${name}</b> · ${esc(modell.pinNamen(s.von))} ↔ ${esc(modell.pinNamen(s.nach))}
+            · ${typeof messwert === 'boolean' ? (messwert ? 'Durchgang' : 'Unterbrochen') : wert(messwert, 'V')}</li>`;
+        }).join('')}</ol>
+        <div class="ta-reihe">${offen ? aktion('messung-protokoll', 'Messung protokollieren')
+          : aktion('diagnose-abgeben', 'Diagnose abgeben')}
+          ${aktion('fehler-hinweis', fehlerHinweis ? 'Hinweis ausblenden' : 'Hinweis im Plan zeigen',
+            fall.ader, `aria-pressed="${!!fehlerHinweis}"`)}
+        </div>
+        ${d.vermutung ? `<p>${d.vermutung === fall.ader ? 'Diagnose richtig' : 'Diagnose noch offen'} · Ader ${d.vermutung.slice(1)}</p>` : ''}`;
+    }
+
+    function autorHtml(): string {
+      const e = projekt.entwurf;
+      if (!e) return '';
+      if (werkstatt.fehlerAktiv(projekt)) return diagnoseLeiste();
+      const bericht = pruefbericht?.ergebnisse.length ? `<ul class="ta-pruefbericht">${pruefbericht.ergebnisse.map(f =>
+        `<li><b>${esc(f.name)}</b> · ${f.bestanden ? 'Erfüllt' : 'Offen'} · ${esc(f.meldung)}
+          ${'hinweisPin' in f && f.hinweisPin ? aktion('lern-hinweis', 'Klemme zeigen', f.hinweisPin) : ''}</li>`).join('')}</ul>` : '';
+      if (e.lernkopie) {
+        const fehlend = werkstatt.fehlendeBauteile(projekt);
+        return `<div class="ta-reihe">${aktion('loesung-pruefen', 'Lösung prüfen')}
+          ${lernvorschau ? aktion('lern-zurueck', 'Vorschau beenden') : ''}</div>
+          ${fehlend.length ? `<h2>Bauteile einsetzen</h2><div class="ta-reihe">${fehlend.map(id =>
+            aktion('lern-teil', esc(id + ' · ' + modell.geraete[id]), id, `aria-pressed="${lernBauteil === id}"`)).join('')}</div>` : ''}
+          ${bericht}`;
+      }
+      const a = e.auftrag;
+      const faelle = werkstatt.faelleVon(a);
+      const stand = [a?.text ? 'Aufgabe' : '', a?.muster ? 'Musterlösung' : '', a?.start ? 'Startverdrahtung' : ''].filter(Boolean);
+      return `<h2>Lernaufgaben</h2><div class="ta-reihe">
+        ${aktion('lern-assistent', 'Übung erstellen')}
+        ${a?.muster && a?.start && faelle.length ? aktion('lern-vorschau', 'Als Lernende testen')
+          + aktion('aufgabe-drucken', 'Aufgabenblatt als PDF') + aktion('loesung-drucken', 'Musterlösung als PDF') : ''}
+        ${aktion('aufgabe-bearbeiten', 'Lernaufgabe bearbeiten')}
+        ${aktion('fehler-bearbeiten', 'Fehlersuche bearbeiten')}
+        ${a?.fehlersuche ? aktion('fehler-kopie', 'Fehlersuche als Lernkopie öffnen') : ''}
+        ${aktion('muster-speichern', 'Als Musterlösung übernehmen')}${aktion('start-speichern', 'Als Startverdrahtung übernehmen')}
+        ${aktion('lernkopie', 'Lernkopie erstellen', '', a?.muster && a?.start && faelle.length ? '' : 'disabled')}
+        ${a?.muster ? aktion('muster-laden', 'Musterlösung laden') : ''}
+        ${a?.start ? aktion('start-laden', 'Startverdrahtung laden') : ''}
+        ${stand.length ? `<span>Gespeichert: ${stand.join(', ')}</span>` : ''}
+      </div>
+      ${faelle.length ? `<div class="ta-reihe ta-faelle">
+        ${faelle.map((f, i) => aktion('prueffall-bearbeiten', esc(f.name || 'Prüffall ' + (i + 1)), String(i))).join('')}
+        ${aktion('prueffall-neu', 'Prüffall hinzufügen', '', faelle.length >= 20 ? 'disabled' : '')}
+        ${aktion('loesung-pruefen', 'Aktuelle Verdrahtung prüfen')}
+      </div>` : ''}${bericht}`;
+    }
+
+    function speichern() {
+      if (lernvorschau) return;
+      const kopie = structuredClone(projekt);
+      projekte = projekte.filter(p => p.id !== kopie.id).concat(kopie);
+      zuletztMerken(kopie);
+      void Store.metaListeAendern(speicher, (liste: unknown[]) =>
+        liste.filter(p => !werkstatt.istProjekt(p) || p.id !== kopie.id).concat(kopie)
+      ).catch(() => {
+        hinweis = 'Die Änderungen konnten nicht dauerhaft gespeichert werden.';
+        if (wurzel.isConnected) ui('.ta-meldung').textContent = hinweis;
+      });
+    }
+
+    function zuletztMerken(p: Projekt) {
+      if (lernvorschau || !p.entwurf) return;
+      const ids: unknown = Store.getMeta(speicherZuletzt, []);
+      const alt = Array.isArray(ids) ? ids.filter(id => typeof id === 'string' && id !== p.id) : [];
+      if (!Array.isArray(ids) || ids[0] !== p.id)
+        Store.setMeta(speicherZuletzt, [p.id, ...alt.slice(0, 4)]);
+    }
+
+    function standWechseln(naechstes: Projekt) {
+      pruefbericht = null;
+      const strukturGeaendert = naechstes.entwurf !== projekt.entwurf;
+      projekt = { ...naechstes, letzteAdernummer: Math.max(werkstatt.aderHochstand(projekt), werkstatt.aderHochstand(naechstes)) };
+      if (strukturGeaendert) {
+        modell = werkstatt.fuerProjekt(projekt);
+        audio.melderStoppen();
+        const bedienbar = new Set(modell.bedienung.map(b => b.id));
+        for (const [id, timer] of tastTimer) {
+          if (bedienbar.has(id)) continue;
+          window.clearTimeout(timer);
+          tastTimer.delete(id);
+        }
+        stellungen = Object.fromEntries(Object.entries(stellungen).filter(([id]) => bedienbar.has(id)));
+        const spulen = new Set(modell.teile.filter(t => t.zeichen.startsWith('spule')).map(t => t.bmk));
+        uhren = Object.fromEntries(Object.entries(uhren).filter(([id]) => spulen.has(id)));
+        if (auswahl && !modell.istGeraet(auswahl)) auswahl = teilAuswahl = null;
+        if (teilAuswahl && !modell.teile.some(t => t.id === teilAuswahl)) teilAuswahl = null;
+      }
+      speichern();
+    }
+
+    function setzen(naechstes: Projekt) {
+      if (!werkstatt.istProjekt(naechstes)) { hinweis = 'Diese Änderung enthält ungültige Bauteildaten.'; return; }
+      rueck.push(projekt);
+      if (rueck.length > 60) rueck.shift();
+      vor = [];
+      standWechseln(naechstes);
+    }
+
+    function tonAktualisieren() {
+      for (const { id, art } of modell.signale) {
+        if (art === 'hupe' || art === 'summer' || art === 'glocke' || art === 'motor') audio.melder(id, art, istAn(id));
+      }
+    }
+
+    function tonDialog() {
+      const vorher = tonkanaele.map(kanal => audio.pegel(kanal));
+      let gespeichert = false;
+      const form = dialog('Lautstärken', tonkanaele.map(kanal => `<label>${TemperaturalarmTon.kanaele[kanal]}
+        <input name="${kanal}" type="range" min="0" max="100" value="${audio.pegel(kanal)}">
+      </label>`).join(''), 'Lautstärken speichern', daten => {
+        const values = Object.fromEntries(tonkanaele.map(kanal => [kanal, audio.pegel(kanal, Number(daten.get(kanal)))]));
+        Store.setMeta(speicherTon, values);
+        gespeichert = true;
+      });
+      form.addEventListener('input', e => {
+        if (e.target instanceof HTMLInputElement) {
+          const kanal = tonkanaele.find(k => k === (e.target as HTMLInputElement).name);
+          if (kanal) audio.pegel(kanal, e.target.valueAsNumber);
+        }
+      });
+      form.closest('dialog')?.addEventListener('close', () => {
+        if (!gespeichert) tonkanaele.forEach((kanal, i) => audio.pegel(kanal, vorher[i]!));
+      });
+    }
+
+    function neuRechnen(delta = 0) {
+      const relais = modell.signale.filter(a => a.art === 'relais');
+      const vorher = new Map(relais.map(({ id }) => [id, relay(id)]));
+      const spulenVorher = ergebnis.spulen;
+      const kontakteVorher = new Map(modell.kontakte(ergebnis).map(k => [k.von + '|' + k.nach, k.zu]));
+      const lasten = modell.signale.filter(s => s.art !== 'relais');
+      const lastenVorher = new Map(lasten.map(s => [s.id, istAn(s.id)]));
+      const letzterStand = ergebnis.ok && ergebnis.konvergiert !== false ? ergebnis.spulen : {};
+      const stand = modell.takt(projekt, temperatur, stellungen, letzterStand, uhren, delta, versorgt, schutz);
+      schutz = stand.schutz;
+      uhren = stand.uhren;
+      ergebnis = stand.ergebnis;
+      stroeme = modell.aderstroeme(projekt, ergebnis);
+      spannungsAdern = modell.adernMitPotential(projekt, ergebnis);
+      if (ergebnis.ok && ergebnis.konvergiert !== false) {
+        const ereignisse = relais.filter(s => !!spulenVorher[s.id] !== !!ergebnis.spulen[s.id])
+          .map(s => s.id + ' · Spule ' + (ergebnis.spulen[s.id] ? 'angezogen' : 'abgefallen'));
+        for (const k of modell.kontakte(ergebnis)) {
+          if (kontakteVorher.get(k.von + '|' + k.nach) === k.zu) continue;
+          ereignisse.push(modell.pinNamen(k.von) + ' ↔ ' + modell.pinNamen(k.nach) + (k.zu ? ' geschlossen' : ' offen'));
+        }
+        for (const s of lasten) {
+          if (lastenVorher.get(s.id) === istAn(s.id)) continue;
+          ereignisse.push(s.name + (istAn(s.id) ? (s.art === 'lampe' ? ' leuchtet' : s.art === 'motor' ? ' läuft' : ' ertönt') : ' aus'));
+        }
+        if (ereignisse.length) schaltfolge = [ereignisse, ...schaltfolge].slice(0, 8);
+      }
+      if (modell.zeitAngaben.some(([id]) => vorher.get(id) !== relay(id))) letzterTakt = performance.now();
+      if (ton) {
+        for (const { id } of relais) {
+          if (vorher.get(id) !== relay(id)) audio.impuls('relais', relay(id));
+        }
+        tonAktualisieren();
+      }
+    }
+
+    function bedienen(id: string) {
+      const bedienung = modell.bedienung.find(b => b.id === id);
+      if (!bedienung || (bedienung.art === 'taster' && tastTimer.has(id))) return;
+      stellungen[id] = stellungen[id] ? 0 : 1;
+      if (ton) audio.impuls('taster', !!stellungen[id]);
+      aktualisieren();
+      if (bedienung.art !== 'taster') return;
+      tastTimer.set(id, window.setTimeout(() => {
+        tastTimer.delete(id);
+        stellungen[id] = 0;
+        if (ton) audio.impuls('taster', false);
+        if (wurzel.isConnected) aktualisieren();
+      }, aufgabe === 'alarm' ? 160 : 650));
+    }
+
+    function simulationStoppen() {
+      for (const timer of tastTimer.values()) window.clearTimeout(timer);
+      tastTimer.clear();
+      audio.melderStoppen();
+    }
+
+    function perspektive(next: Ansicht) {
+      if (next !== ansicht) {
+        const bild = ui('.ta-bild');
+        sichtFokus.set(ansicht, [bild.scrollLeft, bild.scrollTop]);
+        sichtWiederherstellen = sichtFokus.get(next) ?? [0, 0];
+      }
+      if (ansicht !== next) {
+        if (vergleich === next) vergleich = ansicht === 'verdrahtung' ? 'stromlauf' : ansicht;
+        gruppe.clear();
+        gruppenmodus = false;
+        panoramamodus = false;
+      }
+      ansicht = next;
+      palettenTeil = null;
+      zielPin = null;
+      platzieren = false;
+      knotenEin = false;
+      knickEinfuegen = false;
+      zeichenwerkzeug = linienStart = null;
+      weg = null;
+    }
+
+    function schalten(p: Projekt) {
+      simulationStoppen();
+      projekt = p;
+      schaltfolge = [];
+      messspitze = null;
+      messprotokollOffen = false;
+      leiterFilter = null;
+      zuletztMerken(p);
+      sichtFokus.clear();
+      sichtWiederherstellen = [0, 0];
+      versorgt = true;
+      pausiert = false;
+      fehlerHinweis = null;
+      palettenTeil = null;
+      zielPin = null;
+      letzterSymbolklick = null;
+      gruppe.clear();
+      gruppenmodus = false;
+      gruppengeste = null;
+      inspektorOffen = false;
+      lernBauteil = lernMarkierung = null;
+      modus = werkstatt.fehlerAktiv(p) ? 'messen' : 'verdrahten';
+      pruefbericht = null;
+      aufgabe = werkstatt.aufgabeVon(p);
+      modell = werkstatt.fuerProjekt(p);
+      stellungen = {};
+      uhren = {};
+      schutz = {};
+      letzterTakt = performance.now();
+      temperatur = 20;
+      auswahl = teilAuswahl = null;
+      knotenEin = false;
+      markiert = offen = ersterPin = zweiterPin = null;
+      weg = null;
+      platzieren = false;
+      rueck = [];
+      vor = [];
+      ergebnis = modell.takt(p, temperatur, stellungen, {}, {}).ergebnis;
+    }
+
+    function pinKlick(pin: string) {
+      if (!modell.istPin(pin)) return;
+      const teil = modell.pinTeile.get(pin);
+      if (teil && !geraete().includes(teil.bmk)) return;
+      auswahl = teil?.bmk ?? null;
+      teilAuswahl = teil?.id ?? null;
+      if (modus !== 'verdrahten') {
+        if (messspitze === 'rot') ersterPin = pin;
+        else if (messspitze === 'schwarz') zweiterPin = pin;
+        else if (!ersterPin || zweiterPin) { ersterPin = pin; zweiterPin = null; }
+        else zweiterPin = pin;
+        messspitze = null;
+        return;
+      }
+      if (werkstatt.fehlerAktiv(projekt)) return;
+      const lose = offen ? gespeicherteAder() : undefined;
+      if (lose && !lose.nach && lose.von !== pin) {
+        setzen({ ...projekt, adern: projekt.adern.map(a => a === lose ? { ...a, nach: pin, abgezogen: false } : a) });
+        ersterPin = offen = null;
+        return;
+      }
+      if (!ersterPin || ersterPin === pin) {
+        ersterPin = ersterPin === pin ? null : pin;
+        markiert = null;
+        return;
+      }
+      const alt = projekt.adern.find(a => a.nach === null && a.von === ersterPin && a.ziel === pin);
+      const doppelt = projekt.adern.find(a => (a.von === ersterPin && a.nach === pin) || (a.nach === ersterPin && a.von === pin));
+      if (doppelt) { markiert = doppelt.id; ersterPin = null; return; }
+      if (alt) {
+        setzen({ ...projekt, adern: projekt.adern.map(a => a === alt ? { ...a, nach: pin, abgezogen: false } : a) });
+        markiert = alt.id;
+      } else {
+        const id = werkstatt.naechsteAder(projekt);
+        const wegpunkte = automatischeKnicke(ersterPin, pin);
+        setzen({ ...projekt, adern: projekt.adern.concat({
+          id, von: ersterPin, nach: pin, ziel: pin, ...(wegpunkte.length ? { wegpunkte } : {})
+        }) });
+        markiert = id;
+      }
+      ersterPin = null;
+    }
+
+    function geraetKlick(id: Geraet) {
+      if (ansicht === 'installation' && weg) {
+        if (!weg.von) { weg = { von: id, punkte: [] }; }
+        else if (weg.von !== id) {
+          const kabel = { von: weg.von, nach: id, punkte: weg.punkte };
+          setzen({ ...projekt, kabel: projekt.kabel.concat(kabel) });
+          weg = null;
+        }
+      }
+      auswahl = id;
+      teilAuswahl = null;
+      markiert = offen = null;
+    }
+
+    function punktBei(svg: SVGSVGElement, event: MouseEvent): Punkt | null {
+      const matrix = svg.getScreenCTM();
+      if (!matrix) return null;
+      const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+      const x = Math.max(50, Math.min(770, Math.round(p.x / 10) * 10));
+      const y = Math.max(65, Math.min(410, Math.round(p.y / 10) * 10));
+      return [x, y];
+    }
+
+    const alarmReihe: Record<Geraet, Punkt> = {
+      T1: [80, 96], B1: [234, 96], K1: [377, 96], K2: [570, 96],
+      S1: [145, 324], P1: [373, 324], P2: [622, 324]
+    };
+    function geraetePosition(id: Geraet): Punkt {
+      if (projekt.entwurf?.front[id]) return projekt.entwurf.front[id];
+      if (aufgabe === 'alarm') return alarmReihe[id]!;
+      const i = geraete().indexOf(id);
+      const spalten = aufgabe === 'besuch' ? 6 : 4;
+      return [36 + (i % spalten) * (740 / spalten), 78 + Math.floor(i / spalten) * 228];
+    }
+    const rasterweite = (id: Geraet) => id === 'K2' ? 36 : aufgabe === 'besuch' ? 31 : 40;
+    function geraetPins(id: Geraet): string[] {
+      return modell.teile.filter(t => t.bmk === id).flatMap(t => t.klemmen.map(n => t.id + ':' + n));
+    }
+
+    function koordinaten(pin: string): Punkt {
+      const teil = modell.pinTeile.get(pin);
+      if (ansicht !== 'geraete') return modell.pinKoordinaten(pin);
+      if (!teil) {
+        const [x, y] = modell.knoten[pin]!;
+        return projekt.entwurf ? [x, y] : [x, y === 447 ? 442 : y === 57 ? 39 : y === 190 ? 205 : 275];
+      }
+      const [x, y] = geraetePosition(teil.bmk);
+      const pins = geraetPins(teil.bmk);
+      if (anschlussseite) {
+        const i = pins.indexOf(pin);
+        return [x + (i % 6) * 26, y + Math.floor(i / 6) * 28 + 6];
+      }
+      if (teil.katalog === 'reihenklemme') return [x, y + (pin.endsWith(':1') ? -23 : 23)];
+      if (teil.katalog === 'motorbrett') {
+        const i = pins.indexOf(pin);
+        return [x + (i < 3 ? i : i - 3) * 45, y + (i < 3 ? 2 : 49)];
+      }
+      return [x + rasterweite(teil.bmk) * pins.indexOf(pin), y + 69];
+    }
+
+    function leitungsweg(a: Ader): { d: string; spitze?: Punkt } {
+      const [x, y] = koordinaten(a.von);
+      const [u, v] = koordinaten(a.nach ?? a.ziel);
+      if (!a.nach) {
+        const richtung = v < y ? -1 : 1;
+        const spitze: Punkt = a.abgezogen ? [u + 13, v - 17 * richtung] : [x + 18, y + 32 * richtung];
+        const d = a.abgezogen
+          ? `M${x} ${y} V${spitze[1]} H${spitze[0]}`
+          : `M${x} ${y} V${y + 16 * richtung} L${spitze[0]} ${spitze[1]}`;
+        return { d, spitze };
+      }
+      if (projekt.entwurf && ansicht === 'stromlauf') {
+        return { d: pfadOrthogonal(a).map(([px, py], i) => (i ? 'L' : 'M') + px + ' ' + py).join(' ') };
+      }
+      if (ansicht === 'stromlauf' && /^(T1|G1):[LN]$/.test(a.von) && a.nach === a.ziel) {
+        return { d: `M${x} ${y} V${v} H${u}` };
+      }
+      if (x === u || y === v) return { d: `M${x} ${y} L${u} ${v}` };
+      if (ansicht === 'stromlauf' && aufgabe !== 'alarm') {
+        if (a.von.startsWith('J') && !a.nach.startsWith('J')) return { d: `M${x} ${y} H${u} V${v}` };
+        if (a.nach.startsWith('J')) return { d: `M${x} ${y} V${v} H${u}` };
+        if (aufgabe === 'ruf' && (a.nach === 'S2:1' || a.nach === 'S2:2')) {
+          const hoehe = a.nach === 'S2:1' ? 169 : 185;
+          return { d: `M${x} ${y} V${hoehe} H${u} V${v}` };
+        }
+      }
+      const mitte = ansicht === 'stromlauf' && a.nach === 'J7'
+        ? v : Math.round((y + v) / 2) + (ansicht === 'geraete' ? (Number(a.id.slice(1)) % 7 - 3) * 4 : 0);
+      return { d: `M${x} ${y} V${mitte} H${u} V${v}` };
+    }
+
+    const pfadOrthogonal = (a: Ader) =>
+      werkstatt.orthogonal(koordinaten(a.von), koordinaten(a.nach ?? a.ziel), a.wegpunkte);
+
+    function automatischeKnicke(von: string, nach: string): Punkt[] {
+      if (!projekt.entwurf || ansicht !== 'stromlauf') return [];
+      const endteile = [modell.pinTeile.get(von), modell.pinTeile.get(nach)];
+      const hindernisse = modell.teile.filter(t => !endteile.includes(t)).map(t => {
+        const [x, y] = t.punkt;
+        const punkte = t.klemmen.map(nr => modell.pinKoordinaten(t.id + ':' + nr));
+        return { links: Math.min(x - 23, ...punkte.map(p => p[0] - 7)),
+          rechts: Math.max(x + 23, ...punkte.map(p => p[0] + 7)),
+          oben: Math.min(y - 23, ...punkte.map(p => p[1] - 7)),
+          unten: Math.max(y + 23, ...punkte.map(p => p[1] + 7)) };
+      });
+      return werkstatt.leitungsKnicke(koordinaten(von), koordinaten(nach), hindernisse);
+    }
+
+    function kreuzungsSvg(): string {
+      if (!projekt.entwurf || ansicht !== 'stromlauf') return '';
+      const wege = projekt.adern.filter(a => a.nach).map(a => ({ a, weg: pfadOrthogonal(a) }));
+      return wege.flatMap(({ a, weg }, i) =>
+        wege.slice(0, i).flatMap(andere => werkstatt.kreuzungen(weg, andere.weg)).map(({ punkt: [x, y], senkrecht }) => {
+          const d = senkrecht ? `M${x} ${y-5}v10` : `M${x-5} ${y}h10`;
+          return `<g class="ta-kreuzung${(stroeme.get(a.id) ?? 0) > 0 ? ' aktiv' : ''}" aria-hidden="true">
+            <path class="ta-kreuzungsabstand" d="${d}"/><path class="ta-aderlinie" d="${d}"/></g>`;
+        })).join('');
+    }
+
+    function bearbeiteteKnicke(): string {
+      const a = gespeicherteAder();
+      if (!a?.nach || !bearbeitbar() || ansicht !== 'stromlauf') return '';
+      return (a.wegpunkte ?? []).map(([x,y], i) => `<g class="ta-knick" transform="translate(${x} ${y})"
+        ${attrs('knick', String(i), 'Knickpunkt ' + (i + 1))}><circle class="ta-pintreffer" r="14"/><rect x="-4" y="-4" width="8" height="8" rx="2"/></g>`).join('');
+    }
+
+    const ausrichtungsLinien = () => `${ausrichtung.x === undefined ? '' : `<path d="M${ausrichtung.x} 0V490"/>`}
+      ${ausrichtung.y === undefined ? '' : `<path d="M0 ${ausrichtung.y}H820"/>`}`;
+    function aenderSvg(a: Ader): string {
+      const strom = stroeme.get(a.id);
+      const aktiv = (strom ?? 0) > 0;
+      const potential = strom === 0 && spannungsAdern.has(a.id);
+      const { d, spitze } = leitungsweg(a);
+      const fehler = (offen && a.id === markiert) || a.id === fehlerHinweis;
+      const abgeblendet = fokusAdern.size > 0 && !fokusAdern.has(a.id);
+      const zeichen = leiterVon(a);
+      return `<g class="ta-ader${aktiv ? ' aktiv' : ''}${potential ? ' potential' : ''}${!a.nach ? ' lose' : ''}${markiert === a.id ? ' markiert' : ''}${fehler ? ' fehler' : ''}${abgeblendet ? ' abgeblendet' : ''}"
+        ${attrs('ader', a.id, 'Ader ' + a.id.slice(1) + (zeichen ? ' · ' + zeichen : '') + ' · ' + modell.pinNamen(a.von) + (a.nach ? ' zu ' + modell.pinNamen(a.nach) : ' · lose'), markiert === a.id)}>
+        <title>${esc(modell.pinNamen(a.von))} → ${a.nach ? esc(modell.pinNamen(a.nach)) : 'Offen'} · ${wert(strom, 'A')}${zeichen ? ' · ' + zeichen : ''}${potential ? ' · Spannung zum Bezugspunkt' : ''}</title>
+        <path class="ta-adertreffer" d="${d}"/><path class="ta-aderlinie" d="${d}"/>
+        ${spitze ? `<circle class="ta-loses-ende" cx="${spitze[0]}" cy="${spitze[1]}" r="3"/>` : ''}${aktiv ? `<path class="ta-fluss" d="${d}"/>` : ''}</g>`;
+    }
+
+    function aderEtiketten(kennzeichen: boolean, nummern: boolean): string {
+      const pfad = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const belegt: { x: number; y: number; breite: number; hoehe: number }[] = [];
+      const punkte = ansicht === 'stromlauf' ? modell.teile.map(t => t.punkt) : geraete().map(geraetePosition);
+      for (const [x, y] of punkte) belegt.push({ x, y, breite: 32, hoehe: 38 });
+      const sortiert = projekt.adern.map(ader => ({ ader, zeichen: kennzeichen ? leiterVon(ader) : undefined }))
+        .sort((a, b) => Number(b.ader.id === markiert) - Number(a.ader.id === markiert));
+      return sortiert.map(({ ader, zeichen }) => {
+        const text = [nummern ? ader.id.slice(1) : '', zeichen].filter(Boolean).join(' · ');
+        if (!text) return '';
+        pfad.setAttribute('d', leitungsweg(ader).d);
+        const laenge = pfad.getTotalLength();
+        if (laenge < 12) return '';
+        const breite = Math.max(14, Math.ceil(text.length * 3.6 + 3));
+        const hoehe = 9;
+        for (const anteil of [.46, .31, .65, .22, .77]) {
+          const punkt = pfad.getPointAtLength(laenge * anteil);
+          const danach = pfad.getPointAtLength(laenge * anteil + 3);
+          const waagrecht = Math.abs(punkt.x - danach.x) > Math.abs(punkt.y - danach.y);
+          for (const seite of [1, -1]) {
+            const x = Math.round(punkt.x + (waagrecht ? 0 : seite * (breite + 4)));
+            const y = Math.round(punkt.y + (waagrecht ? seite * (hoehe + 4) : 0));
+            if (x < breite || x > 820 - breite || y < hoehe || y > 490 - hoehe ||
+              belegt.some(b => Math.abs(x - b.x) < breite + b.breite + 3 && Math.abs(y - b.y) < hoehe + b.hoehe + 3)) continue;
+            belegt.push({ x, y, breite, hoehe });
+            const randX = waagrecht ? x : x - seite * breite;
+            const randY = waagrecht ? y - seite * hoehe : y;
+            const dimmen = fokusAdern.size && !fokusAdern.has(ader.id);
+            return `<g${zeichen ? ` data-leiter="${zeichen}"` : ''} data-ader="${ader.id}"${dimmen ? ' class="abgeblendet"' : ''}>
+              <path d="M${punkt.x.toFixed(1)} ${punkt.y.toFixed(1)}L${randX} ${randY}"/>
+              <rect x="${x - breite}" y="${y - hoehe}" width="${breite * 2}" height="${hoehe * 2}" rx="4"/>
+              <text x="${x}" y="${y + 4}" text-anchor="middle">${text}</text>
+            </g>`;
+          }
+        }
+        return '';
+      }).join('');
+    }
+
+    function anschlussMoeglich(pin: string): boolean {
+      const von = ersterPin ?? (offen ? gespeicherteAder()?.von : null);
+      return modus === 'verdrahten' && !werkstatt.fehlerAktiv(projekt) && !!von && pin !== von
+        && !projekt.adern.some(a => (a.von === von && a.nach === pin) || (a.von === pin && a.nach === von));
+    }
+
+    function anschlussVorschau(pin: string | null) {
+      const vorschau = wurzel.querySelector('.ta-drahtvorschau');
+      if (!vorschau) return;
+      const von = ersterPin ?? (offen ? gespeicherteAder()?.von : null);
+      if (!von || !pin || !anschlussMoeglich(pin)) {
+        vorschau.replaceChildren();
+        return;
+      }
+      const [x, y] = koordinaten(von);
+      const [u, v] = koordinaten(pin);
+      const wegpunkte = ersterPin ? automatischeKnicke(von, pin) : gespeicherteAder()?.wegpunkte;
+      const d = werkstatt.orthogonal([x, y], [u, v], wegpunkte)
+        .map(([a, b], i) => (i ? 'L' : 'M') + a + ' ' + b).join(' ');
+      const px = Math.min(749, Math.max(71, u));
+      const py = v > 28 ? v - 15 : v + 28;
+      const name = modell.pinNamen(pin);
+      const breite = Math.min(140, Math.max(58, 18 + name.length * 7));
+      vorschau.innerHTML = `<path d="${d}"/>
+        <g transform="translate(${px} ${py})"><rect x="${-breite / 2}" y="-11" width="${breite}" height="22" rx="6"/>
+          <text y="4" text-anchor="middle">${esc(name)}</text></g>`;
+    }
+
+    function pinSvg(pin: string, text: boolean): string {
+      const [x, y] = koordinaten(pin);
+      const gewaehlterPin = ersterPin === pin || zweiterPin === pin || offen === pin;
+      const label = modell.pinNamen(pin);
+      const klemmenleiste = ansicht === 'geraete' && modell.pinTeile.get(pin)?.katalog === 'reihenklemme';
+      const messspitze = modus === 'verdrahten' ? '' : ersterPin === pin ? ' ta-rot' : zweiterPin === pin ? ' ta-schwarz' : '';
+      const a = gespeicherteAder();
+      const aderEnde = a && (a.von === pin || a.nach === pin);
+      return `<g class="ta-pin${gewaehlterPin ? ' markiert' : ''}${offen === pin || lernMarkierung === pin ? ' fehler' : ''}${anschlussMoeglich(pin) ? ' ta-anschlussziel' : ''}${aderEnde ? ' ta-aderende' : ''}${messspitze}"
+        transform="translate(${x} ${y})" ${attrs('pin', pin, label, gewaehlterPin)}>
+        <title>${esc(label)}</title><circle class="ta-pintreffer" r="15"/><circle class="ta-klemme${text ? '' : ' ta-verbindungspunkt'}" r="${text ? 5 : 4}"/>
+        ${text ? `<text x="${klemmenleiste ? 10 : ansicht === 'geraete' ? 0 : 11}" y="${ansicht === 'geraete' && !klemmenleiste ? 20 : 4}" ${ansicht === 'geraete' && !klemmenleiste ? 'text-anchor="middle"' : ''}>${esc(label.split(':').at(-1)!)}</text>` : ''}</g>`;
+    }
+
+    function zeichenSvg(t: typeof modell.teile[number]): string {
+      const [x, y] = t.punkt;
+      const st = ergebnis.stellungen[t.id] ?? 0;
+      const aktiv = istAn(t.id);
+      let bild = '';
+      if (t.zeichen === 'wechselspannung' && projekt.entwurf && t.id !== 'T1')
+        bild = `<circle r="18"/><path d="M0 -30V-18 M0 18V30 M-10 0q5-9 10 0t10 0"/><text x="22" y="5">${t.werte?.U ?? 24} V~</text>`;
+      else if (t.zeichen === 'wechselspannung') bild = `<path d="M0 -30V-20 M0 20V30 M-9 -20v40 M-13 -20v40 M-18 -17v34 M0 -20c15 0 15 10 0 10c15 0 15 10 0 10c15 0 15 10 0 10c15 0 15 10 0 10"/><text x="17" y="4">${t.werte?.U} V~</text>`;
+      else if (t.katalog === 'drehstromquelle') {
+        bild = `<circle cy="-3" r="21"/><text y="2" text-anchor="middle">3 ~</text>
+          <path d="M-54 28H54 M-54 28v10 M-27 28v10 M0 18v20 M27 28v10 M54 28v10"/>`;
+      } else if (t.katalog === 'motorbrett') {
+        bild = `<rect x="-74" y="-37" width="148" height="74" rx="4" class="ta-motorbrett"/>
+          <circle r="19"/><text y="4" text-anchor="middle">M 3~</text>
+          <path d="M-60 -47v10 M-15 -47v10 M30 -47v10 M-60 37v10 M-30 37v10 M15 37v10 M60 37v10"/>`;
+      } else if (t.katalog === 'fi') {
+        bild = `<rect x="-43" y="-23" width="86" height="46" rx="3" class="ta-motorbrett"/><text x="-22" y="4">I∆n</text>
+          <path d="M-30 -33v10 M0 -33v10 M30 -33v10 M-30 23v10 M0 23v10 M30 23v10
+          ${st ? 'M0 14L15 -14' : 'M0 14V-14'}"/>`;
+      } else if (t.katalog === 'widerstand' || t.katalog === 'sicherung' || t.katalog === 'leitungsschutz') {
+        bild = '<path d="M0 -30v14 M0 16v14 M-9 -16H9V16H-9Z"/>';
+        if (t.katalog === 'sicherung' || t.katalog === 'leitungsschutz') bild += st
+          ? '<path d="M0 16L11 -13"/>' : '<path d="M0 -16V16"/>';
+      }
+      else if (t.zeichen === 'klemme') bild = '<circle r="7"/><path d="M0 -30V-7 M0 7V30"/>';
+      else if (t.zeichen === 'amperemeter' || t.zeichen === 'motor-wechselstrom')
+        bild = `<circle r="18"/><path d="M0 -30V-18 M0 18V30"/><text y="4" text-anchor="middle">${t.zeichen === 'amperemeter' ? 'A' : 'M~'}</text>`;
+      else if (t.zeichen === 'lampe') bild = '<circle class="ta-lampenscheibe" r="17"/><path d="M0 -30V-17 M0 17V30 M-11 -11L11 11 M11 -11L-11 11"/>';
+      else if (t.zeichen === 'hupe') bild = '<path d="M0 -30V-14 M0 14V30 M-12 -14H10V14H-12Z M10 -7L30 -15L24 15L10 7"/>';
+      else if (t.zeichen === 'klingel') bild = '<path d="M0 -30V-15 M0 15V30 M-18 0a18 15 0 0 0 36 0H-18Z M-8 8q4-6 8 0t8 0 M0 -15V0"/>';
+      else if (t.zeichen === 'transformator') bild = '<path d="M-15 -35V-20 M-15 20V35 M15 -35V-20 M15 20V35 M-5 -20v40 M5 -20v40 M-15 -20q-17 7 0 14q-17 7 0 14q-17 6 0 12 M15 -20q17 7 0 14q17 7 0 14q17 6 0 12"/>';
+      else if (t.zeichen === 'ch-schema3') bild = `<path d="M-20 -30V-10 M20 -30V-10 M0 30V13 L${st ? 20 : -20} -10"/>`;
+      else if (t.zeichen.startsWith('spule')) bild = '<path d="M0 -30V-11 M0 11V30 M-21 -11H21V11H-21Z"/>';
+      else {
+        const geschlossen = t.zeichen === 'schuetz-oeffner' ? st === 0 : st === 1;
+        bild = `<path d="M0 -30V-12 M0 12V30 M0 12L${geschlossen ? 0 : -13} -12"/>`;
+        if (t.zeichen === 'schuetz-oeffner') bild += '<path d="M-7 -12H7"/>';
+        if (t.zeichen === 'temperaturfuehler') bild += '<path d="M-48 -9H-26V9H-48Z M-26 0H-10" stroke-dasharray="4 2"/><text x="-37" y="4" text-anchor="middle">ϑ</text>';
+        if (t.zeichen.startsWith('taster')) bild += '<path d="M-28 0H-12 M-29 -7V7" stroke-dasharray="4 2"/>';
+      }
+      if (t.eigen) {
+        const typ = t.eigen.form ?? 'kasten';
+        if (typ === 'schaltzeichen') {
+          bild += `<text x="28" y="4">${esc(t.eigen.symbol)}</text>`;
+        } else {
+          const form = typ === 'kreis' ? '<circle r="15"/>' : '<path d="M-28 -14H28V14H-28Z"/>';
+          const anschluesse = t.eigen.basis === 'wechsler'
+            ? '<path d="M-20 -30L-8 -13 M20 -30L8 -13 M0 14v16"/>'
+            : '<path d="M0 -30v16 M0 14v16"/>';
+          bild = anschluesse + form
+            + `<text y="4" text-anchor="middle">${esc(t.eigen.symbol)}</text>`
+            + (['schalter', 'taster', 'wechsler'].includes(t.eigen.basis) ? `<circle cx="24" cy="-10" r="2" class="${st ? 'ta-eigen-ein' : ''}"/>` : '');
+        }
+      }
+      if (t.id === 'K2Tk') bild += '<path d="M-13 -14a12 12 0 0 0 0 24 M-27 -2H-8"/>';
+      if (t.katalog === 'treppenautomat') bild += '<text x="23" y="4">t</text>';
+      if (t.katalog === 'stromstoss') bild += '<path d="M-12 4h5v-8h8v8h6"/>';
+      if (t.zeichen === 'spule-anzugsverzoegert') bild += '<path d="M-21 -11L-12 11L-12 -11L-21 11"/>';
+      const bedienung = modell.bedienung.find(b => b.id === t.id);
+      const geratename = modell.geraete[t.bmk] ?? t.bmk;
+      const art = werkstatt.benutzbar(t);
+      const definition = art ? werkstatt.katalog[art] : undefined;
+      const beschriftung = projekt.entwurf && definition
+        ? 'kontakt' in definition ? definition.name : geratename !== definition.name ? geratename : '' : '';
+      const breitesSymbol = ['motorbrett', 'drehstromquelle', 'fi'].includes(t.katalog ?? '');
+      return `<g class="ta-symbol${auswahl === t.bmk ? ' markiert' : ''}${teilAuswahl === t.id ? ' ta-teilfokus' : ''}${gruppe.has(t.bmk) ? ' ta-gruppiert' : ''}${aktiv ? ' aktiv' : ''}"
+        data-teil="${t.id}" transform="translate(${x} ${y}) rotate(${t.drehung ?? 0})"
+        ${bearbeitbar() ? attrs('teil', t.id, t.bmk + ' · ' + modell.geraete[t.bmk] + ' auswählen', gruppenmodus ? gruppe.has(t.bmk) : teilAuswahl === t.id)
+          : bedienung ? attrs('bedienen', t.id, bedienung.name + ' bedienen') : attrs('geraet', t.bmk, t.bmk + ' · ' + modell.geraete[t.bmk], auswahl === t.bmk)}>
+        <rect class="ta-symboltreffer" x="${breitesSymbol ? -74 : -27}" y="${breitesSymbol ? -36 : -21}" width="${breitesSymbol ? 148 : 59}" height="${breitesSymbol ? 72 : 42}" rx="7"/>
+        <title>${esc(t.bmk + ' · ' + geratename)}</title>
+        ${bild}<text x="${breitesSymbol ? -77 : t.zeichen === 'temperaturfuehler' ? -54 : -26}" y="4" text-anchor="end">${t.bmk}</text>
+        ${beschriftung ? `<text x="-26" y="17" text-anchor="end" class="ta-symbolname">${esc(beschriftung.slice(0, 25))}</text>` : ''}</g>`;
+    }
+
+    function frontBedienung(b: Bedienung, x: number, y: number) {
+      const an = !!stellungen[b.id];
+      const bild = b.art === 'schalter'
+        ? `<rect class="ta-front-schalter" x="4" y="2" width="47" height="26" rx="7"/>
+          <rect class="ta-front-wippe" x="${an ? 27 : 7}" y="5" width="21" height="20" rx="4"/>
+          <text x="${an ? 37.5 : 17.5}" y="19" text-anchor="middle">${an ? 'I' : 'O'}</text>`
+        : b.art === 'wahl'
+          ? `<circle class="ta-front-wahler" cx="20" cy="15" r="14"/>
+            <path d="M20 15L${an ? 27 : 13} 8"/><text x="3" y="9" text-anchor="end">1</text><text x="37" y="9">2</text>`
+          : '<circle class="ta-front-taster" cx="20" cy="15" r="14"/><circle class="ta-front-taster-rand" cx="20" cy="15" r="9"/>';
+      const name = b.name + ' bedienen';
+      return `<g class="ta-frontbedienung" transform="translate(${x} ${y})" ${attrs('bedienen', b.id, name, an)}>
+        <title>${esc(name)}</title>
+        <rect class="ta-fronttreffer" x="-5" y="-8" width="62" height="46" rx="7"/>
+        ${bild}</g>`;
+    }
+
+    function gehaeuseSvg(id: Geraet, bedienung: Bedienung | undefined, direktBedienbar: boolean): string {
+      const [x, y] = geraetePosition(id);
+      const pins = geraetPins(id);
+      if (anschlussseite) {
+        const breite = Math.max(100, Math.min(6, pins.length) * 26 + 9);
+        const hoehe = Math.max(67, Math.ceil(pins.length / 6) * 28 + 40);
+        return `<g class="ta-gehaeuse ta-anschlussseite${auswahl === id ? ' markiert' : ''}" transform="translate(${x} ${y})"
+          ${attrs('geraet', id, id + ' · Anschlussseite', auswahl === id)}>
+          <rect class="ta-koerper" x="-14" y="-26" width="${breite}" height="${hoehe}" rx="7"/>
+          <path class="ta-lueftung" d="M-13 -11 H${breite - 15}"/>
+          <text class="ta-geraet-id" y="-13">${id}</text>
+        </g>`;
+      }
+      const breite = Math.max(119, pins.length * rasterweite(id) + 13);
+      const teile = modell.teile.filter(t => t.bmk === id);
+      const signal = modell.signale.find(a => a.id === id);
+      if (teile.some(t => t.katalog === 'reihenklemme'))
+        return `<g class="ta-gehaeuse ta-reihenklemme${auswahl === id ? ' markiert' : ''}" transform="translate(${x} ${y})"
+          ${attrs('geraet', id, id + ' · Reihenklemme', auswahl === id)}>
+          <rect class="ta-koerper" x="-13" y="-34" width="33" height="68" rx="4"/>
+          <text class="ta-geraet-id" y="5" text-anchor="middle">${id}</text></g>`;
+      const aktiv = geraetAktiv(id);
+      if (teile.some(t => t.katalog === 'motorbrett')) return `
+        <g class="ta-gehaeuse ta-motor-front${auswahl === id ? ' markiert' : ''}${aktiv ? ' aktiv' : ''}" transform="translate(${x} ${y})"
+          ${attrs('geraet', id, id + ' · Motorenklemmenbrett', auswahl === id)}>
+          <rect class="ta-koerper" x="-17" y="-33" width="171" height="110" rx="7"/>
+          <text x="-3" y="-15" class="ta-geraet-id">${id} · 3~</text>
+        </g>`;
+      const eigen = teile[0]?.eigen;
+      const element = bedienung && direktBedienbar && !eigen?.bild ? '' : eigen?.bild
+        ? `<image x="1" y="-4" width="${breite - 36}" height="43" href="${eigen.bild}" preserveAspectRatio="xMinYMid meet"/>`
+        : bedienung || signal?.art === 'lampe'
+        ? '<circle class="ta-einsatz" cx="20" cy="15" r="13"/>'
+        : signal && ['hupe', 'glocke', 'summer'].includes(signal.art)
+        ? '<rect class="ta-einsatz" x="7" y="1" width="27" height="28" rx="5"/><path class="ta-lueftung" d="M12 8H29M12 15H29M12 22H29"/>'
+        : '<rect class="ta-einsatz" x="7" y="2" width="25" height="25" rx="3"/><path class="ta-lueftung" d="M12 8H27M12 15H27M12 22H27"/>';
+      return `<g class="ta-gehaeuse ta-typ-${bedienung ? 'taster' : signal?.art ?? 'grundgeraet'}${auswahl === id ? ' markiert' : ''}${aktiv ? ' aktiv' : ''}" transform="translate(${x} ${y})"
+        ${bedienung && !bearbeitbar() ? attrs('bedienen', bedienung.id, bedienung.name + ' bedienen') : attrs('geraet', id, id + ' · ' + modell.geraete[id], auswahl === id)}>
+        <rect class="ta-koerper" x="-18" y="-31" width="${breite}" height="112" rx="9"/>
+        <path class="ta-lueftung" d="M-11 49H${breite - 25} M-11 55H${breite - 25}"/>
+        <title>${esc(id + ' · ' + (modell.geraete[id] ?? id))}</title>
+        <text x="-4" y="-11" class="ta-geraet-id">${id}</text><text x="-4" y="43" class="ta-geraet-name">${esc((modell.geraete[id] ?? id).slice(0, Math.floor(breite / 6)))}</text>
+        ${element}</g>`;
+    }
+
+    const messwertPosition = (x: number, y: number) =>
+      `translate(${Math.min(747, Math.max(73, x))} ${Math.min(464, Math.max(25, y - 17))})`;
+
+    function messwertSvg(): string {
+      const ader = gespeicherteAder();
+      const paar = modus !== 'verdrahten' && ersterPin && zweiterPin ? [ersterPin, zweiterPin] as const : null;
+      if (!paar && !ader) return '';
+      const zahl = paar ? messErgebnis()
+        : wert(stroeme.get(ader!.id), 'A');
+      const [x, y] = paar ? koordinaten(paar[0]) : [0, 0];
+      const [u, v] = paar ? koordinaten(paar[1]) : [0, 0];
+      const breite = Math.max(69, zahl.length * 7 + 14);
+      return `<g class="ta-plan-messung">
+        ${paar ? `<path class="ta-messleitung-rot" d="M${x} ${y}L${(x + u) / 2} ${(y + v) / 2}"/>
+          <path class="ta-messleitung-schwarz" d="M${(x + u) / 2} ${(y + v) / 2}L${u} ${v}"/>` : ''}
+        <g class="${paar ? modus === 'messen' ? 'ta-spannungswert' : 'ta-durchgangswert' : 'ta-aderwert'}" transform="${messwertPosition((x + u) / 2, (y + v) / 2)}">
+          <rect x="${-breite / 2}" y="-11" width="${breite}" height="22" rx="6"/>
+          <text text-anchor="middle" y="4">${esc(zahl)}</text>
+        </g>
+      </g>`;
+    }
+
+    function stromBild(raster = 'ta-raster', zeigenKennzeichen = beschriften, zeigenNummern = adernummern): string {
+      const real = ansicht === 'geraete';
+      const sichtbar = new Set(geraete());
+      const bedienungen = new Map(real ? modell.bedienung.map(b =>
+        [modell.teile.find(t => t.id === b.id)?.bmk, b] as const) : []);
+      const direktBedienbar = real && bearbeitbar() && !anschlussseite && !platzieren && !panoramamodus;
+      const schienen = real ? '<path class="ta-tragschiene" d="M43 116H780 M43 343H780"/>' : `<text class="ta-svg-titel" x="34" y="30">${modell.spannungen}</text>`;
+      return `<svg class="ta-plan${real ? ' ta-geraete' : ''}" viewBox="0 0 820 490" data-drag="${bearbeitbar()}" data-pausiert="${pausiert}" role="group" aria-label="${ansichten[ansicht].label}">
+        <defs><pattern id="${raster}" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20"/></pattern></defs>
+        <rect class="ta-raster" width="820" height="490" fill="url(#${raster})"/>
+        ${real && projekt.entwurf?.plan?.marken.some(m => m.art === 'schiene') ? '' : schienen}
+        <g class="ta-schaltungsinhalt">
+        ${real ? planMarken(true) : ''}
+        ${real ? [...sichtbar].map(id => gehaeuseSvg(id, bedienungen.get(id), direktBedienbar)).join('') : ''}
+        ${projekt.adern.map(aenderSvg).join('')}
+        <g class="ta-kreuzungen">${kreuzungsSvg()}</g>${bearbeiteteKnicke()}
+        ${real ? '' : modell.teile.filter(t => sichtbar.has(t.bmk)).map(zeichenSvg).join('')}
+        ${Object.keys(modell.knoten).map(p => pinSvg(p, false)).join('')}
+        ${[...modell.pinTeile].filter(([, t]) => sichtbar.has(t.bmk)).map(([p]) => pinSvg(p, true)).join('')}
+        <g class="ta-aderetiketten" aria-hidden="true">${zeigenKennzeichen || zeigenNummern ? aderEtiketten(zeigenKennzeichen, zeigenNummern) : ''}</g>
+        ${direktBedienbar ? [...sichtbar].map(id => {
+          const b = bedienungen.get(id);
+          return b ? frontBedienung(b, ...geraetePosition(id)) : '';
+        }).join('') : ''}
+        </g>
+        <g class="ta-ausrichtung">${ausrichtungsLinien()}</g>
+        <g class="ta-drahtvorschau" aria-hidden="true"></g>
+        <rect class="ta-gruppenrahmen" width="0" height="0" aria-hidden="true"/>
+        ${messwertSvg()}
+      </svg>`;
+    }
+
+    function kabelAdern(kabel: Projekt['kabel'][number]) {
+      return projekt.adern.filter(a => {
+        if (kabel.adern) return kabel.adern.includes(a.id);
+        const von = modell.pinTeile.get(a.von)?.bmk, nach = modell.pinTeile.get(a.nach ?? '')?.bmk;
+        return (von === kabel.von && nach === kabel.nach) || (nach === kabel.von && von === kabel.nach);
+      });
+    }
+
+    function grundrissBild() {
+      const installation = ansicht === 'installation';
+      const kabelPfad = (punkte: Punkt[]) => punkte.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
+      const kabel = installation ? projekt.kabel.map((k, i) => {
+        const d = kabelPfad([projekt.orte[k.von]!, ...k.punkte, projekt.orte[k.nach]!]);
+        const laenge = werkstatt.kabellaenge(projekt, k);
+        const ausgewaehlt = markiert && kabelAdern(k).some(a => a.id === markiert);
+        return `<path class="ta-kabel${ausgewaehlt ? ' markiert' : ''}" data-kabel="${i}" d="${d}"><title>Kabelweg ${i + 1} · ${k.von} bis ${k.nach}${laenge === null ? '' : ' · ' + meter(laenge)}</title></path>`;
+      }).join('') : '';
+      const kal = projekt.entwurf?.plan?.kalibrierung;
+      const referenz = !installation && kal ? `<path class="ta-massstab" d="M${kal.von.join(' ')}L${kal.nach.join(' ')}"/>
+        <text class="ta-masszahl" x="${(kal.von[0] + kal.nach[0]) / 2}" y="${(kal.von[1] + kal.nach[1]) / 2 - 7}">${meter(kal.meter)} als Referenz</text>` : '';
+      const vorschau = installation && weg?.von
+        ? `<path class="ta-kabel ta-kabel-offen" d="${kabelPfad([projekt.orte[weg.von]!, ...weg.punkte])}"/>` : '';
+      return `<svg class="ta-plan ta-grundriss" viewBox="0 0 820 475" role="group" data-drag="${bearbeitbar() && !installation}" aria-label="${ansichten[ansicht].label}">
+        <rect class="ta-raum" x="35" y="30" width="750" height="412"/>
+        ${projekt.entwurf?.plan?.hintergrund ? `<image class="ta-planhintergrund" x="35" y="30" width="750" height="412" href="${projekt.entwurf.plan.hintergrund}"/>` : ''}
+        ${modell.raeume.map((raum, i) => {
+          const x = 35 + i * 750 / modell.raeume.length;
+          return `${i && !projekt.entwurf?.plan?.marken.some(m => m.art === 'wand') && !projekt.entwurf?.plan?.hintergrund ? `<path class="ta-wand" d="M${x} 31V167 M${x} 252V442"/><path class="ta-tuer" d="M${x} 252h83 a83 83 0 0 0 -83 -83"/>` : ''}
+            <text class="ta-raumtitel" x="${x + 24}" y="60">${esc(raum)}</text>`;
+        }).join('')}
+        ${planMarken(false)}${referenz}${kabel}${vorschau}
+        ${geraete().map(id => {
+          const [x, y] = projekt.orte[id]!;
+          const aktiv = geraetAktiv(id);
+          return `<g transform="translate(${x} ${y})" class="ta-ort${auswahl === id ? ' markiert' : ''}${aktiv ? ' aktiv' : ''}"
+            ${attrs('geraet', id, id + ' · ' + modell.geraete[id], auswahl === id)}>
+            <title>${id} · ${esc(modell.geraete[id] ?? id)}</title><circle r="17"/>
+            <text x="0" y="4" text-anchor="middle">${id}</text>
+            <text class="ta-ortname" x="0" y="35" text-anchor="middle">${id === 'T1' && !projekt.entwurf ? 'Verteiler / T1' : esc(modell.geraete[id] ?? id)}</text>
+          </g>`;
+        }).join('')}
+        <g class="ta-ausrichtung">${ausrichtungsLinien()}</g>
+      </svg>`;
+    }
+
+    const passtZuGeraet = (a: Ader) => auswahl && [a.von, a.nach ?? a.ziel]
+      .some(p => modell.pinTeile.get(p)?.bmk === auswahl);
+    function verdrahtungBild() {
+      const arten = new Set(projekt.adern.map(leiterVon));
+      if (leiterFilter && !arten.has(leiterFilter)) leiterFilter = null;
+      const sichtbar = leiterFilter ? projekt.adern.filter(a => a.id === markiert || leiterVon(a) === leiterFilter) : projekt.adern;
+      const filter = arten.size > 1 && Array.from(arten).some(Boolean) ? `<div class="ta-leiterfilter" role="group" aria-label="Adern nach Kennzeichen filtern">
+        ${aktion('leiter-filter', 'Alle Adern', '', `aria-pressed="${!leiterFilter}"`)}
+        ${(Object.keys(werkstatt.leiter) as LeiterKennzeichen[]).filter(art => arten.has(art)).map(art =>
+          aktion('leiter-filter', art, art, `aria-pressed="${leiterFilter === art}" title="${werkstatt.leiter[art]}"`)).join('')}
+      </div>` : '';
+      return `${filter}<div class="ta-tabelle"><table><caption>Adern und Klemmen</caption>
+        <thead><tr><th scope="col">Ader</th><th scope="col">Von</th><th scope="col">Nach</th><th scope="col">Leiter</th><th scope="col">Strom</th></tr></thead>
+        <tbody>${sichtbar.map(a => `<tr data-ader="${a.id}" class="${a.id === markiert || passtZuGeraet(a) ? 'markiert' : ''}">
+          <th scope="row">${aktion('ader', a.id.slice(1), a.id, `aria-label="Ader ${a.id.slice(1)}"`)}</th>
+          <td>${aktion('pin', esc(modell.pinNamen(a.von)), a.von)}</td>
+          <td>${a.nach ? aktion('pin', esc(modell.pinNamen(a.nach)), a.nach) : '<span class="ta-offen">Offen</span>'}</td>
+          <td>${leiterMarke(leiterVon(a))}</td>
+          <td>${wert(stroeme.get(a.id), 'A')}</td></tr>`).join('')}</tbody></table></div>`;
+    }
+
+    function werkzeuge() {
+      const undo = aktion('undo', symbol('undo', 16), '', `aria-label="Rückgängig" title="Rückgängig" ${rueck.length ? '' : 'disabled'}`)
+        + (projekt.entwurf ? aktion('redo', symbol('redo', 16), '', `aria-label="Wiederholen" title="Wiederholen" ${vor.length ? '' : 'disabled'}`) : '');
+      const passt = eingepasst.has(ansicht);
+      const formatLabel = passt ? 'Ganze Zeichenfläche' : 'Plan einpassen';
+      const format = ansicht !== 'verdrahtung' ? aktion('einpassen',
+        symbol('maximize', 18) + `<span>${passt ? 'Zeichenfläche' : 'Einpassen'}</span>`, '',
+        `class="ta-einpassen" aria-label="${formatLabel}" title="${formatLabel}" aria-pressed="${passt}"`) : '';
+      const neu = bearbeitbar() ? aktion('teil-neu', symbol('plus', 16) + 'Bauteil', '',
+        'class="ta-hauptaktion" aria-label="Bauteil hinzufügen" title="Bauteil hinzufügen"') : '';
+      const plan = planWerkzeuge();
+      const verschieben = aktion('platzieren', 'Gerät verschieben', '', `aria-pressed="${platzieren}"`);
+      let direkt: string, fach: string;
+      if (ansicht === 'grundriss') {
+        direkt = verschieben;
+        fach = `${bearbeitbar() ? aktion('raeume', 'Räume beschriften') : ''}${plan}`;
+      } else if (ansicht === 'installation') {
+        direkt = aktion('kabel', weg ? 'Kabelweg abbrechen' : 'Kabelweg zeichnen', '', `aria-pressed="${!!weg}"`);
+        fach = aktion('material', 'Materialliste öffnen');
+      } else {
+        const edit = bearbeitbar() && istGrafik() ? verschieben : '';
+        const knoten = bearbeitbar() && ansicht === 'stromlauf'
+          ? aktion('abzweig', 'Abzweigung setzen', '', `aria-pressed="${knotenEin}"`) : '';
+        const knick = bearbeitbar() && ansicht === 'stromlauf' && gespeicherteAder()?.nach
+          ? aktion('knick-setzen', 'Knickpunkt setzen', '', `aria-pressed="${knickEinfuegen}"`) : '';
+        direkt = `${werkstatt.fehlerAktiv(projekt) ? '' : aktion('modus', 'Verdrahten', 'verdrahten', `aria-pressed="${modus === 'verdrahten'}"`)}
+          ${aktion('modus', 'Messen', 'messen', `aria-label="Spannung messen" title="Spannung messen" aria-pressed="${modus === 'messen'}"`)}`;
+        fach = `${aktion('modus', 'Durchgang prüfen', 'durchgang', `aria-pressed="${modus === 'durchgang'}"`)}${edit}${knoten}${knick}${plan}`;
+      }
+      const zoomLeiste = ansicht === 'verdrahtung' ? '' : aktion('zoom', '−', 'minus', 'aria-label="Zoom verkleinern"')
+        + aktion('zoom', '+', 'plus', 'aria-label="Zoom vergrössern"')
+        + aktion('pan', 'Plan verschieben', '', `aria-pressed="${panoramamodus}"`);
+      const mehr = bearbeitbar() && ansicht === 'stromlauf'
+        ? aktion('gruppe', 'Mehrfachauswahl', '', `aria-pressed="${gruppenmodus}"`) : '';
+      const gruppenLeiste = gruppenmodus && gruppe.size ? `<div class="ta-gruppenwerkzeuge" role="group" aria-label="Ausgewählte Bauteile">
+        <span>${gruppe.size} ausgewählt</span>
+        ${aktion('gruppenaktion', 'Gruppe kopieren', 'kopieren')}
+        ${aktion('gruppenaktion', 'Links ausrichten', 'links')}${aktion('gruppenaktion', 'Oben ausrichten', 'oben')}
+      </div>` : '';
+      return {
+        '.ta-werkzeuggruppe': neu + direkt + (ansicht === 'geraete'
+          ? aktion('anschlussseite', anschlussseite ? 'Gerätefront' : 'Anschlussseite', '', `aria-pressed="${anschlussseite}"`) : ''),
+        '.ta-weitere-werkzeuge': `<div class="ta-menuegruppe">${fach}${mehr}
+            ${ansicht === 'stromlauf' && bearbeitbar() ? aktion('palette', 'Bauteilpalette', '', `aria-pressed="${paletteOffen}"`) : ''}
+          </div>
+          <div class="ta-menuegruppe">${zoomLeiste}${undo}
+            ${aktion('vergleich', vergleich ? 'Vergleich schliessen' : 'Zweite Ansicht', '', `aria-pressed="${!!vergleich}"`)}
+          </div>`,
+        '.ta-verlauf': format + aktion('inspektor', symbol('panelR', 16) + 'Anschlüsse', '', `aria-expanded="${inspektorOffen}"`),
+        '.ta-gruppenleiste': gruppenLeiste
+      };
+    }
+
+    function messErgebnis() {
+      if (modus === 'durchgang' && versorgt) return 'Strom ausschalten';
+      if (!ersterPin || !zweiterPin) return '';
+      if (modus === 'messen') return wert(modell.spannung(projekt, ergebnis, ersterPin, zweiterPin), 'V');
+      return modell.durchgang(projekt, ergebnis, ersterPin, zweiterPin) ? 'Durchgang' : 'Unterbrochen';
+    }
+
+    function protokollEintraege(): Messung[] {
+      const schritte = werkstatt.fehlerAktiv(projekt)?.schritte ?? [];
+      const diagnose = projekt.entwurf?.diagnoseStand?.messungen.map((wert, i) => ({
+        art: schritte[i]!.art, von: schritte[i]!.von, nach: schritte[i]!.nach, wert
+      })) ?? [];
+      return [...(projekt.messungen ?? []), ...diagnose];
+    }
+
+    function multimeterMalen(aktiv: boolean) {
+      const geraet = ui('.ta-messgeraet');
+      const verlauf = ui('.ta-messverlauf');
+      geraet.hidden = !aktiv;
+      verlauf.hidden = !aktiv || !messprotokollOffen;
+      if (!aktiv) return;
+      const messbar = !!ersterPin && !!zweiterPin && ersterPin !== zweiterPin && !(modus === 'durchgang' && versorgt);
+      const bild = `${aktion('messspitze', 'Rot', 'rot', `aria-label="Rote Messspitze setzen" aria-pressed="${messspitze === 'rot'}"`)}
+        ${aktion('messspitze', 'Schwarz', 'schwarz', `aria-label="Schwarze Messspitze setzen" aria-pressed="${messspitze === 'schwarz'}"`)}
+        ${aktion('messung-merken', 'Messwert speichern', '', messbar ? '' : 'disabled')}
+        ${aktion('messverlauf', 'Messprotokoll', '', `aria-expanded="${messprotokollOffen}"`)}`;
+      if (geraet.innerHTML !== bild) geraet.innerHTML = bild;
+      if (!messprotokollOffen) return;
+      const liste = protokollEintraege();
+      const name = (pin: string) => modell.istPin(pin) ? modell.pinNamen(pin) : pin;
+      const inhalt = `<h2>Messprotokoll</h2>${liste.length ? `<ol>${liste.map((m, i) =>
+        '<li>' + aktion('messung-zeigen', esc(name(m.von) + ' ↔ ' + name(m.nach) + ' · ' +
+          (typeof m.wert === 'boolean' ? (m.wert ? 'Durchgang' : 'Unterbrochen') : wert(m.wert, 'V'))), String(i),
+          modell.istPin(m.von) && modell.istPin(m.nach) ? '' : 'disabled') + '</li>').join('')}</ol>`
+        : '<p>Speichere eine Messung, um sie hier wiederzufinden.</p>'}`;
+      if (verlauf.innerHTML !== inhalt) verlauf.innerHTML = inhalt;
+    }
+
+    function planstatusMalen() {
+      const sichtbar = istGrafik() || ansicht === 'verdrahtung';
+      const messung = sichtbar && modus !== 'verdrahten';
+      const ader = !messung ? gespeicherteAder() : undefined;
+      const strom = ader && stroeme.get(ader.id);
+      const leiter = ader && leiterVon(ader);
+      const zustand = ader && ((strom ?? 0) > 0 ? 'Strom fliesst'
+        : strom === 0 && spannungsAdern.has(ader.id) ? 'Nur Spannung' : !ader.nach ? 'Offenes Ende' : strom === 0 ? 'Kein Stromfluss' : '');
+      const pfad = istGrafik() && fokusAdern.size > 0 ? auswahl : null;
+      const spitzen = ersterPin
+        ? esc(modell.pinNamen(ersterPin)) + ' → ' + (zweiterPin ? esc(modell.pinNamen(zweiterPin)) : 'Zweite Klemme wählen')
+        : 'Erste Klemme wählen';
+      const inhalt = messung ? `<div><b>${modus === 'messen' ? 'Spannungsmessung' : 'Durchgangsprüfung'}</b><span>${spitzen}</span></div>
+        <strong>${esc(messErgebnis())}</strong>`
+        : ader ? `<div><b>Ader ${esc(ader.id.slice(1))}${leiter ? ' · ' + leiter : ''}${zustand ? ' · ' + zustand : ''}</b>
+          <span>${esc(modell.pinNamen(ader.von))} → ${ader.nach ? esc(modell.pinNamen(ader.nach)) : 'Offen'}
+            ${ansicht === 'installation' && !projekt.kabel.some(k => kabelAdern(k).includes(ader)) ? ' · Kein Kabelweg zugeordnet' : ''}</span></div>
+          <strong class="${(strom ?? 0) > 0 ? 'ta-stromwert' : ''}">${esc(wert(strom, 'A'))}</strong>`
+        : pfad ? `<div><b>Stromweg · ${esc(pfad)}</b><span>${esc(modell.geraete[pfad] ?? pfad)}</span></div>`
+        : '';
+      const leiste = ui('.ta-planstatus');
+      const meldung = ui('.ta-planmeldung');
+      leiste.hidden = !inhalt;
+      if (meldung.innerHTML !== inhalt) meldung.innerHTML = inhalt;
+      const leeren = ui('[data-aktion="plan-auswahl-leeren"]');
+      leeren.hidden = !!messung && !ersterPin;
+      const name = messung ? 'Messpunkte zurücksetzen' : 'Auswahl aufheben';
+      leeren.setAttribute('aria-label', name);
+      leeren.title = name;
+      multimeterMalen(messung);
+    }
+
+    function planAuswahlLeeren() {
+      auswahl = teilAuswahl = markiert = offen = ersterPin = zweiterPin = zielPin = null;
+      messspitze = null;
+      aktualisieren(false);
+      const ziel = modus === 'verdrahten'
+        ? ui('.ta-haupt') : wurzel.querySelector<HTMLElement>(`.ta-werkzeuggruppe [data-id="${modus}"]`) ?? ui('.ta-haupt');
+      ziel.focus({ preventScroll: true });
+    }
+
+    function inspektor() {
+      const a = gespeicherteAder();
+      const t = teilGewahlt();
+      const spule = t && modell.teile.find(k => k.bmk === t.bmk && k.zeichen.startsWith('spule'));
+      const kontaktspiegel = spule && modell.kontakte(ergebnis).filter(k =>
+        modell.pinTeile.get(k.von)?.bmk === spule.bmk && modell.pinTeile.get(k.von)?.zeichen.startsWith('schuetz-'));
+      const teilAktionen = bearbeitbar() && t ? `<div class="ta-bauteile">
+        ${aktion('teil-bearbeiten', 'Bauteil bearbeiten')}
+        ${aktion('kennzeichen', 'Kennzeichen ändern', t.bmk)}
+        ${ansicht === 'stromlauf' ? aktion('teil-drehen', '90° drehen') : ''}
+        ${istGrafik() || ansicht === 'grundriss' ? aktion('position', 'Position eingeben') : ''}
+        ${aktion('teil-loeschen', 'Bauteil entfernen')}</div>` : '';
+      const abzweigAktion = bearbeitbar() && ersterPin && Object.hasOwn(modell.knoten, ersterPin)
+        ? aktion('knoten-loeschen', 'Abzweigung entfernen', ersterPin) : '';
+      const diagnose: string[] = [];
+      const belegt = new Set(projekt.adern.filter(k => k.nach).flatMap(k => [k.von, k.nach!]));
+      const lose = new Map<string, Ader>();
+      for (const k of projekt.adern) {
+        if (k.nach) continue;
+        if (!belegt.has(k.ziel) && !lose.has(k.ziel)) lose.set(k.ziel, k);
+      }
+      for (const [pin, k] of lose) {
+        diagnose.push(aktion('pruefe', esc(modell.pinNamen(pin)) + ' ist offen', k.id));
+      }
+      for (const k of projekt.adern) {
+        if (!k.nach) continue;
+        const soll = modell.vorlagenZiel(k);
+        if (soll && k.nach !== soll) {
+          diagnose.push(aktion('pruefe', 'Ader ' + k.id.slice(1) + ' · Vorlage: ' + esc(modell.pinNamen(soll)), k.id));
+        }
+      }
+      const messen = modus !== 'verdrahten' && (istGrafik() || ansicht === 'verdrahtung');
+      const lernfehler = werkstatt.fehlerAktiv(projekt);
+      const fehlersuche = !lernfehler && t && (istGrafik() || ansicht === 'verdrahtung') ? modell.diagnose(projekt, ergebnis, t) : null;
+      const messPaar = (a: string, b: string) => a + '|' + b;
+      const motor = t?.katalog === 'motorbrett' ? modell.motorwerte(projekt, ergebnis, t) : null;
+      const bemerkung = t?.katalog === 'motorbrett' ? 'Drei gleich grosse ohmsche Wicklungen. Die Übung nach Kapitel 15.1 zeigt Strangspannung und Aderstrom.'
+        : t?.katalog === 'fi' ? 'Auslösung bei Überschreiten des Differenzstroms. Die Zeigersumme aller belegten FI-Pole wird ausgewertet.'
+          : t?.katalog === 'sicherung' || t?.katalog === 'leitungsschutz' ? 'Vereinfachte Sofortauslösung bei Überschreiten der eingestellten Stromschwelle.'
+        : t?.katalog === 'motor' ? 'Motor als Wirkwiderstand. Drehzahl und Anlaufstrom werden nicht berechnet.'
+        : t?.katalog === 'treppenautomat' ? '24-V-Modell mit getrenntem Ausgangskontakt. Die Nachlaufzeit beginnt beim Loslassen.'
+        : t?.katalog === 'stromstoss' ? 'Jeder neue Tastimpuls wechselt den Kontaktzustand.' : '';
+      return `
+        ${aktion('zum-plan', symbol('arrowL', 16) + 'Zum Plan', '', 'class="ta-sprung"')}
+        <h2>${messen ? (modus === 'messen' ? 'Spannungsmessung' : 'Durchgangsprüfung') : 'Auswahl'}</h2>
+        ${messen ? `
+          <p><span class="ta-messpunkt ta-rot">${ersterPin ? esc(modell.pinNamen(ersterPin)) : 'Rote Messspitze wählen'}</span> →
+            <span class="ta-messpunkt ta-schwarz">${zweiterPin ? esc(modell.pinNamen(zweiterPin)) : 'Schwarze Messspitze wählen'}</span></p>
+          ${modus === 'durchgang' && versorgt ? '<p>Schalte zuerst die Versorgung aus.</p>'
+            : zweiterPin ? `<strong class="ta-wert">${esc(messErgebnis())}</strong>
+                <small>${modus === 'messen' ? 'Effektivwert' : 'Adern und geschlossene Kontakte'}</small>` : ''}`
+        : a ? `<p>Ader ${a.id.slice(1)} · ${esc(modell.pinNamen(a.von))} → ${a.nach ? esc(modell.pinNamen(a.nach)) : 'Offen'}</p>
+          ${leiterVon(a) ? `<p class="ta-aderart">${leiterMarke(leiterVon(a))} ${a.kennzeichen === undefined ? 'Automatisch' : 'Manuell'}</p>` : ''}
+          <strong class="ta-wert">${wert(stroeme.get(a.id), 'A')}</strong>
+          ${offen && a.nach && offen !== a.nach ? `<p class="ta-fehlerziel">Vorlage: ${esc(modell.pinNamen(offen))}</p>` : ''}
+          ${lernfehler ? '' : a.nach ? aktion('abziehen', 'Ader abziehen') : aktion('anschliessen', 'Lose Ader anschliessen')}
+          ${bearbeitbar() ? aktion('ader-kennzeichen', 'Aderkennzeichen ändern', a.id) : ''}
+          ${a.nach && bearbeitbar() ? aktion('strommesser', 'Amperemeter in Ader einsetzen') : ''}
+          ${projekt.entwurf && !lernfehler ? aktion('ader-loeschen', 'Ader entfernen') : ''}`
+        : auswahl ? `<p><b>${auswahl}</b> · ${esc(modell.geraete[auswahl] ?? auswahl)}</p>`
+        : '<p>Wähle ein Gerät oder eine Ader.</p>'}
+        <div class="ta-bauteile" role="group" aria-label="Geräte">
+          ${geraete().map(id => aktion('geraet', id, id,
+            `aria-pressed="${id === auswahl}" title="${esc(modell.geraete[id] ?? id)}"`)).join('')}
+        </div>
+        ${auswahl && (istGrafik() || ansicht === 'verdrahtung')
+          ? `<div class="ta-bauteile" role="group" aria-label="Klemmen von ${auswahl}">
+              ${geraetPins(auswahl).map(p => aktion('pin', esc(modell.pinNamen(p)), p,
+                `aria-pressed="${p === ersterPin || p === zweiterPin}"`)).join('')}</div>` : ''}
+        ${t?.katalog === 'amperemeter' ? `<strong class="ta-wert">${wert(ergebnis.werte[t.id]?.Ibetrag, 'A')}</strong><small>Strom in Reihe</small>` : ''}
+        ${motor ? `<h2>Motorenklemmenbrett · ${motor.art}</h2><ul class="ta-kabelliste">
+          ${motor.wicklungen.map(w => `<li>${w.nr}1–${w.nr}2 · ${wert(w.volt, 'V')} · ${wert(w.ampere, 'A')}</li>`).join('')}</ul>
+          ${!lernfehler && motor.fehlt ? `<p>${motor.fehlt.phase} fehlt am Klemmenbrett.</p>` : ''}
+          ${aktion('messpaar', 'Wicklung U messen', messPaar(t!.id + ':U1', t!.id + ':U2'))}` : ''}
+        ${spule && kontaktspiegel?.length ? `<h2>Spule und Kontakte · ${esc(spule.bmk)}</h2>
+          <div class="ta-bauteile">${aktion('kontakt-sprung', 'Spule zeigen', spule.id)}
+          ${kontaktspiegel.map(k => aktion('kontakt-sprung',
+            esc(modell.pinNamen(k.von) + ' ↔ ' + modell.pinNamen(k.nach) + (k.zu ? ' · geschlossen' : ' · offen')),
+            modell.pinTeile.get(k.von)!.id)).join('')}</div>` : ''}
+        ${bemerkung ? `<small>${bemerkung}</small>` : ''}
+        ${teilAktionen}${abzweigAktion}
+        ${fehlersuche && !messen && !a ? `<h2>Fehlersuche am Bauteil</h2>
+          <p>${!versorgt ? 'Versorgung ist ausgeschaltet.' : fehlersuche.versorgt ? 'Strom fliesst durch das Bauteil.'
+            : fehlersuche.offen ? 'Eine lose Ader liegt am Anschlussweg dieses Bauteils.'
+              : fehlersuche.kontakt ? 'Ein offener Kontakt liegt am Anschlussweg dieses Bauteils.'
+                : 'Kein Laststrom. Miss die Spannung an den Bauteilklemmen.'}</p>
+          <div class="ta-reihe">${aktion('messpaar', 'Spannung am Bauteil messen', messPaar(...fehlersuche.pins))}
+          ${fehlersuche.offen && !fehlersuche.versorgt ? aktion('pruefe', 'Lose Ader zeigen', fehlersuche.offen.id)
+            : fehlersuche.kontakt && !fehlersuche.versorgt ? aktion('messpaar', 'Am offenen Kontakt messen',
+              messPaar(fehlersuche.kontakt.von, fehlersuche.kontakt.nach))
+              + aktion('kontakt-zeigen', 'Offenen Kontakt zeigen',
+                messPaar(fehlersuche.kontakt.von, fehlersuche.kontakt.nach)) : ''}</div>` : ''}
+        ${ansicht === 'installation' && projekt.kabel.length ? `<h2>Kabelwege</h2><ul class="ta-kabelliste">
+          ${projekt.kabel.map((k, i) => `<li>${k.von} → ${k.nach} · ${meter(werkstatt.kabellaenge(projekt, k))}${k.typ ? ' · ' + esc(k.typ) : ''}
+            ${aktion('kabel-adern', 'Adern zuordnen', String(i), `aria-label="Adern dem Kabelweg ${k.von} bis ${k.nach} zuordnen"`)}
+            ${aktion('kabel-typ', 'Kabeltyp', String(i), `aria-label="Kabeltyp von ${k.von} bis ${k.nach}"`)}${aktion('kabel-loeschen', 'Entfernen', String(i), `aria-label="Kabelweg ${k.von} bis ${k.nach} entfernen"`)}</li>`).join('')}</ul>` : ''}
+        ${(!lernfehler && diagnose.length) || !ergebnis.ok || ergebnis.konvergiert === false
+          ? `<h2>Anschlussprüfung</h2>${!ergebnis.ok ? `<p>${esc(ergebnis.fehler)}</p>` : ''}
+             ${ergebnis.konvergiert === false ? '<p>Die Schaltung hat keinen stabilen Zustand erreicht.</p>' : ''}
+             ${!lernfehler && diagnose.length ? `<details ${offen || projekt.art === 'fehler' ? 'open' : ''}><summary>${diagnose.length} Anschluss-Hinweise</summary><div class="ta-diagnose">${diagnose.join('')}</div></details>` : ''}` : ''}`;
+    }
+
+    function anleitung() {
+      if (lernBauteil) return 'Tippe auf den Plan, um ' + lernBauteil + ' einzusetzen.';
+      if (gruppenmodus) return gruppe.size ? 'Zieh ein markiertes Bauteil, um die Auswahl zu verschieben.'
+        : 'Zieh einen Rahmen auf oder tippe die gewünschten Bauteile an.';
+      if (palettenTeil) return 'Tippe auf die Zeichenfläche, um das Bauteil einzusetzen.';
+      if (zeichenwerkzeug === 'kalibrierung') return linienStart
+        ? 'Wähle das Ende der bekannten Strecke.' : 'Wähle den Anfang einer Strecke mit bekannter Länge.';
+      if (zeichenwerkzeug) return linienStart ? 'Wähle den Endpunkt der Linie.' : 'Wähle den Startpunkt der Linie.';
+      if (knickEinfuegen) return 'Tippe auf den Ort des Knickpunkts. Danach kannst du ihn ziehen oder antippen.';
+      if (knotenEin) return 'Tippe auf eine Ader zum Verzweigen oder auf eine freie Stelle für einen neuen Knoten.';
+      if (platzieren && istGrafik()) return auswahl ? 'Tippe auf den neuen Standort.' : 'Wähle zuerst ein Bauteil.';
+      if (bearbeitbar() && !modell.teile.length) return 'Wähle «Bauteil hinzufügen», um deine Schaltung zu beginnen.';
+      if (ansicht === 'grundriss') return platzieren
+        ? auswahl ? 'Tippe auf den neuen Standort im Grundriss.' : 'Wähle ein Gerät zum Verschieben.'
+        : 'Wähle ein Gerät, um seinen Standort zu sehen.';
+      if (ansicht === 'installation') return weg
+        ? weg.von ? 'Setze Wegpunkte im Grundriss und wähle das Zielgerät.' : 'Wähle den Start des Kabelwegs.'
+        : 'Kabelwege zeigen die Verlegung im Gebäude.';
+      if (modus !== 'verdrahten') return '';
+      if (offen && gespeicherteAder()?.nach === null) return 'Wähle die Zielklemme für das lose Aderende.';
+      if (ersterPin) return 'Wähle die zweite Klemme.';
+      return '';
+    }
+
+    function aktualisieren(rechnen = true) {
+      if (rechnen) neuRechnen();
+      const aktiv = document.activeElement as HTMLElement | SVGElement | null;
+      const fokus = aktiv && wurzel.contains(aktiv) ? aktiv.dataset : undefined;
+      const imBild = !!aktiv?.closest('.ta-bild');
+      const warOffen = !!wurzel.querySelector('.ta-inspektor details[open]');
+      const scroll = ui('.ta-bild');
+      const [scrollLinks, scrollOben] = sichtWiederherstellen ?? [scroll.scrollLeft, scroll.scrollTop];
+      sichtWiederherstellen = null;
+      const gruppe = projekte.filter(p => werkstatt.aufgabeVon(p) === aufgabe);
+      const waehle = gruppe.some(p => p.id === projekt.id) ? gruppe : gruppe.concat(projekt);
+      aufgabenFeld.value = aufgabe;
+      ui('.ta-projektmenue').inert = !!lernvorschau;
+      ui('h1').textContent = modell.titel;
+      ui('.ta-beschreibung').textContent = modell.beschreibung;
+      ui('.ta-temp').hidden = ui('.ta-temp-knopfe').hidden = !modell.temperatur;
+      ui('.ta-zeit').hidden = !modell.zeitAngaben.length;
+      const label = modell.zeitAngaben.map(([id, dauer]) => (modell.teile.some(t => t.bmk === id && t.katalog === 'treppenautomat') ? 'Restzeit ' : '')
+        + Math.floor(uhren[id] ?? 0) + ' / ' + dauer + ' s · ' + id).join(' | ');
+      if (ui('#ta-zeitstand').textContent !== label) ui('#ta-zeitstand').textContent = label;
+      (ui('[data-aktion="zeit"]') as HTMLButtonElement).disabled = !modell.zeitAngaben.some(([id]) => modell.zeitLaeuft(id, ergebnis, uhren));
+      ui('.ta-temp small').textContent = projekt.entwurf ? 'Temperaturkontakte verwenden ihre eingestellte Schwelle.' : 'Beispielschwelle 50 °C';
+      ui('.ta-vorlagen').hidden = !!projekt.entwurf;
+      ui('[data-aktion="projekt-name"]').hidden = !bearbeitbar();
+      ui('[data-aktion="geraet-erstellen"]').hidden = !bearbeitbar();
+      const startWerkstatt = ui('[data-aktion="start-werkstatt"]');
+      const istStart = Store.getMeta('startAnsicht') === 'elektro-werkstatt';
+      startWerkstatt.textContent = istStart ? 'Werkstatt beim Start ✓' : 'Werkstatt beim Start öffnen';
+      startWerkstatt.setAttribute('aria-pressed', String(istStart));
+      const autorBereich = ui('.ta-autor');
+      const autorPosition = ui(projekt.entwurf?.lernkopie ? '.ta-ansichtsbereich' : '.ta-quellen');
+      if (autorBereich.nextElementSibling !== autorPosition) autorPosition.before(autorBereich);
+      autorBereich.hidden = !projekt.entwurf;
+      const autor = autorHtml();
+      if (autorBereich.innerHTML !== autor) autorBereich.innerHTML = autor;
+      const schalter = modell.bedienung.map(b => {
+        const an = !!stellungen[b.id];
+        const name = b.art === 'wahl' ? b.name + ' · ' + (aufgabe === 'ruf' ? (an ? 'Werkstatt' : 'Büro') : (an ? '2' : '1')) : b.name;
+        return aktion('bedienen', esc(name), b.id, `aria-pressed="${an}"`);
+      }).join('');
+      if (ui('.ta-schalter').innerHTML !== schalter) ui('.ta-schalter').innerHTML = schalter;
+      const eintraege = waehle.map((p, i) =>
+        `<option value="${p.id}">${esc(titel(p))}${p.entwurf ? '' : ' · Projekt ' + (i + 1)}</option>`).join('');
+      if (projektFeld.innerHTML !== eintraege) projektFeld.innerHTML = eintraege;
+      projektFeld.value = projekt.id;
+      const letzteIds: unknown = Store.getMeta(speicherZuletzt, []);
+      const letzte = Array.isArray(letzteIds) ? letzteIds.slice(0, 5).flatMap(id =>
+        projekte.filter(p => p.id === id && p.entwurf)) : [];
+      const zuletztHtml = letzte.length ? '<span>Zuletzt geöffnet</span>' + letzte.map(p =>
+        aktion('zuletzt', esc(titel(p)), esc(p.id), `aria-label="Projekt wieder öffnen: ${esc(titel(p))}"`)).join('') : '';
+      const zuletztElement = ui('.ta-zuletzt');
+      if (zuletztElement.innerHTML !== zuletztHtml) zuletztElement.innerHTML = zuletztHtml;
+      zuletztElement.hidden = !zuletztHtml;
+      wurzel.querySelector<HTMLInputElement>('#ta-temperatur')!.value = String(temperatur);
+      ui('output').textContent = temperatur + ' °C';
+      const versorgungsKnopf = ui('[data-aktion="versorgung"]');
+      versorgungsKnopf.textContent = versorgt ? 'Strom an' : 'Strom aus';
+      versorgungsKnopf.setAttribute('aria-label', versorgt ? 'Versorgung ausschalten' : 'Versorgung einschalten');
+      versorgungsKnopf.title = versorgungsKnopf.getAttribute('aria-label')!;
+      versorgungsKnopf.setAttribute('aria-pressed', String(versorgt));
+      const pauseKnopf = ui('[data-aktion="sim-pause"]');
+      pauseKnopf.textContent = pausiert ? 'Simulation fortsetzen' : 'Simulation pausieren';
+      pauseKnopf.setAttribute('aria-pressed', String(pausiert));
+      const tonKnopf = ui('[data-aktion="ton"]');
+      tonKnopf.textContent = ton ? 'Ton ausschalten' : 'Ton einschalten';
+      tonKnopf.setAttribute('aria-pressed', String(ton));
+      const status = modell.signale.map(({ id, name, art }) => {
+        const an = art === 'relais' ? relay(id) : istAn(id);
+        const text = art === 'relais' ? (an ? 'angezogen' : 'abgefallen') : art === 'lampe'
+          ? (an ? 'leuchtet' : 'aus') : art === 'motor' ? (an ? 'in Betrieb' : 'aus') : (an ? 'ertönt' : 'still');
+        return `<span class="${an ? 'aktiv' : ''}"><b>${esc(name)}</b> ${text}</span>`;
+      }).join('');
+      const schutzStatus = modell.schutzteile.map(t => {
+        const aus = schutz[t.id];
+        const name = esc(t.id + ' · ' + (modell.geraete[t.bmk] ?? t.bmk));
+        return aus ? `<span class="ta-schutz-aus"><b>${name}</b> ausgelöst · ${aus.art} ${wert(aus.ampere, 'A')}
+          ${aktion('schutz-reset', t.katalog === 'sicherung' ? t.id + ' ersetzen' : t.id + ' zurücksetzen', t.id)}</span>`
+          : `<span><b>${name}</b> bereit</span>`;
+      }).join('');
+      const signaleElement = ui('.ta-signale');
+      if (signaleElement.innerHTML !== status + schutzStatus) signaleElement.innerHTML = status + schutzStatus;
+      ui('[data-aktion="schaltfolge"]').setAttribute('aria-pressed', String(folgeSichtbar));
+      const folge = ui('.ta-schaltfolge');
+      folge.hidden = !folgeSichtbar;
+      const folgeHtml = `<h2>Schaltfolge</h2>${schaltfolge.length
+        ? '<ol>' + schaltfolge.map(e => '<li>' + e.map(esc).join(' → ') + '</li>').join('') + '</ol>'
+        : '<p>Betätige einen Schalter, um die Zustandsänderungen zu sehen.</p>'}`;
+      if (folge.innerHTML !== folgeHtml) folge.innerHTML = folgeHtml;
+      wurzel.querySelectorAll<HTMLElement>('[data-aktion="ansicht"]').forEach(e =>
+        e.setAttribute('aria-pressed', String(e.dataset.id === ansicht)));
+      ansichtFeld.value = ansicht;
+      for (const [selector, html] of Object.entries(werkzeuge())) {
+        const feld = ui(selector);
+        if (feld.innerHTML !== html) feld.innerHTML = html;
+      }
+      ui('.ta-arbeit').classList.toggle('ta-mit-inspektor', inspektorOffen);
+      paletteMalen();
+      flaecheMalen();
+      planstatusMalen();
+      anschlussVorschau(zielPin);
+      scroll.scrollLeft = scrollLinks;
+      scroll.scrollTop = scrollOben;
+      const legende = ui('.ta-legende');
+      const anweisung = anleitung();
+      const legendeHtml = (istGrafik() ? `<div class="ta-stromlegende" aria-label="Stromlegende">
+        <span><i class="ta-legende-strom"></i>Strom fliesst</span>
+        <span title="Spannung zum simulierten Bezugspunkt, ohne Aderstrom"><i class="ta-legende-potential"></i>Nur Spannung</span>
+        ${aktion('leiter-sichtbar', 'Aderkennzeichen', '', `class="ta-kennzeichen-knopf" aria-pressed="${beschriften}"`)}
+        ${aktion('adernummern', 'Adernummern', '', `class="ta-kennzeichen-knopf" aria-pressed="${adernummern}"`)}
+      </div>` : '') + (anweisung ? `<div>${esc(anweisung)}</div>` : '');
+      if (legende.innerHTML !== legendeHtml) legende.innerHTML = legendeHtml;
+      legende.hidden = !legendeHtml;
+      const seitenpanel = ui('.ta-inspektor');
+      seitenpanel.classList.toggle('ta-inspektor-offen', inspektorOffen);
+      const panelInhalt = inspektor();
+      if (seitenpanel.innerHTML !== panelInhalt) seitenpanel.innerHTML = panelInhalt;
+      const details = wurzel.querySelector<HTMLDetailsElement>('.ta-inspektor details');
+      if (details && warOffen) details.open = true;
+      ui('.ta-meldung').textContent = hinweis;
+      if (fokus?.aktion && aktiv && !aktiv.isConnected) {
+        const bereich = imBild ? scroll : wurzel;
+        const ersatz = Array.from(bereich.querySelectorAll<HTMLElement | SVGElement>('[data-aktion]'))
+          .find(el => el.dataset.aktion === fokus.aktion && el.dataset.id === fokus.id);
+        ersatz?.focus({ preventScroll: true });
+      }
+    }
+
+    const menues = Array.from(wurzel.querySelectorAll<HTMLDetailsElement>('[data-werkstattmenue]'));
+    const menueereignisse = new AbortController();
+    for (const menue of menues) menue.addEventListener('toggle', () => {
+      if (menue.open) for (const anderes of menues) if (anderes !== menue) anderes.open = false;
+    });
+    ansichtFeld.addEventListener('change', () => {
+      const sicht = ansichtFeld.value;
+      if (!Object.hasOwn(ansichten, sicht) || sicht === ansicht) return;
+      wurzel.querySelector<HTMLButtonElement>(`[data-aktion="ansicht"][data-id="${sicht}"]`)?.click();
+    });
+    document.addEventListener('pointerdown', e => {
+      if (!(e.target instanceof Node)) return;
+      for (const menue of menues) if (menue.open && !menue.contains(e.target)) menue.open = false;
+    }, { signal: menueereignisse.signal });
+    const abschnittZeigen = (name: '.ta-haupt' | '.ta-inspektor') => {
+      const abschnitt = ui(name);
+      abschnitt.focus({ preventScroll: true });
+      abschnitt.scrollIntoView({ block: 'start', behavior: 'instant' });
+    };
+
+    wurzel.addEventListener('click', (event) => {
+      if (!(event.target instanceof Element)) return;
+      if (event.target.closest('.ta-bild') && gruppenklickUnterdrueckt && event.detail !== 0) {
+        gruppenklickUnterdrueckt = false;
+        return;
+      }
+      const ziel = event.target.closest<HTMLElement | SVGElement>('[data-aktion]');
+      const id = ziel?.dataset.id ?? '';
+      if (ziel) for (const menue of menues) {
+        if (!menue.open) continue;
+        if (!menue.contains(ziel)) menue.open = false;
+        else if (!menue.matches('.ta-simmenue') || ['tonpegel', 'schaltfolge'].includes(ziel.dataset.aktion ?? '')) {
+          menue.open = false;
+          menue.querySelector('summary')?.focus({ preventScroll: true });
+        }
+      }
+      hinweis = '';
+      // Beim Auswählen wird das SVG neu gezeichnet. Der zweite Klick muss
+      // daher über die stabile Bauteil-ID und nicht das DOM-Element erkannt werden.
+      if (bearbeitbar() && !gruppenmodus && !panoramamodus && ziel?.matches('.ta-symbol, .ta-gehaeuse, .ta-ort')
+        && event.detail > 0 && id && !palettenTeil && !platzieren && !knotenEin && !zeichenwerkzeug) {
+        const alt = letzterSymbolklick;
+        if (alt?.id === id && event.timeStamp - alt.zeit < 450
+          && Math.hypot(event.clientX - alt.x, event.clientY - alt.y) <= 8) {
+          letzterSymbolklick = null;
+          const bmk = ziel.dataset.aktion === 'teil' ? modell.teile.find(t => t.id === id)?.bmk : id;
+          if (bmk) { kennzeichenDialog(bmk); return; }
+        }
+        letzterSymbolklick = { id, zeit: event.timeStamp, x: event.clientX, y: event.clientY };
+      } else letzterSymbolklick = null;
+      if ((lernBauteil || palettenTeil || zeichenwerkzeug || knickEinfuegen) && event.detail !== 0) {
+        const svg = event.target.closest<SVGSVGElement>('.ta-plan');
+        const punkt = svg && punktBei(svg, event);
+        if (punkt) {
+          if (lernBauteil) lernTeilEinsetzen(lernBauteil, punkt);
+          else if (palettenTeil) platzierePalettenTeil(palettenTeil, punkt);
+          else if (zeichenwerkzeug) zeichneMarke(punkt);
+          else knickSetzen(null, punkt);
+          aktualisieren();
+          return;
+        }
+      }
+      switch (ziel?.dataset.aktion) {
+        case 'zurueck': Elektrostart.oeffne(); return;
+        case 'eigen-neu': eigeneKopie(werkstatt.leer(Ids.long()), 'Leeres Projekt angelegt.'); break;
+        case 'zuletzt': {
+          const p = projekte.find(k => k.id === id);
+          if (p && !lernvorschau) { schalten(p); Store.setMeta(speicher + ':aufgabe', aufgabe); }
+          break;
+        }
+        case 'projekt-kopie': {
+          const front = Object.fromEntries(geraete().map(id => [id, geraetePosition(id)]));
+          eigeneKopie(werkstatt.kopie(Ids.long(), projekt, front), 'Eigene Kopie angelegt.');
+          break;
+        }
+        case 'projekt-name': projektName(); return;
+        case 'start-werkstatt': {
+          const bisher = Store.getMeta('startAnsicht', 'dokument');
+          if (bisher === 'elektro-werkstatt') Store.setMeta('startAnsicht', Store.getMeta('elektro:vorherigerStart', 'dokument'));
+          else {
+            Store.setMeta('elektro:vorherigerStart', bisher);
+            Store.setMeta('startAnsicht', 'elektro-werkstatt');
+          }
+          break;
+        }
+        case 'palette':
+          paletteOffen = !paletteOffen;
+          palettenTeil = null;
+          aktualisieren(false);
+          if (paletteOffen) ui('.ta-katalog-suche').focus({ preventScroll: true });
+          else ui('.ta-werkzeuge [data-aktion="palette"]').focus({ preventScroll: true });
+          return;
+        case 'palette-teil':
+          palettenTeil = palettenTeil === id ? null : id;
+          zeichenwerkzeug = linienStart = null;
+          platzieren = knotenEin = knickEinfuegen = false;
+          ersterPin = zweiterPin = offen = zielPin = null;
+          break;
+        case 'teil-neu': katalogDialog(); return;
+        case 'geraet-erstellen': eigenesGeraetDialog(); return;
+        case 'material': materialDialog(); return;
+        case 'beispiele':
+          dialog('Beispiel öffnen', `<label>Schaltung <select name="beispiel">${Object.entries(werkstatt.beispiele)
+            .map(([key, name]) => `<option value="${key}">${esc(name)}</option>`).join('')}</select></label>`,
+          'Beispiel als Projekt öffnen', daten => {
+            const beispiel = String(daten.get('beispiel') ?? '');
+            if (!werkstatt.istBeispiel(beispiel)) return 'Wähle eine Schaltung.';
+            eigeneKopie(werkstatt.beispiel(Ids.long(), beispiel), 'Beispiel als eigenes Projekt geöffnet.');
+            return undefined;
+          });
+          return;
+        case 'teil-bearbeiten': teilDialog(); return;
+        case 'kennzeichen': kennzeichenDialog(id); return;
+        case 'fehler-bearbeiten': fehlersucheDialog(); return;
+        case 'fehler-kopie': {
+          const kopie = werkstatt.diagnoseKopie(Ids.long(), projekt);
+          if (!kopie) { lauftext('Speichere zuerst eine Fehlersuche mit Musterverdrahtung.'); return; }
+          eigeneKopie(kopie, 'Fehlersuche als Lernkopie geöffnet.');
+          break;
+        }
+        case 'fehler-hinweis':
+          if (!werkstatt.fehlerAktiv(projekt)) return;
+          fehlerHinweis = fehlerHinweis ? null : id;
+          if (fehlerHinweis && !istGrafik()) perspektive('stromlauf');
+          break;
+        case 'kontakt-zeigen': {
+          const [a, b] = id.split('|');
+          if (!modell.istPin(a) || !modell.istPin(b)) return;
+          ersterPin = a;
+          zweiterPin = b;
+          modus = 'messen';
+          offen = a;
+          if (!istGrafik()) perspektive('stromlauf');
+          break;
+        }
+        case 'messung-protokoll': messungProtokollieren(); break;
+        case 'diagnose-abgeben': diagnoseAbgeben(); return;
+        case 'position': positionDialog(); return;
+        case 'raeume': raeumeDialog(); return;
+        case 'plan-zeichnen':
+          if (id === 'wand' || id === 'tuer' || id === 'mass' || id === 'schiene' || id === 'kanal' || id === 'kalibrierung' || id === 'messstrecke') waehleWerkzeug(id);
+          break;
+        case 'planmarke-entfernen': {
+          const e = projekt.entwurf;
+          const plan = e?.plan;
+          if (!e || !plan || !bearbeitbar()) return;
+          const geraeteansicht = ansicht === 'geraete';
+          const marken = plan.marken.filter(m => geraeteansicht === (m.art === 'schiene' || m.art === 'kanal'));
+          const namen = { wand: 'Wand', tuer: 'Tür', mass: 'Masslinie', schiene: 'Hutschiene', kanal: 'Kabelkanal' };
+          dialog('Zeichenelement entfernen', `<label>Element <select name="marke">${marken.map(m =>
+            `<option value="${m.id}">${namen[m.art]} · ${m.von.join(', ')} bis ${m.nach.join(', ')}</option>`).join('')}</select></label>`,
+          'Element entfernen', daten => {
+            schreiben({ ...e, plan: { ...plan, marken: plan.marken.filter(m => m.id !== daten.get('marke')) } });
+          });
+          return;
+        }
+        case 'pdf-entfernen': {
+          const e = projekt.entwurf;
+          if (e?.plan && bearbeitbar()) schreiben({ ...e, plan: { marken: e.plan.marken } });
+          break;
+        }
+        case 'pdf-hintergrund': pdfDialog(); return;
+        case 'plan-drucken':
+        case 'aufgabe-drucken':
+        case 'loesung-drucken': {
+          lauftext('Der Plan wird als PDF erstellt.');
+          const aktion = ziel?.dataset.aktion;
+          void druckPDF(aktion === 'aufgabe-drucken' ? 'aufgabe' : aktion === 'loesung-drucken' ? 'loesung' : 'plan')
+            .then(() => lauftext('Plan-PDF erstellt.'))
+            .catch(() => lauftext('Das Plan-PDF konnte nicht erstellt werden.'));
+          return;
+        }
+        case 'knick': knickDialog(Number(id)); return;
+        case 'knick-setzen':
+          knickEinfuegen = !knickEinfuegen;
+          knotenEin = platzieren = false;
+          zeichenwerkzeug = linienStart = null;
+          break;
+        case 'aufgabe-bearbeiten': auftragDialog(); return;
+        case 'lern-assistent': uebungsAssistent(); return;
+        case 'lern-vorschau': {
+          const kopie = werkstatt.lernkopie(Ids.long(), projekt);
+          if (!kopie) { lauftext('Speichere und prüfe zuerst die Musterlösung und Startverdrahtung.'); return; }
+          lernvorschau = projekt;
+          schalten(kopie);
+          perspektive('stromlauf');
+          hinweis = 'Vorschau aus Lernendensicht.';
+          break;
+        }
+        case 'lern-zurueck': {
+          const original = lernvorschau;
+          if (!original) return;
+          lernvorschau = null;
+          schalten(original);
+          hinweis = 'Zurück zur Musterlösung.';
+          break;
+        }
+        case 'lern-teil':
+          if (!werkstatt.fehlendeBauteile(projekt).includes(id)) return;
+          perspektive('stromlauf');
+          lernBauteil = lernBauteil === id ? null : id;
+          break;
+        case 'lern-hinweis':
+          if (!modell.istPin(id)) return;
+          perspektive('stromlauf');
+          lernMarkierung = id;
+          hinweis = 'Kontrolliere ' + modell.pinNamen(id) + '.';
+          break;
+        case 'prueffall-bearbeiten': auftragDialog(Number(id)); return;
+        case 'prueffall-neu': auftragDialog(werkstatt.faelleVon(projekt.entwurf?.auftrag).length); return;
+        case 'export': {
+          const name = titel(projekt).replace(/[^a-z0-9äöüéà -]/gi, '-').trim() || 'elektro-uebung';
+          const datei = new Blob([werkstatt.exportieren(projekt)], { type: 'application/json' });
+          if (datei.size > projektDateiLimit) { lauftext('Die Projektdatei ist grösser als 16 MB.'); return; }
+          const erweitert = typeof (globalThis as { RedionNativeDateien?: unknown }).RedionNativeDateien !== 'undefined';
+          void Austausch.laden(datei, name + (erweitert ? '.redion-elektro' : '.redion-elektro.json'))
+            .catch(() => lauftext('Die Projektdatei konnte nicht gespeichert werden.'));
+          return;
+        }
+        case 'aderetiketten-export': {
+          const feld = (text: string) => '"' + (/^[=+@\-\t\r]/.test(text) ? "'" : '') + text.replace(/"/g, '""') + '"';
+          const zeilen = projekt.adern.map(a => [a.id.slice(1), leiterVon(a) ?? '', modell.pinNamen(a.von),
+            a.nach ? modell.pinNamen(a.nach) : 'Offen'].map(feld).join(';'));
+          const csv = new Blob(['\uFEFFAdernummer;Leiter;Von;Nach\r\n', zeilen.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+          void Austausch.laden(csv, 'Aderetiketten.csv').catch(() => lauftext('Die Aderetiketten konnten nicht gespeichert werden.'));
+          return;
+        }
+        case 'import': importFeld.click(); return;
+        case 'muster-speichern':
+        case 'start-speichern': {
+          const e = projekt.entwurf;
+          if (!e || !bearbeitbar()) return;
+          const a = e.auftrag ?? { text: '' };
+          const muster = ziel?.dataset.aktion === 'muster-speichern';
+          const adern = structuredClone(projekt.adern);
+          const { fehlersuche, ...rest } = a;
+          const behalten = fehlersuche && (fehlersuche.adern || !muster || adern.some(k => k.id === fehlersuche.ader && k.nach));
+          schreiben({ ...e, auftrag: { ...rest, ...(behalten ? { fehlersuche } : {}),
+            ...(muster ? { muster: adern } : { start: adern }) } });
+          hinweis = muster ? 'Musterlösung gespeichert.' : 'Startverdrahtung gespeichert.';
+          break;
+        }
+        case 'muster-laden':
+        case 'start-laden': {
+          const auftrag = projekt.entwurf?.auftrag;
+          const adern = ziel?.dataset.aktion === 'muster-laden' ? auftrag?.muster : auftrag?.start;
+          if (!adern || !bearbeitbar()) return;
+          setzen({ ...projekt, adern: structuredClone(adern) });
+          ersterPin = zweiterPin = offen = markiert = null;
+          break;
+        }
+        case 'lernkopie': {
+          const kopie = werkstatt.lernkopie(Ids.long(), projekt);
+          if (!kopie) { lauftext('Die Musterlösung muss den eingestellten Soll-Zustand erfüllen.'); return; }
+          eigeneKopie(kopie, 'Lernkopie geöffnet. Ergänze die Verdrahtung und prüfe deine Lösung.');
+          break;
+        }
+        case 'loesung-pruefen':
+          pruefbericht = werkstatt.pruefen(projekt);
+          hinweis = pruefbericht.meldung;
+          break;
+        case 'teil-drehen': {
+          const e = projekt.entwurf;
+          const t = teilGewahlt();
+          if (!e || !t || !bearbeitbar()) return;
+          schreiben({ ...e, teile: e.teile.map(k => k.id === t.id ? { ...k, drehung: ((k.drehung ?? 0) + 90) % 360 } : k) });
+          break;
+        }
+        case 'teil-loeschen':
+        case 'knoten-loeschen': {
+          const knoten = ziel?.dataset.aktion === 'knoten-loeschen';
+          const bezeichnung = knoten ? id : teilGewahlt()?.id;
+          const neu = bezeichnung ? werkstatt.entfernen(projekt, bezeichnung, knoten) : null;
+          if (!neu) return;
+          setzen(neu);
+          ersterPin = zweiterPin = offen = markiert = null;
+          break;
+        }
+        case 'ader-loeschen': {
+          if (!projekt.entwurf || !markiert || werkstatt.fehlerAktiv(projekt)) return;
+          setzen({ ...projekt, adern: projekt.adern.filter(a => a.id !== markiert) });
+          markiert = offen = ersterPin = zweiterPin = null;
+          break;
+        }
+        case 'abzweig':
+          knotenEin = !knotenEin;
+          platzieren = false;
+          break;
+        case 'neu': {
+          if (id !== 'fertig' && id !== 'uebung' && id !== 'fehler') return;
+          if (!projekte.some(p => p.id === projekt.id)) speichern();
+          schalten(modell.fabrik(Ids.long(), id));
+          speichern();
+          break;
+        }
+        case 'ansicht': if (Object.hasOwn(ansichten, id)) perspektive(id as Ansicht); break;
+        case 'plan-auswahl-leeren': planAuswahlLeeren(); return;
+        case 'einpassen':
+          zoom.delete(ansicht);
+          sichtWiederherstellen = [0, 0];
+          if (ansicht === 'stromlauf') schaltAusschnitt = null;
+          if (eingepasst.has(ansicht)) eingepasst.delete(ansicht);
+          else eingepasst.add(ansicht);
+          break;
+        case 'zoom': bildZoom((zoom.get(ansicht) ?? 1) * (id === 'plus' ? 1.35 : 1 / 1.35)); return;
+        case 'pan':
+          panoramamodus = !panoramamodus;
+          gruppe.clear();
+          gruppenmodus = false;
+          break;
+        case 'gruppe':
+          gruppenmodus = !gruppenmodus;
+          gruppe.clear();
+          panoramamodus = false;
+          palettenTeil = null;
+          platzieren = knotenEin = knickEinfuegen = false;
+          zeichenwerkzeug = linienStart = ersterPin = zweiterPin = markiert = null;
+          break;
+        case 'gruppenaktion': gruppenAktion(id); break;
+        case 'vergleich': vergleich = vergleich ? null : ansicht === 'installation' ? 'stromlauf' : 'installation'; break;
+        case 'vergleich-geraet': if (modell.istGeraet(id)) geraetKlick(id); break;
+        case 'kontakt-sprung': {
+          perspektive('stromlauf');
+          gruppeZeigen(id);
+          aktualisieren(false);
+          const teil = wurzel.querySelector<SVGElement>(`.ta-bild [data-teil="${id}"]`);
+          teil?.scrollIntoView({ block: 'center', inline: 'center' });
+          teil?.focus({ preventScroll: true });
+          return;
+        }
+        case 'anschlussseite': anschlussseite = !anschlussseite; break;
+        case 'inspektor':
+          inspektorOffen = !inspektorOffen;
+          aktualisieren(false);
+          if (inspektorOffen) ui('.ta-inspektor').focus({ preventScroll: true });
+          else ui('[data-aktion="inspektor"]').focus({ preventScroll: true });
+          return;
+        case 'zum-plan':
+          inspektorOffen = false;
+          aktualisieren(false);
+          abschnittZeigen('.ta-haupt');
+          return;
+        case 'geraet': if (modell.istGeraet(id)) geraetKlick(id); break;
+        case 'teil': {
+          const t = modell.teile.find(t => t.id === id);
+          if (!gruppenmodus || !t) { gruppeZeigen(id); break; }
+          if (gruppe.has(t.bmk)) gruppe.delete(t.bmk);
+          else gruppe.add(t.bmk);
+          break;
+        }
+        case 'pin': pinKlick(id); break;
+        case 'ader-kennzeichen': aderKennzeichenDialog(id); return;
+        case 'leiter-sichtbar': beschriften = !beschriften; break;
+        case 'adernummern': adernummern = !adernummern; break;
+        case 'leiter-filter': leiterFilter = werkstatt.istKennzeichen(id) ? id : null; markiert = null; break;
+        case 'ader': {
+          const a = projekt.adern.find(k => k.id === id);
+          if (!a) return;
+          if (knotenEin && a.nach && ansicht === 'stromlauf') {
+            const svg = ziel?.closest<SVGSVGElement>('svg');
+            const p = svg && punktBei(svg, event);
+            if (p) abzweigSetzen(p, a.id);
+            break;
+          }
+          markiert = id;
+          const t = modell.pinTeile.get(a.von);
+          auswahl = t?.bmk ?? null;
+          teilAuswahl = t?.id ?? null;
+          offen = null;
+          if (!werkstatt.fehlerAktiv(projekt)) modus = 'verdrahten';
+          ersterPin = zweiterPin = null;
+          break;
+        }
+        case 'abziehen': {
+          if (werkstatt.fehlerAktiv(projekt)) return;
+          const a = gespeicherteAder();
+          if (!a?.nach) return;
+          setzen({ ...projekt, adern: projekt.adern.map(k => k === a ? { ...k, ziel: modell.vorlagenZiel(a) ?? a.nach!, nach: null, abgezogen: true } : k) });
+          offen = a.ziel;
+          ersterPin = null;
+          break;
+        }
+        case 'anschliessen': {
+          if (werkstatt.fehlerAktiv(projekt)) return;
+          const a = gespeicherteAder();
+          if (!a) return;
+          offen = a.ziel;
+          ersterPin = null;
+          if (!istGrafik() && ansicht !== 'verdrahtung') perspektive('stromlauf');
+          break;
+        }
+        case 'pruefe': {
+          const a = projekt.adern.find(k => k.id === id);
+          if (!a) return;
+          offen = a.nach ? modell.vorlagenZiel(a) ?? a.ziel : a.ziel;
+          markiert = id;
+          ersterPin = zweiterPin = null;
+          modus = 'verdrahten';
+          auswahl = modell.pinTeile.get(offen)?.bmk ?? null;
+          if (!istGrafik()) perspektive('stromlauf');
+          break;
+        }
+        case 'undo':
+        case 'redo': {
+          const zurueck = ziel?.dataset.aktion === 'undo';
+          const alt = (zurueck ? rueck : vor).pop();
+          if (!alt) return;
+          (zurueck ? vor : rueck).push(projekt);
+          standWechseln(alt);
+          ersterPin = zweiterPin = offen = markiert = null;
+          break;
+        }
+        case 'schutz-reset':
+          if (Object.hasOwn(schutz, id)) delete schutz[id];
+          break;
+        case 'versorgung':
+          versorgt = !versorgt;
+          letzterTakt = performance.now();
+          break;
+        case 'strommesser': {
+          const a = gespeicherteAder();
+          if (!a?.nach || !bearbeitbar()) return;
+          const [x, y] = modell.pinKoordinaten(a.von);
+          const [u, v] = modell.pinKoordinaten(a.nach);
+          const neu = werkstatt.amperemeterEinsetzen(projekt, a, [
+            Math.max(70, Math.min(750, (x + u) / 2)), Math.max(90, Math.min(400, (y + v) / 2))]);
+          if (!neu) return;
+          setzen(neu);
+          gruppeZeigen(neu.entwurf!.teile.at(-1)!.id);
+          hinweis = 'Amperemeter in Reihe eingesetzt.';
+          break;
+        }
+        case 'messpaar': {
+          const [a, b] = id.split('|');
+          if (!modell.istPin(a) || !modell.istPin(b)) return;
+          modus = 'messen';
+          ersterPin = a;
+          zweiterPin = b;
+          messspitze = null;
+          offen = null;
+          break;
+        }
+        case 'messspitze':
+          messspitze = id === messspitze ? null : id === 'rot' ? 'rot' : 'schwarz';
+          break;
+        case 'messverlauf':
+          messprotokollOffen = !messprotokollOffen;
+          break;
+        case 'messung-merken': {
+          if (!ersterPin || !zweiterPin || ersterPin === zweiterPin || modus === 'verdrahten' || (modus === 'durchgang' && versorgt)) return;
+          if (werkstatt.fehlerAktiv(projekt)) {
+            messungProtokollieren();
+            messprotokollOffen = true;
+            break;
+          }
+          const messwert = modus === 'messen' ? modell.spannung(projekt, ergebnis, ersterPin, zweiterPin)
+            : modell.durchgang(projekt, ergebnis, ersterPin, zweiterPin);
+          if (messwert === null) { hinweis = 'Der Messwert ist nicht bestimmbar.'; break; }
+          const messung = { art: modus, von: ersterPin, nach: zweiterPin, wert: messwert };
+          setzen({ ...projekt, messungen: [...(projekt.messungen ?? []).slice(-49), messung] });
+          messprotokollOffen = true;
+          hinweis = 'Messung gespeichert.';
+          break;
+        }
+        case 'messung-zeigen': {
+          const m = protokollEintraege()[Number(id)];
+          if (!m || !modell.istPin(m.von) || !modell.istPin(m.nach)) return;
+          modus = m.art;
+          ersterPin = m.von;
+          zweiterPin = m.nach;
+          messspitze = null;
+          if (!istGrafik()) perspektive('stromlauf');
+          break;
+        }
+        case 'modus':
+          modus = id === 'messen' || id === 'durchgang' ? id : 'verdrahten';
+          ersterPin = zweiterPin = offen = markiert = null;
+          messspitze = null;
+          break;
+        case 'platzieren': platzieren = !platzieren; knotenEin = false; break;
+        case 'kabel': weg = weg ? null : { von: null, punkte: [] }; break;
+        case 'kabel-typ': {
+          const index = Number(id), kabel = projekt.kabel[index];
+          if (!kabel || !bearbeitbar()) return;
+          dialog('Kabeltyp bearbeiten', `<label>Kabeltyp <input name="typ" maxlength="45"
+            placeholder="z. B. 3 × 1,5 mm²" value="${esc(kabel.typ ?? '')}"></label>`, 'Kabeltyp speichern', daten => {
+            const typ = String(daten.get('typ') ?? '').trim();
+            const { typ: _vorher, ...weg } = kabel;
+            setzen({ ...projekt, kabel: projekt.kabel.map((k, i) => i === index ? { ...weg, ...(typ ? { typ } : {}) } : k) });
+          });
+          return;
+        }
+        case 'kabel-adern': {
+          const index = Number(id), kabel = projekt.kabel[index];
+          if (!kabel || !bearbeitbar()) return;
+          const vorher = new Set(kabelAdern(kabel).map(a => a.id));
+          dialog('Adern zum Kabelweg ' + kabel.von + ' → ' + kabel.nach,
+            `<div class="ta-kabel-aderwahl">${projekt.adern.map(a => `<label>
+              <input type="checkbox" name="ader" value="${a.id}"${vorher.has(a.id) ? ' checked' : ''}> ${esc(aderName(a))}
+            </label>`).join('')}</div>`, 'Zuordnung speichern', daten => {
+              const adern = daten.getAll('ader');
+              setzen({ ...projekt, kabel: projekt.kabel.map((k, i) => i === index
+                ? { ...k, adern: projekt.adern.filter(a => adern.includes(a.id)).map(a => a.id) } : k) });
+            });
+          return;
+        }
+        case 'kabel-loeschen':
+          setzen({ ...projekt, kabel: projekt.kabel.filter((_k, i) => i !== Number(id)) });
+          break;
+        case 'warm': temperatur = 65; break;
+        case 'kalt': temperatur = 20; break;
+        case 'bedienen': bedienen(id); return;
+        case 'sim-pause':
+          pausiert = !pausiert;
+          letzterTakt = performance.now();
+          break;
+        case 'schaltfolge':
+          folgeSichtbar = !folgeSichtbar;
+          aktualisieren(false);
+          if (folgeSichtbar) ui('.ta-schaltfolge').scrollIntoView({ block: 'nearest' });
+          return;
+        case 'sim-schritt':
+          pausiert = true;
+          letzterTakt = performance.now();
+          neuRechnen(1);
+          aktualisieren(false);
+          return;
+        case 'zeit':
+          neuRechnen(30);
+          aktualisieren(false);
+          return;
+        case 'tonpegel': tonDialog(); return;
+        case 'ton': {
+          if (ton) { ton = false; audio.stopp(); aktualisieren(false); return; }
+          void audio.start().then(() => {
+            if (!wurzel.isConnected) { audio.schliessen(); return; }
+            ton = true;
+            tonAktualisieren();
+            aktualisieren(false);
+          }).catch(() => {
+            hinweis = 'Ton ist in dieser Umgebung nicht verfügbar.';
+            if (wurzel.isConnected) aktualisieren(false);
+          });
+          return;
+        }
+        default: {
+          const svg = event.target.closest<SVGSVGElement>('.ta-plan');
+          if (!svg || (!zeichenwerkzeug && !knickEinfuegen && !knotenEin && !(platzieren && auswahl) && !(ansicht === 'installation' && weg?.von))) return;
+          const p = punktBei(svg, event);
+          if (!p) return;
+          if (zeichenwerkzeug) zeichneMarke(p);
+          else if (knickEinfuegen) knickSetzen(null, p);
+          else if (knotenEin && ansicht === 'stromlauf') abzweigSetzen(p, null);
+          else if (platzieren && auswahl) positionSetzen(p);
+          else if (weg) weg.punkte.push(p);
+        }
+      }
+      aktualisieren();
+    });
+    const zeichenflaeche = ui('.ta-bild');
+    let pan: { id: number; x: number; y: number; links: number; oben: number } | null = null;
+    let pinch: { abstand: number; faktor: number } | null = null;
+    zeichenflaeche.addEventListener('scroll', miniAusschnitt);
+    zeichenflaeche.addEventListener('wheel', e => {
+      if (!(e.ctrlKey || e.metaKey) || ansicht === 'verdrahtung') return;
+      e.preventDefault();
+      bildZoom((zoom.get(ansicht) ?? 1) * Math.exp(-e.deltaY * .003), e.clientX, e.clientY);
+    }, { passive: false });
+    const zweiFinger = (event: TouchEvent) => {
+      const a = event.touches.item(0), b = event.touches.item(1);
+      return a && b ? { abstand: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
+        x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 } : null;
+    };
+    zeichenflaeche.addEventListener('touchstart', e => {
+      const mitte = zweiFinger(e);
+      if (!mitte || ansicht === 'verdrahtung') return;
+      e.preventDefault();
+      if (zieh) {
+        projekt = zieh.basis;
+        modell = werkstatt.fuerProjekt(projekt);
+        zieh = null;
+        ausrichtung = {};
+        flaecheMalen();
+      }
+      scrollGeste = null;
+      gruppengeste = null;
+      pan = null;
+      pinch = { abstand: mitte.abstand, faktor: zoom.get(ansicht) ?? 1 };
+    }, { passive: false });
+    zeichenflaeche.addEventListener('touchmove', e => {
+      const mitte = zweiFinger(e);
+      if (!mitte || !pinch) return;
+      e.preventDefault();
+      bildZoom(pinch.faktor * mitte.abstand / pinch.abstand, mitte.x, mitte.y);
+    }, { passive: false });
+    for (const name of ['touchend', 'touchcancel']) zeichenflaeche.addEventListener(name, () => { pinch = null; });
+    zeichenflaeche.addEventListener('pointerdown', e => {
+      if (e.button !== 1 && (!panoramamodus || e.button !== 0)) return;
+      e.preventDefault();
+      pan = { id: e.pointerId, x: e.clientX, y: e.clientY, links: zeichenflaeche.scrollLeft, oben: zeichenflaeche.scrollTop };
+      zeichenflaeche.setPointerCapture(e.pointerId);
+    });
+    zeichenflaeche.addEventListener('pointermove', e => {
+      if (pan?.id === e.pointerId) {
+        zeichenflaeche.scrollTo(pan.links + pan.x - e.clientX, pan.oben + pan.y - e.clientY);
+        gruppenklickUnterdrueckt = true;
+      }
+    });
+    for (const name of ['pointerup', 'pointercancel'] as const) zeichenflaeche.addEventListener(name, () => { pan = null; });
+    for (const name of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const) {
+      zeichenflaeche.addEventListener(name, e => { if (!pinch) gruppenZeiger(e); });
+    }
+    ui('.ta-mini').addEventListener('click', e => {
+      const r = ui('.ta-mini').getBoundingClientRect();
+      const x = e.detail ? (e.clientX - r.left) / r.width : .5;
+      const y = e.detail ? (e.clientY - r.top) / r.height : .5;
+      zeichenflaeche.scrollTo(x * zeichenflaeche.scrollWidth - zeichenflaeche.clientWidth / 2,
+        y * zeichenflaeche.scrollHeight - zeichenflaeche.clientHeight / 2);
+    });
+    wurzel.querySelector<HTMLSelectElement>('[data-feld="vergleich"]')!.addEventListener('change', e => {
+      const sicht = (e.target as HTMLSelectElement).value;
+      if (Object.hasOwn(ansichten, sicht) && sicht !== ansicht) {
+        vergleich = sicht as Ansicht;
+        vergleichMalen();
+      }
+    });
+    ui('.ta-katalog-suche').addEventListener('input', paletteMalen);
+    ui('.ta-katalog-liste').addEventListener('dragstart', e => {
+      const b = (e.target as Element).closest<HTMLButtonElement>('button[data-aktion="palette-teil"]');
+      if (!b?.dataset.id || !e.dataTransfer) return;
+      e.dataTransfer.setData('application/x-redion-bauteil', b.dataset.id);
+      e.dataTransfer.effectAllowed = 'copy';
+    });
+    zeichenflaeche.addEventListener('dragover', e => {
+      if (paletteOffen && bearbeitbar() && ansicht === 'stromlauf'
+        && e.dataTransfer?.types.includes('application/x-redion-bauteil')) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+      }
+    });
+    zeichenflaeche.addEventListener('drop', e => {
+      const art = e.dataTransfer?.getData('application/x-redion-bauteil');
+      const svg = (e.target as Element).closest<SVGSVGElement>('.ta-plan');
+      if (!art || !svg || !paletteOffen || !bearbeitbar() || ansicht !== 'stromlauf') return;
+      e.preventDefault();
+      const punkt = punktBei(svg, e);
+      if (punkt) { platzierePalettenTeil(art, punkt); aktualisieren(); }
+    });
+    zeichenflaeche.addEventListener('pointermove', e => {
+      const pin = (e.target as Element).closest<SVGElement>('.ta-anschlussziel')?.dataset.id ?? null;
+      if (pin !== zielPin) { zielPin = pin; anschlussVorschau(pin); }
+    });
+    zeichenflaeche.addEventListener('pointerleave', () => {
+      zielPin = null;
+      anschlussVorschau(null);
+    });
+    zeichenflaeche.addEventListener('pointerdown', ziehStarten);
+    zeichenflaeche.addEventListener('pointermove', ziehBewegen);
+    zeichenflaeche.addEventListener('pointerup', ziehBeenden);
+    zeichenflaeche.addEventListener('pointercancel', ziehBeenden);
+    wurzel.addEventListener('keydown', e => {
+      const offenesMenue = e.key === 'Escape' ? menues.find(menue => menue.open) : undefined;
+      if (offenesMenue) {
+        e.preventDefault();
+        e.stopPropagation();
+        offenesMenue.open = false;
+        offenesMenue.querySelector('summary')?.focus({ preventScroll: true });
+        return;
+      }
+      if (e.key === 'Escape' && (palettenTeil || lernBauteil || gruppenmodus || inspektorOffen)) {
+        palettenTeil = lernBauteil = null;
+        gruppenmodus = false;
+        gruppe.clear();
+        inspektorOffen = false;
+        aktualisieren(false);
+        e.preventDefault();
+        return;
+      }
+      if (e.key === 'Escape' && !ui('.ta-planstatus').hidden && (markiert || ersterPin || fokusAdern.size)
+        && !(e.target instanceof Element && e.target.closest('dialog'))) {
+        planAuswahlLeeren();
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      if (e.target instanceof HTMLButtonElement && e.target.dataset.aktion === 'ansicht'
+        && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+        const knoepfe = Array.from(wurzel.querySelectorAll<HTMLButtonElement>('[data-aktion="ansicht"]'));
+        const i = knoepfe.indexOf(e.target);
+        const ziel = e.key === 'Home' ? 0 : e.key === 'End' ? knoepfe.length - 1
+          : (i + knoepfe.length + (e.key === 'ArrowLeft' ? -1 : 1)) % knoepfe.length;
+        e.preventDefault();
+        knoepfe[ziel]?.focus();
+        knoepfe[ziel]?.click();
+        return;
+      }
+      if (!(e.target instanceof SVGElement) || !e.target.matches('[data-aktion]') || ![' ', 'Enter'].includes(e.key)) return;
+      e.preventDefault();
+      if (!e.repeat) e.target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    wurzel.querySelector<HTMLInputElement>('#ta-temperatur')!.addEventListener('input', e => {
+      temperatur = Number((e.target as HTMLInputElement).value);
+      aktualisieren();
+    });
+    aufgabenFeld.addEventListener('change', () => {
+      const code = aufgabenFeld.value;
+      if (!werkstatt.istModus(code) || aufgabe === code) return;
+      if (!projekte.some(p => p.id === projekt.id)) speichern();
+      schalten(letztesProjekt(code) ?? neuesProjekt(code));
+      Store.setMeta(speicher + ':aufgabe', code);
+      aktualisieren();
+    });
+    importFeld.addEventListener('change', async () => {
+      const datei = importFeld.files?.[0];
+      importFeld.value = '';
+      if (!datei) return;
+      try {
+        const importiert = await leseProjektDatei(datei);
+        if (!wurzel.isConnected) return;
+        eigeneKopie(importiert, 'Projekt als neue Kopie importiert.');
+        aktualisieren();
+      } catch (e) {
+        if (wurzel.isConnected) lauftext(e instanceof Error ? e.message : 'Die Projektdatei konnte nicht gelesen werden.');
+      }
+    });
+    projektFeld.addEventListener('change', () => {
+      const p = projekte.find(k => k.id === projektFeld.value);
+      if (p) { schalten(p); aktualisieren(); }
+    });
+    const takt = window.setInterval(() => {
+      const jetzt = performance.now();
+      const delta = (jetzt - letzterTakt) / 1000;
+      letzterTakt = jetzt;
+      if (pausiert || zieh?.bewegt || !modell.zeitAngaben.some(([id]) => modell.zeitLaeuft(id, ergebnis, uhren))) return;
+      const zuvor = modell.zeitAngaben.map(([id]) => Math.floor(uhren[id] ?? 0)).join(',');
+      neuRechnen(delta);
+      if (modell.zeitAngaben.map(([id]) => Math.floor(uhren[id] ?? 0)).join(',') !== zuvor) aktualisieren(false);
+    }, 250);
+    const beobachter = new MutationObserver(() => {
+      if (wurzel.isConnected) return;
+      beobachter.disconnect();
+      menueereignisse.abort();
+      window.clearInterval(takt);
+      simulationStoppen();
+      audio.schliessen();
+    });
+    beobachter.observe(document.body, { childList: true, subtree: true });
+    if (eingang) {
+      speichern();
+      Store.setMeta(speicher + ':aufgabe', aufgabe);
+      hinweis = 'Projekt als neue Kopie importiert.';
+    }
+    zuletztMerken(projekt);
+    aktualisieren(false);
+  }
+
+  function oeffne(aufgabe?: Aufgabe, importiert?: Projekt) {
+    Seitenleiste.reiter('elektro');
+    App.zeigeSonder('Elektro-Werkstatt', (wrap: HTMLElement) => {
+      const eingang = importiert;
+      importiert = undefined;
+      zeichnen(wrap, aufgabe, eingang);
+    });
+  }
+  async function importDatei(datei: File): Promise<void> {
+    const projekt = await leseProjektDatei(datei);
+    oeffne(werkstatt.aufgabeVon(projekt), projekt);
+  }
+  function schaltplanUebernehmen(plan: ReturnType<typeof Schaltplan.lesen>) {
+    oeffne('eigen', werkstatt.ausSchaltplan(Ids.long(), plan));
+  }
+  if (typeof Register !== 'undefined')
+    Register.befehle?.melde({ titel: 'Elektro-Werkstatt', gruppe: 'Elektro', tun: () => oeffne() });
+  return { oeffne, importDatei, istProjektDatei, schaltplanUebernehmen };
+})();

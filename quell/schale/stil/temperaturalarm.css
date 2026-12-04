@@ -1,0 +1,548 @@
+.ta-labor {
+  --ta-flow: #128261;
+  --ta-flow-bright: #36d4a5;
+  --ta-potential: #ad7400;
+  --ta-blue: var(--accent-text, #2763aa);
+  --ta-line: var(--line, #ccd4df);
+  --ta-dim: var(--text-dim, #536175);
+  --ta-flaeche: var(--bg-subtle, var(--bg-hover, #f1f4f8));
+  --ta-ende: #d46145;
+  --ta-inset: clamp(12px, 2.3vw, 30px);
+  container: ta-labor / inline-size;
+  color: var(--text);
+  max-width: 1370px;
+  padding: var(--ta-inset);
+  margin-inline: auto;
+}
+:root[data-theme="dark"] .ta-labor { --ta-potential: #e1b24d; }
+.ta-labor button, .ta-labor select, .ta-projektmenue summary {
+  appearance: none;
+  min-height: 40px;
+  padding: 7px 12px;
+  background: var(--bg, #fff);
+  color: var(--text);
+  border: 1px solid var(--ta-line);
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+}
+.ta-labor button:hover, .ta-projektmenue summary:hover, .ta-labor button[aria-pressed="true"] {
+  border-color: var(--ta-blue);
+  color: var(--ta-blue);
+}
+.ta-labor button[aria-pressed="true"] { background: color-mix(in srgb, var(--ta-blue) 11%, var(--bg)); }
+.ta-labor button:disabled { opacity: .55; cursor: default; }
+.ta-labor :focus-visible { outline: 2px solid var(--ta-blue); outline-offset: 3px; }
+.ta-reihe, .ta-bauteile, .ta-signale, .ta-simulation { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.ta-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 10px;
+}
+.ta-identitaet { flex: 1 1 320px; min-width: 0; }
+.ta-projekttitel { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ta-header h1 { margin: 0; font-size: clamp(1.27rem, 2.2vw, 1.75rem); line-height: 1.14; overflow-wrap: anywhere; }
+.ta-header p, .ta-inspektor p { margin: 0; color: var(--ta-dim); }
+.ta-header .ta-beschreibung:not(:empty) { margin-block: 5px; font-size: .9rem; }
+.ta-header .ta-beschreibung:empty { display: none; }
+.ta-labor button.ta-zurueck {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  width: 36px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ta-dim);
+}
+.ta-labor button.ta-zurueck:hover { color: var(--ta-blue); background: var(--ta-flaeche); }
+.ta-kopfaktionen, .ta-werkzeugoptionen { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.ta-kopfaktionen { position: relative; z-index: 7; }
+.ta-labor details[data-werkstattmenue] { position: relative; }
+.ta-labor details[data-werkstattmenue] summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 11px;
+  border: 1px solid var(--ta-line);
+  border-radius: 8px;
+  list-style: none;
+  white-space: nowrap;
+  background: var(--bg);
+  cursor: pointer;
+  font-size: .88rem;
+}
+.ta-labor details[data-werkstattmenue] summary::-webkit-details-marker { display: none; }
+.ta-labor details[data-werkstattmenue] summary::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-bottom: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+.ta-labor details[data-werkstattmenue][open] summary { border-color: var(--ta-blue); }
+.ta-labor .ta-stromknopf { font-size: .88rem; min-height: 38px; white-space: nowrap; }
+.ta-stromknopf::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 6px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.ta-labor .ta-stromknopf[aria-pressed="true"] { color: var(--text); border-color: var(--ta-flow); background: color-mix(in srgb, var(--ta-flow) 13%, var(--bg)); }
+.ta-labor .ta-stromknopf[aria-pressed="true"]::before { background: var(--ta-flow); }
+.ta-header-aktionen button, .ta-werkzeuge button, .ta-sprung {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.ta-labor button.ta-hauptaktion {
+  border-color: color-mix(in srgb, var(--ta-blue) 58%, var(--ta-line));
+  color: var(--ta-blue);
+  background: color-mix(in srgb, var(--ta-blue) 13%, var(--bg));
+  font-weight: 670;
+}
+.ta-labor button.ta-hauptaktion:hover { background: color-mix(in srgb, var(--ta-blue) 20%, var(--bg)); }
+.ta-menuefeld {
+  position: absolute;
+  z-index: 8;
+  inset-inline-end: 0;
+  inset-block-start: calc(100% + 5px);
+  display: grid;
+  gap: 8px;
+  width: min(355px, 84vw);
+  max-height: min(60dvh, 520px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px;
+  background: var(--bg, #fff);
+  border: 1px solid var(--ta-line);
+  border-radius: 11px;
+  box-shadow: 0 10px 28px #0005;
+}
+.ta-projektzeile { display: grid; gap: 6px; }
+.ta-projektfeld { display: grid; min-width: 0; gap: 4px; color: var(--ta-dim); font-size: .85rem; }
+.ta-projekte select { min-width: 0; width: 100%; appearance: auto; font-size: .92rem; }
+.ta-datei { display: grid; }
+.ta-labor .ta-datei button { border-color: transparent; text-align: start; }
+.ta-labor .ta-datei button:hover { background: var(--ta-flaeche); }
+.ta-zuletzt { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.ta-zuletzt span { color: var(--ta-dim); font-size: .85rem; }
+.ta-zuletzt button { text-align: start; font-size: .85rem; }
+.ta-assistent-auswahl { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px 12px; }
+.ta-assistent-auswahl h3 { margin: 4px 0; font-size: .9rem; }
+.ta-assistent-auswahl label { margin: 4px 0; }
+.ta-reihe > span { color: var(--ta-dim); font-size: .84rem; }
+.ta-temp { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; }
+.ta-temp output { font-variant-numeric: tabular-nums; font-weight: 650; }
+.ta-temp input, .ta-temp small { grid-column: 1 / -1; }
+.ta-temp input { width: 100%; margin: 0; accent-color: var(--ta-blue); }
+.ta-temp small { color: var(--ta-dim); }
+.ta-signale { padding: 0 10px 8px; gap: 5px; }
+.ta-signale:empty { display: none; }
+.ta-signale span { padding: 3px 7px; border: 1px solid var(--ta-line); border-radius: 5px; font-size: .8rem; }
+.ta-signale span.aktiv { border-color: var(--ta-flow); }
+.ta-schaltfolge { padding: 8px 12px 14px; border-block-start: 1px solid var(--ta-line); font-size: .86rem; }
+.ta-schaltfolge h2 { margin: 0; font-size: .95rem; }
+.ta-schaltfolge :is(ol,p) { margin-block: 6px 0; }
+.ta-schaltfolge li + li { margin-block-start: 5px; }
+.ta-ansichtsbereich { position: sticky; top: 0; z-index: 4; padding-block: 2px 7px; background: var(--bg); }
+.ta-ansichtwahl { display: none; }
+.ta-ansichten {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid var(--ta-line);
+  border-radius: 11px;
+  background: var(--ta-flaeche);
+}
+.ta-labor .ta-ansichten button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 6px;
+  background: transparent;
+  border-color: transparent;
+  font-size: clamp(.77rem, 1.18vw, .95rem);
+  overflow-wrap: anywhere;
+}
+.ta-ansichten svg, .ta-werkzeuge svg, .ta-header svg, .ta-projektmenue svg { flex: none; }
+.ta-labor .ta-ansichten button[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--ta-blue) 49%, var(--ta-line));
+  background: var(--bg);
+  color: var(--ta-blue);
+  box-shadow: inset 0 -2px var(--ta-blue);
+  font-weight: 680;
+}
+.ta-labor .ta-ansichten button:hover { border-color: var(--ta-line); }
+.ta-labor .ta-ansichten button[aria-pressed="true"]:hover { border-color: var(--ta-blue); }
+.ta-arbeit { display: grid; align-items: start; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+@container ta-labor (min-width: 821px) {
+  .ta-arbeit.ta-mit-inspektor { grid-template-columns: minmax(0, 1fr) minmax(215px, .29fr); }
+}
+.ta-katalog {
+  position: sticky;
+  top: 63px;
+  align-self: start;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--ta-line);
+  border-radius: 10px;
+  background: var(--bg-card, var(--bg));
+}
+.ta-katalog-kopf { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
+.ta-katalog h2 { margin: 0; font-size: .9rem; }
+.ta-katalog-suche {
+  display: block;
+  width: 100%;
+  margin-block: 7px;
+  padding: 8px;
+  border: 1px solid var(--ta-line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+}
+.ta-katalog-liste { display: grid; gap: 4px; overflow: auto; max-height: min(55vh, 495px); }
+.ta-labor .ta-katalog-liste button { display: flex; align-items: center; gap: 7px; text-align: start; padding: 6px 7px; }
+.ta-katalog-liste button[draggable="true"] { cursor: grab; }
+.ta-katalog-liste b { flex: 0 0 2rem; color: var(--ta-blue); text-align: center; }
+.ta-katalog-liste span { overflow-wrap: anywhere; font-size: .83rem; }
+.ta-katalog-liste p { color: var(--ta-dim); font-size: .84rem; }
+@container ta-labor (min-width: 970px) {
+  .ta-arbeit.ta-mit-katalog { grid-template-columns: minmax(174px, .24fr) minmax(0, 1fr); }
+  .ta-arbeit.ta-mit-katalog.ta-mit-inspektor { grid-template-columns: minmax(174px, .24fr) minmax(0, 1fr) minmax(206px, .29fr); }
+  .ta-mit-katalog:not(.ta-mit-inspektor) .ta-inspektor { grid-column: 2; }
+}
+@container ta-labor (max-width: 969px) {
+  .ta-katalog { position: static; grid-column: 1 / -1; scroll-margin-block-start: 145px; }
+  .ta-katalog-liste { grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); max-height: 170px; }
+}
+.ta-haupt, .ta-inspektor { min-width: 0; border: 1px solid var(--ta-line); border-radius: 10px; background: var(--bg); }
+.ta-werkzeuge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 10px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--ta-line);
+  background: var(--bg-card, var(--bg));
+  border-radius: 10px 10px 0 0;
+}
+.ta-werkzeuggruppe, .ta-verlauf { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.ta-werkzeugoptionen { position: relative; z-index: 5; margin-inline-start: auto; }
+.ta-weitere-werkzeuge { width: min(320px, 84vw); }
+.ta-menuegruppe { display: flex; flex-wrap: wrap; gap: 5px; }
+.ta-menuegruppe:empty { display: none; }
+.ta-menuegruppe + .ta-menuegruppe { border-top: 1px solid var(--ta-line); padding-top: 7px; }
+.ta-gruppenleiste { flex-basis: 100%; }
+.ta-gruppenleiste:empty { display: none; }
+.ta-werkzeuge button { font-size: .84rem; padding-inline: 9px; }
+.ta-labor .ta-einpassen { min-width: 40px; padding: 6px 9px; }
+.ta-labor .ta-menuegruppe button:is([data-aktion="undo"], [data-aktion="redo"]) { width: 40px; padding: 0; }
+.ta-planstatus {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 55px;
+  padding: 5px 9px 5px 11px;
+  border-block-end: 1px solid var(--ta-line);
+  background: var(--bg);
+}
+.ta-planmeldung { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.ta-planmeldung b, .ta-planmeldung span { display: block; font-size: .82rem; overflow-wrap: anywhere; }
+.ta-planmeldung span { color: var(--ta-dim); }
+.ta-planmeldung strong { flex: none; max-width: 48%; color: var(--ta-blue); font-size: 1.13rem; font-variant-numeric: tabular-nums; }
+.ta-planmeldung .ta-stromwert { color: var(--ta-flow); }
+:root[data-theme="dark"] .ta-planmeldung .ta-stromwert { color: var(--ta-flow-bright); }
+.ta-planmeldung strong:empty { display: none; }
+.ta-messgeraet { display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 10px; border-block-end: 1px solid var(--ta-line); }
+.ta-labor .ta-messgeraet button { font-size: .82rem; padding-inline: 8px; }
+.ta-messgeraet [data-id="rot"] { border-color: #da5852; }
+.ta-messgeraet [data-id="schwarz"] { border-color: var(--ta-dim); }
+.ta-messgeraet [aria-pressed="true"] { box-shadow: inset 0 -2px currentColor; }
+.ta-messverlauf { padding: 8px 12px; border-block-end: 1px solid var(--ta-line); }
+.ta-messverlauf h2 { font-size: .9rem; margin: 0; }
+.ta-messverlauf ol { display: grid; gap: 5px; max-height: 30dvh; overflow-y: auto; margin-block: 6px 0; }
+.ta-messverlauf p { margin-block: 6px 0; color: var(--ta-dim); }
+.ta-labor .ta-planstatus button { flex: none; min-width: 38px; padding: 0; font-size: 1.25rem; }
+.ta-bild { overflow: auto; min-width: 0; background: var(--ta-flaeche); }
+.ta-bild[data-gezoomt="true"] { max-height: min(63vh, 570px); }
+.ta-plaene { display: grid; grid-template-columns: minmax(0, 1fr); }
+.ta-plaene.ta-mit-vergleich { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.ta-planfeld { position: relative; min-width: 0; }
+.ta-mit-vergleich .ta-bild:not([data-gezoomt="true"]) .ta-plan, .ta-vergleich .ta-plan { min-width: 0; }
+.ta-vergleich { min-width: 0; border-inline-start: 1px solid var(--ta-line); }
+.ta-vergleich label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 8px; font-size: .85rem; }
+.ta-vergleich select { padding: 5px; min-height: 34px; }
+.ta-vergleichsbild .ta-plan { touch-action: auto; }
+.ta-labor button.ta-mini { position: absolute; inset: auto 8px 8px auto; width: 108px; padding: 4px; border-radius: 6px; }
+.ta-mini svg { display: block; width: 100%; }
+.ta-mini circle { fill: var(--ta-dim); }
+.ta-mini rect { fill: color-mix(in srgb, var(--ta-blue) 25%, transparent); stroke: var(--ta-blue); }
+.ta-gruppenwerkzeuge { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.ta-gruppenwerkzeuge span { padding-inline: 5px; color: var(--ta-blue); font-weight: 650; }
+.ta-symbol.ta-gruppiert .ta-symboltreffer, .ta-gruppenrahmen {
+  fill: color-mix(in srgb, var(--ta-blue) 20%, transparent);
+  stroke: var(--ta-blue);
+  stroke-width: 1.4;
+  stroke-dasharray: 4 2;
+}
+.ta-gruppenrahmen { pointer-events: none; }
+.ta-anschlussseite .ta-koerper { fill: var(--ta-flaeche); stroke-width: 2px; }
+.ta-plan { display: block; width: 100%; min-width: 595px; background: var(--bg); }
+.ta-bild[data-eingepasst="true"] .ta-plan { min-width: 0; }
+.ta-bild:not([data-gezoomt="true"]) .ta-plan[data-schaltausschnitt="true"] { max-height: min(65dvh, 680px); }
+.ta-labor button.ta-sprung { display: none; }
+.ta-inspektor.ta-inspektor-offen button.ta-sprung { display: inline-flex; justify-self: start; }
+.ta-plan text { fill: var(--text); font-family: inherit; font-size: 12px; pointer-events: none; paint-order: stroke; }
+.ta-svg-titel { font-weight: 650; }
+.ta-plan pattern path { fill: none; stroke: var(--ta-line); stroke-width: .7; opacity: .65; }
+.ta-ader, .ta-pin, .ta-symbol, .ta-gehaeuse, .ta-ort { cursor: pointer; }
+.ta-ader path, .ta-kabel, .ta-wand, .ta-tuer { fill: none; }
+.ta-aderlinie { stroke: var(--ta-dim); stroke-width: 1.65; }
+.ta-ader.potential .ta-aderlinie { stroke: var(--ta-potential); stroke-width: 2.6; stroke-dasharray: 2 4; }
+.ta-ader.abgeblendet { opacity: .26; }
+.ta-ader.abgeblendet:hover, .ta-ader.abgeblendet:focus-visible, .ta-ader.fehler { opacity: 1; }
+.ta-loses-ende { fill: var(--ta-ende); stroke: var(--bg); stroke-width: 1; }
+.ta-ader.lose .ta-aderlinie { stroke: var(--ta-ende); stroke-dasharray: 4 3; }
+.ta-ader.markiert .ta-aderlinie { stroke: var(--ta-blue); stroke-width: 4; }
+.ta-ader.fehler .ta-aderlinie { stroke: var(--ta-ende); stroke-width: 4; }
+.ta-ader.aktiv .ta-aderlinie { stroke: var(--ta-flow); stroke-width: 3.3; }
+.ta-ader.aktiv.markiert .ta-aderlinie { stroke-width: 5; }
+.ta-fluss { stroke: var(--ta-flow-bright); stroke-width: 3.5; stroke-dasharray: 5 6; pointer-events: none; animation: ta-strom 1.3s ease-in-out infinite alternate; }
+.ta-plan[data-pausiert="true"] .ta-fluss { animation: none; }
+@keyframes ta-strom { to { opacity: .38; } }
+@media (prefers-reduced-motion: reduce) { .ta-fluss { animation: none; } }
+.ta-adertreffer { stroke: transparent; stroke-width: 15; pointer-events: stroke; }
+.ta-pintreffer, .ta-symboltreffer { fill: transparent; stroke: none; }
+.ta-klemme { fill: var(--bg); stroke: var(--ta-dim); stroke-width: 1.5; }
+.ta-pin.markiert .ta-klemme, .ta-pin:hover .ta-klemme { stroke: var(--ta-blue); stroke-width: 3; }
+.ta-pin.ta-aderende .ta-klemme { fill: var(--ta-blue); stroke: var(--bg); stroke-width: 2; }
+.ta-pin.fehler .ta-klemme { stroke: var(--ta-ende); stroke-width: 4; }
+.ta-pin.ta-anschlussziel .ta-klemme { stroke: var(--ta-blue); stroke-width: 2.3; }
+.ta-plan-messung, .ta-drahtvorschau { pointer-events: none; }
+:is(.ta-plan-messung, .ta-drahtvorschau) > path { fill: none; stroke: var(--ta-blue); stroke-width: 1.75; stroke-dasharray: 4 3; }
+.ta-plan-messung > path.ta-messleitung-rot { stroke: #e04542; }
+.ta-plan-messung > path.ta-messleitung-schwarz { stroke: var(--ta-dim); }
+:is(.ta-plan-messung, .ta-drahtvorschau) rect { fill: var(--bg); stroke: var(--ta-blue); stroke-width: 1.5; }
+:is(.ta-plan-messung, .ta-drahtvorschau) text { font-size: 12px; font-weight: 700; }
+.ta-symbol path, .ta-symbol > circle { stroke: var(--text); stroke-width: 1.6; fill: none; }
+.ta-symbol.markiert .ta-symboltreffer, .ta-symbol:hover .ta-symboltreffer { fill: color-mix(in srgb, var(--ta-blue) 16%, transparent); }
+.ta-symbol.ta-teilfokus .ta-symboltreffer { stroke: var(--ta-blue); stroke-width: 1.4; }
+.ta-symbol.aktiv > .ta-lampenscheibe { fill: #fbc34d; }
+.ta-symbol.aktiv > .ta-lampenscheibe + path { stroke: #534015; }
+.ta-geraete { background: var(--ta-flaeche); }
+.ta-tragschiene { stroke: var(--ta-line); stroke-width: 28; }
+.ta-koerper { fill: var(--bg); stroke: var(--ta-dim); stroke-width: 1.2; }
+.ta-gehaeuse.markiert .ta-koerper, .ta-gehaeuse:hover .ta-koerper { stroke: var(--ta-blue); stroke-width: 3; }
+.ta-einsatz { fill: var(--ta-line); stroke: var(--ta-dim); stroke-width: 1.4; }
+.ta-gehaeuse.aktiv .ta-einsatz { fill: #65c3a4; }
+.ta-typ-taster .ta-einsatz { fill: #dc5b52; }
+.ta-typ-taster.aktiv .ta-einsatz { fill: #aa352f; }
+.ta-typ-lampe.aktiv .ta-einsatz { fill: #fbc34d; }
+.ta-frontbedienung[data-aktion] { cursor: pointer; }
+.ta-frontbedienung:not([data-aktion]) { pointer-events: none; }
+.ta-fronttreffer { fill: transparent; }
+.ta-front-schalter, .ta-front-wahler { fill: var(--ta-flaeche); stroke: var(--ta-dim); stroke-width: 1.5; }
+.ta-front-wippe { fill: var(--ta-line); stroke: var(--ta-dim); }
+.ta-frontbedienung[aria-pressed="true"] .ta-front-wippe { fill: color-mix(in srgb, var(--ta-flow) 30%, var(--bg)); stroke: var(--ta-flow); }
+.ta-frontbedienung path { stroke: var(--text); stroke-linecap: round; stroke-width: 2.5; }
+.ta-frontbedienung .ta-front-taster { fill: #ca534d; stroke: var(--ta-ende); stroke-width: 1.5; }
+.ta-frontbedienung .ta-front-taster-rand { fill: none; stroke: #fff7; }
+.ta-frontbedienung[aria-pressed="true"] .ta-front-taster { fill: #88322e; }
+.ta-frontbedienung[data-aktion]:is(:hover, :focus-visible) .ta-fronttreffer { stroke: var(--ta-blue); stroke-width: 1.5; }
+.ta-plan .ta-frontbedienung text { font-size: 10px; font-weight: 700; }
+.ta-lueftung { stroke: var(--ta-dim); fill: none; stroke-width: 1; }
+.ta-plan .ta-geraet-id { font-weight: 700; font-size: 14px; }
+.ta-plan .ta-geraet-name { font-size: 10px; }
+.ta-raum { fill: var(--bg); stroke: var(--ta-dim); stroke-width: 6; }
+.ta-wand { stroke: var(--ta-dim); stroke-width: 5; }
+.ta-tuer { stroke: var(--ta-dim); stroke-width: 1.3; }
+.ta-plan .ta-raumtitel { font-weight: 700; font-size: 15px; }
+.ta-ort circle { fill: var(--ta-flaeche); stroke: var(--ta-dim); }
+.ta-ort.aktiv circle { fill: #65c3a4; }
+.ta-ort.markiert circle { stroke: var(--ta-blue); stroke-width: 3; }
+.ta-ort.markiert text { font-weight: 700; }
+.ta-kabel { stroke: var(--ta-blue); stroke-width: 2.4; }
+.ta-kabel.markiert { stroke: var(--ta-blue); stroke-width: 6; }
+.ta-kabel-offen { stroke-dasharray: 5 5; }
+.ta-legende { padding: 9px 11px; color: var(--ta-dim); font-size: .84rem; }
+.ta-inspektor {
+  padding: 12px;
+  display: grid;
+  align-items: start;
+  gap: 9px;
+  overflow-y: auto;
+}
+.ta-inspektor.ta-inspektor-offen { position: sticky; top: 57px; max-height: calc(100dvh - 164px); }
+.ta-inspektor h2 { font-size: .97rem; margin: 0; }
+.ta-inspektor small, .ta-wert { display: block; }
+.ta-wert { font-size: 1.27rem; }
+.ta-bauteile { gap: 5px; }
+.ta-inspektor .ta-bauteile button { min-width: 38px; padding-inline: 8px; }
+.ta-tabelle { overflow: auto; max-height: 625px; }
+.ta-tabelle table { width: 100%; border-collapse: collapse; text-align: left; }
+.ta-tabelle caption { padding: 8px; text-align: left; font-weight: 650; }
+.ta-tabelle td, .ta-tabelle th { padding: 3px 8px; border-bottom: 1px solid var(--ta-line); white-space: nowrap; }
+.ta-tabelle tr.markiert { background: color-mix(in srgb, var(--ta-blue) 15%, var(--bg)); }
+.ta-leiterfilter { display: flex; flex-wrap: wrap; gap: 5px; padding: 8px; border-bottom: 1px solid var(--ta-line); }
+.ta-labor .ta-leiterfilter button { font-size: .85rem; }
+.ta-aderart { display: flex; align-items: center; gap: 8px; font-size: .86rem; }
+.ta-aderetiketten { pointer-events: none; }
+.ta-aderetiketten [data-leiter].abgeblendet { opacity: .27; }
+.ta-aderetiketten rect { fill: var(--bg); stroke: var(--ta-leiter, var(--ta-line)); stroke-width: 1.5; }
+.ta-aderetiketten path { fill: none; stroke: var(--ta-leiter, var(--ta-line)); stroke-width: 1.2; }
+.ta-aderetiketten text { fill: var(--text); font-size: 12px; font-weight: 700; }
+.ta-leitermarke {
+  display: inline-block;
+  min-width: 28px;
+  padding: 2px 6px;
+  border: 1px solid var(--ta-leiter, var(--ta-line));
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--ta-leiter, var(--ta-line)) 14%, var(--bg));
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  text-align: center;
+}
+.ta-labor [data-leiter="L"], .ta-labor [data-leiter="L1"] { --ta-leiter: #a67558; }
+.ta-labor [data-leiter="L2"] { --ta-leiter: #7b8195; }
+.ta-labor [data-leiter="L3"] { --ta-leiter: #a6a9b1; }
+.ta-labor [data-leiter="N"] { --ta-leiter: #508ff4; }
+.ta-labor [data-leiter="PE"] { --ta-leiter: #73994d; }
+.ta-labor [data-leiter="Steuer"] { --ta-leiter: #a581cf; }
+.ta-diagnose { display: grid; gap: 5px; max-height: 230px; overflow: auto; margin-top: 6px; }
+.ta-offen { color: var(--text); border-bottom: 2px dotted var(--ta-ende); }
+.ta-kabelliste { list-style: none; padding: 0; margin: 0; }
+.ta-kabelliste li { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 5px; }
+.ta-kabel-aderwahl { display: grid; gap: 6px; max-height: 44dvh; overflow: auto; }
+.ta-meldung { color: var(--ta-dim); }
+.ta-meldung:empty { margin: 0; }
+@container ta-labor (max-width: 820px) {
+  .ta-arbeit { grid-template-columns: minmax(0, 1fr); }
+  .ta-signale { justify-content: flex-start; }
+  .ta-inspektor { position: static; max-height: none; }
+  .ta-inspektor.ta-inspektor-offen {
+    position: fixed;
+    z-index: 12;
+    top: auto;
+    right: 12px;
+    bottom: 84px;
+    left: 12px;
+    max-height: min(46vh, 430px);
+    overflow-y: auto;
+    box-shadow: 0 6px 32px #0008;
+    overscroll-behavior: contain;
+  }
+  .ta-haupt, .ta-inspektor { scroll-margin-block-start: 105px; }
+  .ta-labor button.ta-sprung { display: inline-flex; justify-self: start; }
+}
+
+@container ta-labor (max-width: 580px) {
+  .ta-header { gap: 6px; margin-bottom: 8px; }
+  .ta-kopfaktionen { width: 100%; }
+  .ta-kopfaktionen > button, .ta-labor .ta-kopfaktionen details[data-werkstattmenue] summary { padding-inline: 7px; }
+  .ta-kopfaktionen details[data-werkstattmenue], .ta-werkzeugoptionen details[data-werkstattmenue] { position: static; }
+  .ta-menuefeld { width: min(355px, 100%); }
+  .ta-header-aktionen { width: 100%; }
+  .ta-header-aktionen button { flex: 1 1 auto; justify-content: center; }
+  .ta-ansichten { display: none; }
+  .ta-ansichtwahl { display: flex; align-items: center; gap: 8px; color: var(--ta-dim); font-size: .88rem; }
+  .ta-labor .ta-ansichtwahl select { flex: 1; min-width: 0; appearance: auto; color: var(--ta-blue); font-weight: 650; }
+  .ta-werkzeuge { padding: 7px; gap: 5px; }
+  .ta-werkzeugoptionen { margin-inline-start: 0; }
+  .ta-labor .ta-einpassen { min-width: 44px; padding: 6px; }
+  .ta-einpassen span { display: none; }
+  .ta-plaene.ta-mit-vergleich { grid-template-columns: minmax(0, 1fr); }
+  .ta-vergleich { border-inline-start: 0; border-block-start: 1px solid var(--ta-line); }
+  .ta-haupt, .ta-inspektor { scroll-margin-block-start: 62px; }
+  .ta-labor button, .ta-labor select, .ta-labor details[data-werkstattmenue] summary { min-height: 44px; }
+}
+
+.ta-labor [hidden] { display: none; }
+.ta-zeit { color: var(--ta-dim); font-variant-numeric: tabular-nums; }
+.ta-fehlerziel { color: var(--ta-dim); }
+.ta-quellen { color: var(--ta-dim); font-size: .84rem; margin-top: 10px; }
+.ta-autor { margin: 12px 0 0; padding: 12px; border: 1px solid var(--ta-line); border-radius: 10px; background: var(--bg-card, var(--bg)); }
+.ta-autor h2 { font-size: 1rem; margin: 0 0 8px; }
+.ta-dialog {
+  color: var(--text); background: var(--bg, #fff); border: 1px solid var(--ta-line);
+  border-radius: 12px; padding: 18px; width: min(520px, calc(100% - 32px)); max-height: calc(100dvh - 38px);
+  inset: 0;
+  margin: auto;
+}
+.ta-dialog::backdrop { background: #0008; }
+.ta-dialog form { display: grid; gap: 11px; }
+.ta-dialog form > h2 { margin: 0; font-size: 1.15rem; }
+.ta-dialog form > p { margin: 0; }
+.ta-dialog label { display: grid; gap: 4px; min-width: 0; }
+.ta-dialog input:not([type="checkbox"]), .ta-dialog textarea {
+  width: 100%; min-height: 42px; padding: 7px 10px; background: var(--bg, #fff); color: var(--text);
+  border: 1px solid var(--ta-line); border-radius: 7px; font: inherit;
+}
+.ta-dialog select { appearance: auto; max-width: 100%; }
+.ta-dialog fieldset { margin: 0; padding: 6px 10px; border: 1px solid var(--ta-line); border-radius: 7px; }
+.ta-dialog .ta-check { display: flex; align-items: center; min-height: 38px; }
+.ta-dialog .ta-form-zeile { display: flex; flex-wrap: wrap; gap: 9px; }
+.ta-dialog-fehler:empty { display: none; }
+@media (max-width: 600px) {
+  .ta-dialog input, .ta-dialog select, .ta-dialog textarea { font-size: 16px; }
+}
+.ta-plan .ta-symbolname { font-size: 10px; }
+
+.ta-plan[data-drag="true"] :is(.ta-symbol,.ta-gehaeuse,.ta-ort,.ta-knick) { cursor: grab; touch-action: none; }
+.ta-plan[data-drag="true"] :is(.ta-symbol,.ta-gehaeuse,.ta-ort,.ta-knick):active { cursor: grabbing; }
+.ta-knick rect { fill: var(--bg); stroke: var(--ta-blue); stroke-width: 2; }
+.ta-verbindungspunkt { fill: var(--ta-dim); }
+.ta-ausrichtung, .ta-kreuzung { pointer-events: none; }
+.ta-ausrichtung path { fill: none; stroke: var(--ta-blue); stroke-width: 1; stroke-dasharray: 3 4; }
+.ta-kreuzungsabstand { fill: none; stroke: var(--bg); stroke-width: 7; }
+.ta-kreuzung .ta-aderlinie { fill: none; }
+.ta-tueroeffnung { fill: none; stroke: var(--bg); stroke-width: 8; }
+.ta-masslinie { fill: none; stroke: var(--ta-blue); }
+.ta-plan .ta-masszahl { fill: var(--ta-blue); text-anchor: middle; }
+.ta-kabelkanal { fill: none; stroke: var(--ta-dim); opacity: .48; stroke-width: 22; stroke-dasharray: 5 3; }
+.ta-planhintergrund { opacity: .72; pointer-events: none; }
+.ta-pin.ta-rot .ta-klemme { fill: #e04542; stroke: #a42a26; }
+.ta-pin.ta-schwarz .ta-klemme { fill: #252d39; stroke: #59657a; }
+.ta-messpunkt { border-bottom: 2px solid; }
+.ta-messpunkt.ta-rot { border-color: #e04542; }
+.ta-messpunkt.ta-schwarz { border-color: #59657a; }
+.ta-faelle { margin-top: 8px; }
+.ta-pruefbericht { padding-inline-start: 22px; }
+.ta-plan[data-drag="true"] { touch-action: none; }
+.ta-kreuzung.aktiv .ta-aderlinie { stroke: var(--ta-flow); stroke-width: 2.6; }
+.ta-stromlegende { display: flex; flex-wrap: wrap; gap: 5px 16px; color: var(--text); }
+.ta-stromlegende span { display: inline-flex; align-items: center; gap: 7px; }
+.ta-stromlegende i { display: inline-block; width: 22px; border-block-start: 3px dashed var(--ta-flow); }
+.ta-stromlegende i.ta-legende-potential { border-block-start: 3px dotted var(--ta-potential); }
+.ta-labor .ta-stromlegende button.ta-kennzeichen-knopf { min-height: 32px; padding: 4px 8px; font-size: .82rem; }
+@container ta-labor (max-width: 580px) {
+  .ta-labor .ta-stromlegende button.ta-kennzeichen-knopf { min-height: 44px; }
+  .ta-tabelle table { table-layout: fixed; font-size: .77rem; }
+  .ta-tabelle th, .ta-tabelle td { padding-inline: 4px; white-space: normal; overflow-wrap: anywhere; }
+  .ta-tabelle thead th:first-child { width: 13%; }
+  .ta-tabelle thead th:nth-child(4) { width: 23%; }
+  .ta-tabelle thead th:last-child { width: 19%; }
+  .ta-labor .ta-tabelle button { width: 100%; padding-inline: 3px; }
+  .ta-tabelle .ta-leitermarke { padding-inline: 3px; }
+}
+.ta-massstab { stroke: var(--ta-blue); fill: none; stroke-width: 2; stroke-dasharray: 7 4; }
+.ta-symbol .ta-motorbrett { fill: none; stroke: var(--text); }
+.ta-symbol .ta-eigen-ein { fill: var(--ta-flow); }
+.ta-signale .ta-schutz-aus { border-color: var(--ta-ende); }
+.ta-signale .ta-schutz-aus button { margin-inline-start: .35rem; }

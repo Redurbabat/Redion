@@ -3120,6 +3120,8 @@ const App = (() => {
         return m && m[1] ? decodeURIComponent(m[1]) : '';
     };
     const SONDER_START = {
+        temperaturalarm: () => Temperaturalarm.oeffne('alarm'),
+        'elektro-werkstatt': () => Temperaturalarm.oeffne(),
         dokumente: () => Bibliothek.oeffne(),
         'alle-seiten': () => (Bibliothek.alleZeigen ? Bibliothek.alleZeigen() : Bibliothek.oeffne()),
         'seiten-wissen': () => Arbeitswelt.oeffnen('uebersicht'),
@@ -3407,6 +3409,8 @@ const App = (() => {
                 startAnsichtZeigen = () => Ansichten.posteingang();
             if (wunsch === 'journal')
                 startAnsichtZeigen = () => Werkzeuge.journal();
+            if (wunsch === 'elektro-werkstatt')
+                startAnsichtZeigen = () => Temperaturalarm.oeffne();
             if (wunsch === 'notizhefte')
                 startAnsichtZeigen = () => globalThis.Notebook?.oeffnen?.();
             if (wunsch === 'notizheft')

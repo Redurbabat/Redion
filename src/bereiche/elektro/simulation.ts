@@ -1113,7 +1113,7 @@ const Stromfluss = ((
            laufen durch dieselbe Mechanik wie jeder andere Schalter. */
         case 'mehrteilig': {
           (v.glieder || []).forEach(g => {
-            if (g.art === 'quelle') paar(g.von, g.nach, 'U', g.wert ?? 230, g.phase ?? 0);
+            if (g.art === 'quelle') paar(g.von, g.nach, 'U', spannungVon(t, { ...v, wert: g.wert ?? 230 }), g.phase ?? 0);
             else if (g.art === 'widerstand') paar(g.von, g.nach, 'R', g.wert ?? 1000);
             else paar(g.von, g.nach, 'R', KONTAKT);
           });
@@ -1473,14 +1473,17 @@ const Stromfluss = ((
     netzStrom.forEach((s, i) => { if (s > SCHWELLE) stromNetze.push(i); });
 
     /* Welche Spulen haben angezogen? Die Schwelle ist bewusst grob: eine
-       Spule zieht an, wenn mindestens die halbe Nennspannung anliegt. Genauer
-       wäre erfunden — der Anzugswert steht auf keinem Symbol. */
+       Spule zieht an, wenn die Spannung die angenommene Schwelle erreicht.
+       Der Faktor gilt auch bei einer angegebenen Nennspannung. */
     const spulen: Record<string, boolean> = {};
     teile.forEach(t => {
       const v = verhalten(t.zeichen);
       if (!v || v.art !== 'spule') return;
       const w = werte[t.id];
-      const an = !!w && Math.abs(w.U) > 0.5 * 230 * 0.5;
+      const nennspannung = t.werte?.Un;
+      const un = typeof nennspannung === 'number' && Number.isFinite(nennspannung) && nennspannung > 0
+        ? nennspannung : 230;
+      const an = !!w && w.Ubetrag > un * 0.25;
       if (t.bmk) spulen[t.bmk] = an;
       spulen[`#${t.id}`] = an;
     });

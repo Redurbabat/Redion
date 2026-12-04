@@ -564,12 +564,15 @@ const Planflaeche = (() => {
         `<button type="button" class="sp-einstieg-haupt" data-einstieg="palette">${symbol('plus', 18)} Bauteil hinzufügen</button>` +
         (z.plan.art.startsWith('stromlauf')
           ? `<button type="button" data-einstieg="schaltung">⚡ Beispielschaltung</button>` : '') +
+        (typeof Temperaturalarm !== 'undefined' ? `<button type="button" class="sp-werkstatt-einstieg"
+          data-einstieg="elektro-werkstatt">${symbol('bolt', 18)} Elektro-Werkstatt</button>` : '') +
         `</div></div>`;
     };
     einstieg.addEventListener('click', e => {
       const b = (e.target as Element).closest<HTMLElement>('[data-einstieg]');
       if (!b) return;
       if (b.dataset.einstieg === 'schaltung') return schaltungMenue(b);
+      if (b.dataset.einstieg === 'elektro-werkstatt') return werkstattOeffnen();
       if (!paletteOffen) dock.querySelector<HTMLElement>('[data-a="palette-toggle"]')?.click();
       palette.querySelector<HTMLInputElement>('.sp-suche input')?.focus({ preventScroll: true });
     });
@@ -921,7 +924,9 @@ const Planflaeche = (() => {
         `<button type="button" class="sp-kopf-knopf" data-a="zurueck" title="Rückgängig (Strg+Z)" aria-label="Rückgängig"${z.verlauf.kannZurueck() ? '' : ' disabled'}>${symbol('undo', 18)}</button>` +
         `<button type="button" class="sp-kopf-knopf" data-a="vorwaerts" title="Wiederholen (Strg+Y)" aria-label="Wiederholen"${z.verlauf.kannVor() ? '' : ' disabled'}>${symbol('redo', 18)}</button>` +
         `<button type="button" class="sp-desktop-inspector sp-kopf-knopf" data-a="desktop-inspector" title="Eigenschaften und Übersicht" aria-label="Eigenschaften und Übersicht" aria-expanded="${studioOffen}">${symbol('panelL', 18)}</button>` +
-        `<button type="button" class="sp-netz sp-bereiche" data-a="bereiche" title="Relais, Batterien, Prüfzentrum, Studio, Formelheft und Vorlagen öffnen" ` +
+        (typeof Temperaturalarm !== 'undefined' ? `<button type="button" class="sp-netz sp-werkstatt"
+          data-a="elektro-werkstatt">${symbol('bolt', 17)} Elektro-Werkstatt</button>` : '') +
+        `<button type="button" class="sp-netz sp-bereiche" data-a="bereiche" title="Bereiche und Werkzeuge öffnen" ` +
         `aria-label="Bereiche" aria-haspopup="menu">✦<span class="sp-bereiche-wort"> Bereiche</span><span class="sp-bereiche-pfeil"> ▾</span></button>` +
         `<button type="button" class="sp-kopf-knopf" data-a="mehr" title="Mehr: Planart, Ansicht, Ausgabe" aria-label="Mehr" aria-haspopup="menu">${symbol('dots', 18)}</button>` +
         /* Vollbild (E762): im Vollbild steht an derselben Stelle ein
@@ -3685,6 +3690,18 @@ const Planflaeche = (() => {
       if (wurzel.isConnected) wurzel.focus({ preventScroll: true });
     };
 
+    const werkstattOeffnen = (): void => {
+      if (typeof Temperaturalarm === 'undefined') return;
+      if (z.voll) vollAus();
+      try {
+        if (z.plan.art.startsWith('stromlauf') && z.plan.teile.length) Temperaturalarm.schaltplanUebernehmen(z.plan);
+        else Temperaturalarm.oeffne();
+      } catch (fehler) {
+        Temperaturalarm.oeffne();
+        UI.toast(fehler instanceof Error ? fehler.message : 'Der Schaltplan konnte nicht übernommen werden.');
+      }
+    };
+
     /* KEIN dblclick-Horcher mehr: das Doppeltippen erkennt der
        pointerdown selbst (Begründung dort). Ein zweiter Horcher öffnete
        den Dialog doppelt, sobald der Browser doch ein dblclick baut. */
@@ -4095,6 +4112,7 @@ const Planflaeche = (() => {
       if (b.dataset.a === 'sim-schalten' || b.dataset.a === 'sim-zeichnen') { z.werkzeug = b.dataset.a === 'sim-zeichnen' ? 'stift' : 'zeigen'; z.gewaehltesZeichen = ''; z.auswahl.clear(); male(true); return; }
       if (b.dataset.a === 'zoom-alles') return allesZeigen();
       if (b.dataset.a === 'bereiche') return bereicheMenue(b);
+      if (b.dataset.a === 'elektro-werkstatt') return werkstattOeffnen();
       if (b.dataset.a === 'plan-fokus') {
         planFokus = !planFokus;
         wurzel.classList.toggle('sp-plan-fokus', planFokus);
@@ -4382,6 +4400,7 @@ const Planflaeche = (() => {
     const bereicheMenue = (anker: HTMLElement): void => {
       const r = anker.getBoundingClientRect();
       const m = UI.menu(
+        (typeof Temperaturalarm !== 'undefined' ? '<button data-bereich="elektro-werkstatt">⚡ Elektro-Werkstatt</button><hr>' : '') +
         `<button data-bereich="palette">${paletteOffen ? '✓ ' : ''}Bauteile &amp; Suche</button>` +
         `<button data-bereich="studio">${studioOffen ? '✓ ' : ''}Eigenschaften &amp; Studio</button>` +
         `<hr>` +
@@ -4399,6 +4418,7 @@ const Planflaeche = (() => {
         if (!b) return;
         m.remove();
         const was = b.dataset.bereich;
+        if (was === 'elektro-werkstatt') return werkstattOeffnen();
         if (was === 'palette') return kopf.querySelector<HTMLElement>('[data-a="palette-toggle"]')?.click();
         if (was === 'studio') return (() => {
           studioSetzen(!studioOffen);

@@ -533,7 +533,7 @@ const Stromfluss = ((Register, schaltplanHolen) => {
                 case 'mehrteilig': {
                     (v.glieder || []).forEach(g => {
                         if (g.art === 'quelle')
-                            paar(g.von, g.nach, 'U', g.wert ?? 230, g.phase ?? 0);
+                            paar(g.von, g.nach, 'U', spannungVon(t, { ...v, wert: g.wert ?? 230 }), g.phase ?? 0);
                         else if (g.art === 'widerstand')
                             paar(g.von, g.nach, 'R', g.wert ?? 1000);
                         else
@@ -792,7 +792,10 @@ const Stromfluss = ((Register, schaltplanHolen) => {
             if (!v || v.art !== 'spule')
                 return;
             const w = werte[t.id];
-            const an = !!w && Math.abs(w.U) > 0.5 * 230 * 0.5;
+            const nennspannung = t.werte?.Un;
+            const un = typeof nennspannung === 'number' && Number.isFinite(nennspannung) && nennspannung > 0
+                ? nennspannung : 230;
+            const an = !!w && w.Ubetrag > un * 0.25;
             if (t.bmk)
                 spulen[t.bmk] = an;
             spulen[`#${t.id}`] = an;

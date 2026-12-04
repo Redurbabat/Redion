@@ -20,7 +20,7 @@ const DeviceIntegration = (() => {
     if (ziel && Object.hasOwn(ZIEL_KNOPF, ziel)) document.getElementById(ZIEL_KNOPF[ziel]!)?.click();
   };
   const desktop = (): Desktop | undefined => (globalThis as any).RedionDesktop;
-  let started = false, draining = false;
+  let started = false, draining = false, drainAngefordert = false;
   const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g,
     char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 
@@ -98,7 +98,9 @@ const DeviceIntegration = (() => {
         '\nDas Original bleibt unverändert. Eine Sicherung wird erst nach einer weiteren Vorschau eingespielt.',
       knoepfe: [{ id: 'open', text: 'Übernehmen' }, { id: '', text: 'Abbrechen' }] });
     if (choice !== 'open') return;
-    if (/\.(redion|json)$/i.test(file.name)) {
+    if (Temperaturalarm.istProjektDatei(file.name)) {
+      await Temperaturalarm.importDatei(file);
+    } else if (/\.(redion|json)$/i.test(file.name)) {
       if (await App.importBackupFile(file) === 'failed') throw new Error('Die Sicherung wurde nicht vollständig übernommen.');
     } else if (await Werkzeuge.importFiles([file]) !== 1) throw new Error('Die Datei konnte nicht übernommen werden.');
     await Store.flush();
@@ -106,25 +108,32 @@ const DeviceIntegration = (() => {
 
   const drain = async () => {
     const bridge = desktop();
-    if (!started || !bridge || draining) return;
+    if (!started || !bridge) return;
+    drainAngefordert = true;
+    if (draining) return;
     draining = true;
     try {
-      for (const item of await bridge.pending()) {
-        try {
-          if (!Number.isSafeInteger(item.size) || item.size < 0 || item.size >= 4 * 1024 ** 3) throw new Error('Ungültige Dateigröße.');
-          const chunks: BlobPart[] = [];
-          let offset = 0;
-          while (offset < item.size) {
-            const bytes = new Uint8Array(await bridge.read(item.id, offset));
-            if (!bytes.length || bytes.length > item.size - offset) throw new Error('Datei unvollständig gelesen.');
-            chunks.push(new Blob([bytes])); offset += bytes.length;
-          }
-          await importFile(new File(chunks, item.name));
-        } catch (error) {
-          UI.banner('Datei nicht übernommen: ' + (error instanceof Error ? error.message : String(error)) +
-            ' Das Original bleibt erhalten und kann erneut geöffnet werden.', 'fehler');
-        } finally { await bridge.release(item.id); }
-      }
+      do {
+        drainAngefordert = false;
+        for (const item of await bridge.pending()) {
+          try {
+            if (!Number.isSafeInteger(item.size) || item.size < 0 || item.size >= 4 * 1024 ** 3) throw new Error('Ungültige Dateigröße.');
+            if (Temperaturalarm.istProjektDatei(item.name) && item.size > 16 * 1024 ** 2)
+              throw new Error('Die Elektro-Projektdatei ist grösser als 16 MB.');
+            const chunks: BlobPart[] = [];
+            let offset = 0;
+            while (offset < item.size) {
+              const bytes = new Uint8Array(await bridge.read(item.id, offset));
+              if (!bytes.length || bytes.length > item.size - offset) throw new Error('Datei unvollständig gelesen.');
+              chunks.push(new Blob([bytes])); offset += bytes.length;
+            }
+            await importFile(new File(chunks, item.name));
+          } catch (error) {
+            UI.banner('Datei nicht übernommen: ' + (error instanceof Error ? error.message : String(error)) +
+              ' Das Original bleibt erhalten und kann erneut geöffnet werden.', 'fehler');
+          } finally { await bridge.release(item.id); }
+        }
+      } while (drainAngefordert);
     } finally { draining = false; }
   };
 
@@ -141,6 +150,18 @@ const DeviceIntegration = (() => {
       bridge.onDestination?.(() => { void zielAbholen().catch(report); });
       void zielAbholen().catch(report);
       window.addEventListener('focus', () => { void drain().catch(report); });
+      window.addEventListener('dragover', event => {
+        if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+      });
+      window.addEventListener('drop', event => {
+        const files = Array.from(event.dataTransfer?.files ?? []);
+        if (!files.length || !files.every(file => Temperaturalarm.istProjektDatei(file.name))) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        void (async () => {
+          for (const file of files) await importFile(file);
+        })().catch(report);
+      }, { capture: true });
       void drain().catch(report);
     }
     document.addEventListener('click', event => {
