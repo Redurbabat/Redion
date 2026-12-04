@@ -1,3 +1,4 @@
+import { werkstattKlick, werkstattMenue } from './elektro-bedienung.mts';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
@@ -22,8 +23,7 @@ try {
     const fehler: string[] = [];
     page.on('pageerror', e => fehler.push(e.message));
     const labor = page.locator('.ta-labor');
-    const taste = (name: string) => labor.getByRole('button', { name, exact: true });
-    const click = (name: string) => mobil ? taste(name).tap() : taste(name).click();
+    const click = (name: string) => werkstattKlick(labor, name, mobil);
     const projektClick = async (name: string) => {
       const summary = labor.locator('.ta-projektmenue summary');
       if (mobil) await summary.tap();
@@ -117,6 +117,7 @@ try {
     await inspektor.getByRole('button', { name: 'Am offenen Kontakt messen' }).click();
     assert.match((await inspektor.locator('.ta-wert').textContent())!, /24\s*V/);
 
+    await werkstattMenue(labor, 'ta-simmenue');
     await labor.locator('.ta-schalter [data-id="S1"]').click();
     await labor.locator('.ta-signale').getByText('M1 · Wechselstrommotor in Betrieb').waitFor();
     await click('Verdrahtung');

@@ -1,3 +1,4 @@
+import { werkstattKlick } from './elektro-bedienung.mts';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -27,7 +28,7 @@ try {
     await page.getByRole('button', { name: /Loslegen/ }).click();
     const labor = page.locator('.ta-labor');
     const taste = (name: string) => labor.getByRole('button', { name, exact: true });
-    const klick = (name: string) => mobil ? taste(name).tap() : taste(name).click();
+    const klick = (name: string) => werkstattKlick(labor, name, mobil);
     const plan = labor.locator('.ta-plan');
     const palette = labor.getByRole('complementary', { name: 'Bauteilpalette' });
     const suche = palette.getByRole('searchbox', { name: 'Bauteile suchen' });

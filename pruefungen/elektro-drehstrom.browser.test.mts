@@ -1,3 +1,4 @@
+import { werkstattKlick, werkstattProjektwahl } from './elektro-bedienung.mts';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
@@ -26,8 +27,7 @@ try {
     await labor.waitFor();
     await page.getByRole('button', { name: /Loslegen/ }).click();
     await context.setOffline(true);
-    const taste = (name: string) => labor.getByRole('button', { name, exact: true });
-    const click = (name: string) => mobil ? taste(name).tap() : taste(name).click();
+    const click = (name: string) => werkstattKlick(labor, name, mobil);
     const projektClick = async (name: string) => {
       const summary = labor.locator('.ta-projektmenue summary');
       if (mobil) await summary.tap();
@@ -70,7 +70,7 @@ try {
     assert.equal(await graph.locator('.ta-ader[data-id="a1"].aktiv,.ta-ader[data-id="a2"].aktiv,.ta-ader[data-id="a3"].aktiv').count(), 3);
     await click('Geräteansicht');
     await graph.locator('.ta-motor-front').waitFor();
-    const stern = await labor.getByRole('combobox', { name: 'Projekt', exact: true }).inputValue();
+    const stern = await labor.getByRole('combobox', { name: 'Projekt', exact: true, includeHidden: true }).inputValue();
 
     await click('Lernkopie erstellen');
     await click('Lösung prüfen');
@@ -80,7 +80,7 @@ try {
     await click('Lösung prüfen');
     await status(/Soll-Zustand ist erfüllt/);
 
-    await labor.getByRole('combobox', { name: 'Projekt', exact: true }).selectOption(stern);
+    await werkstattProjektwahl(labor, labor.getByRole('combobox', { name: 'Projekt', exact: true, includeHidden: true }), stern);
     await click('Fehlersuche bearbeiten');
     await dialog.getByLabel('Aufgabenstellung').fill('Finde die Unterbrechung im Motorabgang.');
     await dialog.getByRole('button', { name: 'Fehlersuche speichern' }).click();

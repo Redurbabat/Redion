@@ -1,3 +1,4 @@
+import { werkstattKlick } from './elektro-bedienung.mts';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -54,7 +55,7 @@ try {
     }
     await labor.waitFor();
     const taste = (name: string) => labor.getByRole('button', { name, exact: true });
-    const click = (name: string) => mobil ? taste(name).tap() : taste(name).click();
+    const click = (name: string) => werkstattKlick(labor, name, mobil);
     const ansichten = labor.getByRole('group', { name: 'Ansichten', exact: true });
     const bild = labor.locator('.ta-bild');
     await click('Beispiel öffnen');
@@ -63,15 +64,15 @@ try {
     await dialog.getByRole('button', { name: 'Beispiel als Projekt öffnen' }).click();
     await dialog.waitFor({ state: 'hidden' });
     await labor.getByRole('heading', { level: 1, name: /Stern/ }).waitFor();
-    assert.equal(await ansichten.getByRole('button').count(), 5);
-    assert.equal(await taste('Stromlaufschema').getAttribute('aria-pressed'), 'true');
-    assert.equal(await ansichten.locator('[aria-pressed=true]').count(), 1);
     if (mobil) {
-      assert.equal(await ansichten.locator('button span').evaluateAll(labels => labels.every(label => {
-        const text = document.createRange();
-        text.selectNodeContents(label);
-        return text.getClientRects().length === 1;
-      })), true);
+      const wahl = labor.getByRole('combobox', { name: 'Ansicht', exact: true });
+      assert.equal(await ansichten.isVisible(), false);
+      assert.equal(await wahl.locator('option').count(), 5);
+      assert.equal(await wahl.locator('option:checked').textContent(), 'Stromlaufschema');
+    } else {
+      assert.equal(await ansichten.getByRole('button').count(), 5);
+      assert.equal(await taste('Stromlaufschema').getAttribute('aria-pressed'), 'true');
+      assert.equal(await ansichten.locator('[aria-pressed=true]').count(), 1);
     }
     assert.ok(await bild.locator('.ta-ader.aktiv').count() >= 3);
     assert.ok(await taste('Bauteil hinzufügen').isVisible());
@@ -116,7 +117,7 @@ try {
       assert.equal(await bild.getAttribute('data-eingepasst'), 'false');
       await click('Stromlaufschema');
       assert.equal(await bild.getAttribute('data-eingepasst'), 'true');
-      await ansichten.evaluate(el => {
+      await labor.locator('.ta-ansichtsbereich').evaluate(el => {
         const scroll = document.getElementById('scroll')!;
         scroll.scrollTop = 0;
         scroll.scrollTop = el.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 7;

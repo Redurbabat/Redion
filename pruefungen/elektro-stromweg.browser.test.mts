@@ -1,3 +1,4 @@
+import { werkstattKlick, werkstattProjektwahl } from './elektro-bedienung.mts';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -28,13 +29,12 @@ try {
     await page.getByRole('button', { name: /Loslegen/ }).click();
     await context.setOffline(true);
     const labor = page.locator('.ta-labor');
-    const taste = (name: string) => labor.getByRole('button', { name, exact: true });
-    const klick = (name: string) => mobil ? taste(name).tap() : taste(name).click();
+    const klick = (name: string) => werkstattKlick(labor, name, mobil);
     const plan = labor.locator('.ta-plan');
     const inspektor = labor.locator('.ta-inspektor');
-    const aufgabe = labor.getByRole('combobox', { name: 'Aufgabe', exact: true });
+    const aufgabe = labor.getByRole('combobox', { name: 'Aufgabe', exact: true, includeHidden: true });
 
-    await aufgabe.selectOption('zeit');
+    await werkstattProjektwahl(labor, aufgabe, 'zeit');
     await klick('Simulation pausieren');
     await klick('65 °C');
     const uhr = labor.locator('#ta-zeitstand');

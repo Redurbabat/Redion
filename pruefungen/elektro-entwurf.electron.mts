@@ -1,3 +1,4 @@
+import { werkstattKlick } from './elektro-bedienung.mts';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -57,11 +58,11 @@ try {
   await page.locator('button[data-weg="e-temperaturalarm"]').click();
   const labor = page.locator('.ta-labor');
   const taste = (name: string) => labor.getByRole('button', { name, exact: true });
-  await taste('Leeres Projekt').click();
-  const projekt = labor.getByRole('combobox', { name: 'Projekt', exact: true });
+  await werkstattKlick(labor, 'Leeres Projekt');
+  const projekt = labor.getByRole('combobox', { name: 'Projekt', exact: true, includeHidden: true });
   const original = await projekt.inputValue();
   for (const art of ['quelle', 'taster', 'glocke']) {
-    await taste('Bauteil hinzufügen').click();
+    await werkstattKlick(labor, 'Bauteil hinzufügen');
     const dialog = page.getByRole('dialog', { name: 'Bauteil hinzufügen' });
     await dialog.getByRole('combobox', { name: 'Bauteil', exact: true }).selectOption(art);
     await dialog.getByRole('button', { name: 'Einsetzen' }).click();
@@ -71,19 +72,19 @@ try {
     await page.keyboard.press('Enter');
   };
   for (const name of ['G1:L','S1:3','S1:4','P1:X1','P1:X2','G1:N']) await pin(name);
-  await taste('Ton einschalten').click();
+  await werkstattKlick(labor, 'Ton einschalten');
   await taste('Ton ausschalten').waitFor();
-  await taste('S1 · Taster').click();
+  await werkstattKlick(labor, 'S1 · Taster');
   await labor.locator('.ta-signale').getByText('P1 · Glocke ertönt', { exact: true }).waitFor();
   assert.ok(await labor.locator('.ta-ader.aktiv').count() > 0);
   await labor.locator('.ta-projektmenue summary').click();
-  await taste('Projekt exportieren').click();
+  await werkstattKlick(labor, 'Projekt exportieren');
   await expectDatei(datei);
   const exportiert = JSON.parse(await readFile(datei, 'utf8'));
   assert.equal(exportiert.projekt.id, original);
   assert.equal(exportiert.projekt.adern.length, 3);
   await labor.locator('.ta-projektmenue summary').click();
-  await taste('Plan als PDF speichern').click();
+  await werkstattKlick(labor, 'Plan als PDF speichern');
   await labor.getByRole('status').getByText('Plan-PDF erstellt.').waitFor({ timeout: 40000 });
   await expectDatei(planDatei);
   assert.equal((await readFile(planDatei)).subarray(0, 5).toString(), '%PDF-');
@@ -92,7 +93,7 @@ try {
   await labor.getByText('Projekt als neue Kopie importiert.', { exact: true }).waitFor();
   assert.notEqual(await projekt.inputValue(), original);
   const importiert = await projekt.inputValue();
-  await taste('S1 · Taster').click();
+  await werkstattKlick(labor, 'S1 · Taster');
   await labor.locator('.ta-signale').getByText('P1 · Glocke ertönt', { exact: true }).waitFor();
   await page.evaluate(text => {
     const transfer = new DataTransfer();
@@ -100,12 +101,11 @@ try {
     document.body.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }));
   }, JSON.stringify(exportiert));
   await page.getByRole('button', { name: 'Übernehmen', exact: true }).click();
-  await labor.getByRole('navigation', { name: 'Zuletzt geöffnete Elektroprojekte' })
-    .getByRole('button').nth(2).waitFor();
+  await labor.locator('.ta-zuletzt button').nth(2).waitFor({ state: 'attached' });
   const importId = await projekt.inputValue();
   assert.notEqual(importId, importiert);
   await labor.locator('.ta-projektmenue summary').click();
-  await taste('Werkstatt beim Start öffnen').click();
+  await werkstattKlick(labor, 'Werkstatt beim Start öffnen');
   await page.evaluate(() => Store.flush());
   assert.deepEqual(errors, []);
   await app.close();
@@ -113,11 +113,10 @@ try {
   const neu = await app.firstWindow();
   await neu.waitForFunction(() => typeof Store !== 'undefined' && !!document.querySelector('#page')?.firstElementChild);
   const wieder = neu.locator('.ta-labor');
-  const liste = wieder.getByRole('combobox', { name: 'Projekt', exact: true });
-  await wieder.getByRole('navigation', { name: 'Zuletzt geöffnete Elektroprojekte' })
-    .getByRole('button').nth(2).waitFor();
+  const liste = wieder.getByRole('combobox', { name: 'Projekt', exact: true, includeHidden: true });
+  await wieder.locator('.ta-zuletzt button').nth(2).waitFor({ state: 'attached' });
   assert.equal(await liste.inputValue(), importId);
-  await wieder.getByRole('button', { name: 'S1 · Taster', exact: true }).click();
+  await werkstattKlick(wieder, 'S1 · Taster');
   await wieder.locator('.ta-signale').getByText('P1 · Glocke ertönt', { exact: true }).waitFor();
   await app.close();
   app = await starten(datei);

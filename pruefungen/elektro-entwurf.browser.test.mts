@@ -1,3 +1,4 @@
+import { werkstattKlick, werkstattMenue, werkstattProjektwahl } from './elektro-bedienung.mts';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
@@ -35,7 +36,7 @@ try {
     page.on('pageerror', e => fehler.push(e.message));
     const labor = page.locator('.ta-labor');
     const taste = (name: string) => labor.getByRole('button', { name, exact: true });
-    const click = (name: string) => mobil ? taste(name).tap() : taste(name).click();
+    const click = (name: string) => werkstattKlick(labor, name, mobil);
     const projektClick = async (name: string) => {
       const summary = labor.locator('.ta-projektmenue summary');
       if (mobil) await summary.tap();
@@ -43,8 +44,8 @@ try {
       await click(name);
     };
     const dialog = () => page.getByRole('dialog');
-    const auswahl = labor.getByRole('combobox', { name: 'Aufgabe', exact: true });
-    const projekte = labor.getByRole('combobox', { name: 'Projekt', exact: true });
+    const auswahl = labor.getByRole('combobox', { name: 'Aufgabe', exact: true, includeHidden: true });
+    const projekte = labor.getByRole('combobox', { name: 'Projekt', exact: true, includeHidden: true });
     const graph = () => labor.locator('.ta-bild svg');
     const status = (text: string) => labor.locator('.ta-signale').getByText(text, { exact: true }).waitFor();
     const knopf = (aktion: string, id: string) =>
@@ -70,6 +71,7 @@ try {
       await dialog().waitFor({ state: 'hidden' });
     }
     async function arbeitsgang(aktiv: boolean) {
+      await werkstattMenue(labor, 'ta-simmenue');
       const ruf = labor.locator('.ta-schalter button[data-id="S1"]');
       if (mobil) await ruf.tap();
       else await ruf.click();
@@ -183,11 +185,11 @@ try {
       await Store.flush();
     });
     await page.reload();
-    await projekte.selectOption(lernId);
+    await werkstattProjektwahl(labor, projekte, lernId);
     await click('Lösung prüfen');
     await labor.getByRole('status').getByText(/Soll-Zustand ist erfüllt/).waitFor();
 
-    await projekte.selectOption({ label: 'Mein Büroruf' });
+    await werkstattProjektwahl(labor, projekte, { label: 'Mein Büroruf' });
     await arbeitsgang(false);
     await click('Musterlösung laden');
     await arbeitsgang(true);
@@ -213,14 +215,14 @@ try {
     await click('Stromlaufschema');
     assert.match((await graph().locator('[data-aktion="teil"][data-id="S1"]').getAttribute('transform'))!, /translate\(360 210\) rotate\(90\)/);
 
-    await auswahl.selectOption('alarm');
+    await werkstattProjektwahl(labor, auswahl, 'alarm');
     await labor.getByRole('heading', { name: 'Temperaturalarm', exact: true }).waitFor();
     await projektClick('Als eigene Übung kopieren');
     await labor.getByRole('heading', { name: 'Temperaturalarm · Kopie', exact: true }).waitFor();
     await teil('P1').click();
     await click('Bauteil entfernen');
     assert.equal(await graph().locator('[data-aktion="teil"][data-id="P1"]').count(), 0);
-    await auswahl.selectOption('alarm');
+    await werkstattProjektwahl(labor, auswahl, 'alarm');
     assert.equal(await graph().locator('[data-aktion="geraet"][data-id="P1"]').count(), 1);
     assert.deepEqual(fehler, []);
     await context.close();

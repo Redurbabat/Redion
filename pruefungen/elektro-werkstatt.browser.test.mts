@@ -1,3 +1,4 @@
+import { werkstattKlick, werkstattMenue, werkstattProjektwahl } from './elektro-bedienung.mts';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
@@ -29,15 +30,15 @@ try {
 
     const labor = page.locator('.ta-labor');
     const taste = (name: string) => labor.getByRole('button', { name, exact: true });
-    const click = (name: string) => mobil ? taste(name).tap() : taste(name).click();
+    const click = (name: string) => werkstattKlick(labor, name, mobil);
     const signal = (text: string) => labor.locator('.ta-signale').getByText(text, { exact: true }).waitFor();
-    const aufgaben = labor.getByLabel('Aufgabe', { exact: true });
+    const aufgaben = labor.locator('[data-feld=aufgabe]');
     const arm = async (name: string) => {
       await click(name);
       assert.ok(await labor.locator('.ta-ader.aktiv').count() > 0);
     };
     const anzeige = async (id: string, name: string) => {
-      await aufgaben.selectOption(id);
+      await werkstattProjektwahl(labor, aufgaben, id);
       await labor.getByRole('heading', { name, exact: true }).waitFor();
     };
     const pin = (id: string) => labor.locator('.ta-inspektor button[data-aktion="pin"][data-id="' + id + '"]');
@@ -70,10 +71,10 @@ try {
     assert.match(await labor.locator('#ta-zeitstand').innerText(), /^0 \/ 180 s/);
     await click('Fehlersuche');
     await arm('65 °C');
-    assert.equal(await taste('+30 s simulieren').isEnabled(), false);
+    assert.equal(await labor.getByRole('button', { name: '+30 s simulieren', exact: true, includeHidden: true }).isEnabled(), false);
     await click('K2T:A1 ist offen');
     await pin('K2Ts:A1').click();
-    assert.equal(await taste('+30 s simulieren').isEnabled(), true);
+    assert.equal(await labor.getByRole('button', { name: '+30 s simulieren', exact: true, includeHidden: true }).isEnabled(), true);
 
     await anzeige('besuch', 'Büro-Besuchsanzeige');
     await arm('Anmelden');
@@ -127,15 +128,20 @@ try {
     await signal('Werkstatthorn still');
     await click('Q1:A1 ist offen');
     await pin('Q1s:A1').click();
+    await werkstattMenue(labor, 'ta-simmenue');
     await labor.locator('button[data-aktion="bedienen"][data-id="S1"][aria-pressed="false"]').waitFor();
     await click('S1 · Rufen');
     await signal('Werkstatthorn ertönt');
 
     for (const id of ['alarm', 'zeit', 'besuch', 'ruf']) {
-      await aufgaben.selectOption(id);
+      await werkstattProjektwahl(labor, aufgaben, id);
       for (const view of ['Geräteansicht', 'Grundriss', 'Installationsplan', 'Verdrahtung', 'Stromlaufschema']) {
         await click(view);
-        assert.equal(await taste(view).getAttribute('aria-pressed'), 'true');
+        if (mobil) {
+          assert.equal(await labor.getByRole('combobox', { name: 'Ansicht', exact: true }).locator('option:checked').textContent(), view);
+        } else {
+          assert.equal(await taste(view).getAttribute('aria-pressed'), 'true');
+        }
       }
       await click('Selbst verdrahten');
       assert.ok(await labor.locator('.ta-ader.lose').count() > 0);
@@ -147,9 +153,9 @@ try {
     await page.reload();
     await labor.waitFor();
     for (const id of ['alarm', 'zeit', 'besuch', 'ruf']) {
-      await aufgaben.selectOption(id);
+      await werkstattProjektwahl(labor, aufgaben, id);
       const projekt = labor.getByLabel('Projekt', { exact: true });
-      await projekt.selectOption({ label: (await projekt.locator('option').allTextContents()).find(text => text.startsWith('Fehlersuche'))! });
+      await werkstattProjektwahl(labor, projekt, { label: (await projekt.locator('option').allTextContents()).find(text => text.startsWith('Fehlersuche'))! });
       assert.equal(await labor.locator('.ta-ader.lose').count(), 0, id + ': reparierte Ader nicht gespeichert');
       assert.equal(await labor.getByRole('button', { name: /ist offen/ }).count(), 0);
     }

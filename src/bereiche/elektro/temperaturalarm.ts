@@ -172,74 +172,79 @@ const Temperaturalarm = (() => {
     wurzel.innerHTML = `
       <header class="ta-header">
         <div class="ta-identitaet">
-          ${aktion('zurueck', symbol('arrowL', 16) + 'Zur Elektro-Übersicht', '', 'class="ta-zurueck"')}
-          <p class="ta-kurs"></p>
-          <h1></h1>
+          <div class="ta-projekttitel">
+            ${aktion('zurueck', symbol('arrowL', 17), '', 'class="ta-zurueck" aria-label="Zur Elektro-Übersicht" title="Zur Elektro-Übersicht"')}
+            <h1></h1>
+          </div>
           <p class="ta-beschreibung"></p>
         </div>
-        <div class="ta-reihe ta-header-aktionen">
-          ${aktion('beispiele', symbol('bolt', 18) + 'Beispiel öffnen', '', 'class="ta-hauptaktion"')}
-          ${aktion('eigen-neu', symbol('plus', 18) + 'Leeres Projekt')}
-        </div>
-      </header>
-      <section class="ta-projekte" aria-label="Projekt auswählen">
-        <div class="ta-projektzeile">
-          <label class="ta-projektfeld"><span id="ta-aufgabe-label">Aufgabe</span>
-            <select data-feld="aufgabe" aria-labelledby="ta-aufgabe-label">${werkstatt.codes.map(code => {
-              const v = werkstatt.modelle[code];
-              return `<option value="${code}">${esc(v.kapitel + ' · ' + v.titel)}</option>`;
-            }).join('')}<option value="eigen">Eigene Übungen</option></select>
-          </label>
-          <label class="ta-projektfeld"><span id="ta-projekt-label">Projekt</span>
-            <select data-feld="projekt" aria-labelledby="ta-projekt-label"></select>
-          </label>
-          <details class="ta-projektmenue">
-            <summary>${symbol('dots', 18)}Projektmenü</summary>
-            <div class="ta-datei">
-              ${aktion('projekt-kopie', 'Als eigene Übung kopieren')}
-              ${aktion('projekt-name', 'Projekt benennen')}
-              ${aktion('geraet-erstellen', 'Eigenes Gerät anlegen')}
-              ${aktion('import', 'Projekt importieren')}${aktion('export', 'Projekt exportieren')}
-              ${aktion('plan-drucken', 'Plan als PDF speichern')}
-              ${aktion('start-werkstatt', 'Werkstatt beim Start öffnen')}
+        <div class="ta-kopfaktionen">
+          ${aktion('versorgung', '', '', 'class="ta-stromknopf" aria-pressed="true"')}
+          <details class="ta-simmenue" data-werkstattmenue>
+            <summary>Simulation</summary>
+            <div class="ta-menuefeld ta-bedienung">
+              <label class="ta-temp">Temperatur <output for="ta-temperatur">20 °C</output>
+                <input type="range" id="ta-temperatur" min="0" max="100" value="20" aria-describedby="ta-grenze">
+                <small id="ta-grenze">Beispielschwelle 50 °C</small>
+              </label>
+              <div class="ta-reihe ta-temp-knopfe">${aktion('kalt', '20 °C')}${aktion('warm', '65 °C')}</div>
+              <div class="ta-reihe ta-schalter"></div>
+              <div class="ta-reihe ta-zeit" hidden>
+                <span id="ta-zeitstand"></span>${aktion('zeit', '+30 s simulieren')}
+              </div>
+              <div class="ta-simulation" role="group" aria-label="Simulationszeit und Ton">
+                ${aktion('sim-pause', 'Simulation pausieren', '', 'aria-pressed="false"')}
+                ${aktion('sim-schritt', 'Einzelschritt +1 s')}
+                ${aktion('ton', 'Ton einschalten', '', 'aria-pressed="false"')}
+                ${aktion('tonpegel', 'Lautstärken')}
+              </div>
             </div>
+          </details>
+          <details class="ta-projektmenue" data-werkstattmenue>
+            <summary>Projektmenü</summary>
+            <section class="ta-menuefeld ta-projekte" aria-label="Projekt auswählen">
+              <div class="ta-reihe ta-header-aktionen">
+                ${aktion('beispiele', 'Beispiel öffnen', '', 'class="ta-hauptaktion"')}
+                ${aktion('eigen-neu', 'Leeres Projekt')}
+              </div>
+              <div class="ta-projektzeile">
+                <label class="ta-projektfeld"><span id="ta-aufgabe-label">Aufgabe</span>
+                  <select data-feld="aufgabe" aria-labelledby="ta-aufgabe-label">${werkstatt.codes.map(code => {
+                    const v = werkstatt.modelle[code];
+                    return `<option value="${code}">${esc(v.kapitel + ' · ' + v.titel)}</option>`;
+                  }).join('')}<option value="eigen">Eigene Übungen</option></select>
+                </label>
+                <label class="ta-projektfeld"><span id="ta-projekt-label">Projekt</span>
+                  <select data-feld="projekt" aria-labelledby="ta-projekt-label"></select>
+                </label>
+              </div>
+              <div class="ta-reihe ta-vorlagen" role="group" aria-label="Neue Kopie">
+                <span>Neue Kopie</span>
+                ${aktion('neu', 'Fertig verdrahtet', 'fertig')}${aktion('neu', 'Selbst verdrahten', 'uebung')}${aktion('neu', 'Fehlersuche', 'fehler')}
+              </div>
+              <nav class="ta-zuletzt" aria-label="Zuletzt geöffnete Elektroprojekte" hidden></nav>
+              <div class="ta-datei">
+                ${aktion('projekt-kopie', 'Als eigene Übung kopieren')}
+                ${aktion('projekt-name', 'Projekt benennen')}
+                ${aktion('geraet-erstellen', 'Eigenes Gerät anlegen')}
+                ${aktion('import', 'Projekt importieren')}${aktion('export', 'Projekt exportieren')}
+                ${aktion('plan-drucken', 'Plan als PDF speichern')}
+                ${aktion('start-werkstatt', 'Werkstatt beim Start öffnen')}
+              </div>
+            </section>
           </details>
           <input type="file" data-feld="import" accept=".redion-elektro,.redion-elektro.json,.json,application/json" hidden>
         </div>
-        <div class="ta-reihe ta-vorlagen" role="group" aria-label="Neue Kopie">
-          <span>Neue Kopie</span>
-          ${aktion('neu', 'Fertig verdrahtet', 'fertig')}
-          ${aktion('neu', 'Selbst verdrahten', 'uebung')}
-          ${aktion('neu', 'Fehlersuche', 'fehler')}
-        </div>
-        <nav class="ta-zuletzt" aria-label="Zuletzt geöffnete Elektroprojekte" hidden></nav>
-      </section>
-      <div class="ta-bedienung">
-        <label class="ta-temp">Temperatur <output for="ta-temperatur">20 °C</output>
-          <input type="range" id="ta-temperatur" min="0" max="100" value="20" aria-describedby="ta-grenze">
-          <small id="ta-grenze">Beispielschwelle 50 °C</small>
-        </label>
-        <div class="ta-reihe ta-shortcuts">
-          <div class="ta-reihe ta-temp-knopfe">${aktion('kalt', '20 °C')}${aktion('warm', '65 °C')}</div>
-          <div class="ta-reihe ta-schalter"></div>
-          ${aktion('versorgung', 'Versorgung ausschalten', '', 'aria-pressed="true"')}
-          ${aktion('ton', 'Ton einschalten', '', 'aria-pressed="false"')}
-          ${aktion('tonpegel', 'Lautstärken')}
-        </div>
-        <div class="ta-reihe ta-zeit" hidden>
-          <span id="ta-zeitstand"></span>${aktion('zeit', '+30 s simulieren')}
-        </div>
-        <div class="ta-simulation" role="group" aria-label="Simulationszeit">
-          ${aktion('sim-pause', 'Simulation pausieren', '', 'aria-pressed="false"')}
-          ${aktion('sim-schritt', 'Einzelschritt +1 s')}
-        </div>
-        <div class="ta-signale" aria-live="polite"></div>
-      </div>
+      </header>
       <div class="ta-ansichtsbereich">
         <div class="ta-ansichten" role="group" aria-label="Ansichten">
           ${Object.entries(ansichten).map(([id, a]) => aktion('ansicht', symbol(a.icon) + '<span>' + a.label + '</span>', id,
             `aria-pressed="${id === ansicht}"`)).join('')}
         </div>
+        <label class="ta-ansichtwahl">Ansicht
+          <select data-feld="ansicht">${Object.entries(ansichten).map(([id, a]) =>
+            `<option value="${id}"${id === ansicht ? ' selected' : ''}>${a.label}</option>`).join('')}</select>
+        </label>
       </div>
       <div class="ta-arbeit">
         <aside class="ta-katalog" aria-label="Bauteilpalette" hidden>
@@ -251,7 +256,17 @@ const Temperaturalarm = (() => {
           <div class="ta-katalog-liste"></div>
         </aside>
         <div class="ta-haupt" tabindex="-1" aria-label="Plan und Werkzeuge">
-          <div class="ta-werkzeuge"></div>
+          <div class="ta-werkzeuge">
+            <div class="ta-werkzeuggruppe" role="group" aria-label="Direkte Werkzeuge"></div>
+            <div class="ta-werkzeugoptionen">
+              <details class="ta-werkzeugmenue" data-werkstattmenue>
+                <summary>Werkzeuge</summary>
+                <div class="ta-menuefeld ta-weitere-werkzeuge"></div>
+              </details>
+              <div class="ta-verlauf"></div>
+            </div>
+            <div class="ta-gruppenleiste"></div>
+          </div>
           <div class="ta-plaene">
             <div class="ta-planfeld">
               <div class="ta-bild"></div>
@@ -265,6 +280,7 @@ const Temperaturalarm = (() => {
             </section>
           </div>
           <div class="ta-legende"></div>
+          <div class="ta-signale" aria-live="polite"></div>
         </div>
         <aside class="ta-inspektor" tabindex="-1" aria-label="Anschlüsse und Messwerte"></aside>
       </div>
@@ -282,7 +298,7 @@ const Temperaturalarm = (() => {
     const ui = (name: string) => wurzel.querySelector<HTMLElement>(name)!;
     const aufgabenFeld = wurzel.querySelector<HTMLSelectElement>('[data-feld="aufgabe"]')!;
     const projektFeld = wurzel.querySelector<HTMLSelectElement>('[data-feld="projekt"]')!;
-
+    const ansichtFeld = wurzel.querySelector<HTMLSelectElement>('[data-feld="ansicht"]')!;
     const importFeld = wurzel.querySelector<HTMLInputElement>('[data-feld="import"]')!;
     const lauftext = (nachricht: string) => {
       hinweis = nachricht;
@@ -2204,24 +2220,26 @@ const Temperaturalarm = (() => {
       const format = ansicht !== 'verdrahtung' ? aktion('einpassen',
         eingepasst.has(ansicht) ? 'Plan vergrössern' : 'Plan einpassen', '',
         `aria-pressed="${eingepasst.has(ansicht)}"`) : '';
-      const neu = bearbeitbar() ? aktion('teil-neu', symbol('plus', 16) + 'Bauteil hinzufügen', '', 'class="ta-hauptaktion"') : '';
+      const neu = bearbeitbar() ? aktion('teil-neu', symbol('plus', 16) + 'Bauteil', '',
+        'class="ta-hauptaktion" aria-label="Bauteil hinzufügen" title="Bauteil hinzufügen"') : '';
       const plan = planWerkzeuge();
       const verschieben = aktion('platzieren', 'Gerät verschieben', '', `aria-pressed="${platzieren}"`);
-      let fach: string;
+      let direkt: string, fach: string;
       if (ansicht === 'grundriss') {
-        fach = `${verschieben}${bearbeitbar() ? aktion('raeume', 'Räume beschriften') : ''}${plan}`;
+        direkt = verschieben;
+        fach = `${bearbeitbar() ? aktion('raeume', 'Räume beschriften') : ''}${plan}`;
       } else if (ansicht === 'installation') {
-        fach = `${aktion('kabel', weg ? 'Kabelweg abbrechen' : 'Kabelweg zeichnen', '', `aria-pressed="${!!weg}"`)}
-          ${aktion('material', 'Materialliste öffnen')}`;
+        direkt = aktion('kabel', weg ? 'Kabelweg abbrechen' : 'Kabelweg zeichnen', '', `aria-pressed="${!!weg}"`);
+        fach = aktion('material', 'Materialliste öffnen');
       } else {
         const edit = bearbeitbar() && istGrafik() ? verschieben : '';
         const knoten = bearbeitbar() && ansicht === 'stromlauf'
           ? aktion('abzweig', 'Abzweigung setzen', '', `aria-pressed="${knotenEin}"`) : '';
         const knick = bearbeitbar() && ansicht === 'stromlauf' && gespeicherteAder()?.nach
           ? aktion('knick-setzen', 'Knickpunkt setzen', '', `aria-pressed="${knickEinfuegen}"`) : '';
-        fach = `${werkstatt.fehlerAktiv(projekt) ? '' : aktion('modus', 'Verdrahten', 'verdrahten', `aria-pressed="${modus === 'verdrahten'}"`)}
-          ${aktion('modus', 'Spannung messen', 'messen', `aria-pressed="${modus === 'messen'}"`)}
-          ${aktion('modus', 'Durchgang prüfen', 'durchgang', `aria-pressed="${modus === 'durchgang'}"`)}${edit}${knoten}${knick}${plan}`;
+        direkt = `${werkstatt.fehlerAktiv(projekt) ? '' : aktion('modus', 'Verdrahten', 'verdrahten', `aria-pressed="${modus === 'verdrahten'}"`)}
+          ${aktion('modus', 'Messen', 'messen', `aria-label="Spannung messen" title="Spannung messen" aria-pressed="${modus === 'messen'}"`)}`;
+        fach = `${aktion('modus', 'Durchgang prüfen', 'durchgang', `aria-pressed="${modus === 'durchgang'}"`)}${edit}${knoten}${knick}${plan}`;
       }
       const zoomLeiste = ansicht === 'verdrahtung' ? '' : aktion('zoom', '−', 'minus', 'aria-label="Zoom verkleinern"')
         + aktion('zoom', '+', 'plus', 'aria-label="Zoom vergrössern"')
@@ -2233,13 +2251,18 @@ const Temperaturalarm = (() => {
         ${aktion('gruppenaktion', 'Gruppe kopieren', 'kopieren')}
         ${aktion('gruppenaktion', 'Links ausrichten', 'links')}${aktion('gruppenaktion', 'Oben ausrichten', 'oben')}
       </div>` : '';
-      return `<div class="ta-werkzeuggruppe" role="group" aria-label="Werkzeuge für ${ansichten[ansicht].label}">${neu}${fach}${mehr}
-        ${ansicht === 'geraete' ? aktion('anschlussseite', anschlussseite ? 'Gerätefront' : 'Anschlussseite', '', `aria-pressed="${anschlussseite}"`) : ''}</div>
-        <div class="ta-verlauf" role="group" aria-label="Verlauf und Ansicht">${format}${zoomLeiste}${undo}
-          ${aktion('vergleich', vergleich ? 'Vergleich schliessen' : 'Zweite Ansicht', '', `aria-pressed="${!!vergleich}"`)}
-          ${ansicht === 'stromlauf' && bearbeitbar() ? aktion('palette', 'Bauteilpalette', '', `aria-pressed="${paletteOffen}"`) : ''}
-          ${aktion('inspektor', symbol('panelR', 16) + 'Anschlüsse', '', `class="ta-sprung" aria-expanded="${inspektorOffen}"`)}</div>
-        ${gruppenLeiste}`;
+      return {
+        '.ta-werkzeuggruppe': neu + direkt + (ansicht === 'geraete'
+          ? aktion('anschlussseite', anschlussseite ? 'Gerätefront' : 'Anschlussseite', '', `aria-pressed="${anschlussseite}"`) : ''),
+        '.ta-weitere-werkzeuge': `<div class="ta-menuegruppe">${fach}${mehr}
+            ${ansicht === 'stromlauf' && bearbeitbar() ? aktion('palette', 'Bauteilpalette', '', `aria-pressed="${paletteOffen}"`) : ''}
+          </div>
+          <div class="ta-menuegruppe">${format}${zoomLeiste}${undo}
+            ${aktion('vergleich', vergleich ? 'Vergleich schliessen' : 'Zweite Ansicht', '', `aria-pressed="${!!vergleich}"`)}
+          </div>`,
+        '.ta-verlauf': aktion('inspektor', symbol('panelR', 16) + 'Anschlüsse', '', `aria-expanded="${inspektorOffen}"`),
+        '.ta-gruppenleiste': gruppenLeiste
+      };
     }
 
     function inspektor() {
@@ -2374,9 +2397,7 @@ const Temperaturalarm = (() => {
       const gruppe = projekte.filter(p => werkstatt.aufgabeVon(p) === aufgabe);
       const waehle = gruppe.some(p => p.id === projekt.id) ? gruppe : gruppe.concat(projekt);
       aufgabenFeld.value = aufgabe;
-      ui('.ta-projekte').inert = !!lernvorschau;
-      ui('.ta-header-aktionen').inert = !!lernvorschau;
-      ui('.ta-kurs').textContent = 'Elektro-Werkstatt · ' + modell.kapitel;
+      ui('.ta-projektmenue').inert = !!lernvorschau;
       ui('h1').textContent = modell.titel;
       ui('.ta-beschreibung').textContent = modell.beschreibung;
       ui('.ta-temp').hidden = ui('.ta-temp-knopfe').hidden = !modell.temperatur;
@@ -2394,7 +2415,7 @@ const Temperaturalarm = (() => {
       startWerkstatt.textContent = istStart ? 'Werkstatt beim Start ✓' : 'Werkstatt beim Start öffnen';
       startWerkstatt.setAttribute('aria-pressed', String(istStart));
       const autorBereich = ui('.ta-autor');
-      const autorPosition = ui(projekt.entwurf?.lernkopie ? '.ta-bedienung' : '.ta-quellen');
+      const autorPosition = ui(projekt.entwurf?.lernkopie ? '.ta-ansichtsbereich' : '.ta-quellen');
       if (autorBereich.nextElementSibling !== autorPosition) autorPosition.before(autorBereich);
       autorBereich.hidden = !projekt.entwurf;
       const autor = autorHtml();
@@ -2420,7 +2441,9 @@ const Temperaturalarm = (() => {
       wurzel.querySelector<HTMLInputElement>('#ta-temperatur')!.value = String(temperatur);
       ui('output').textContent = temperatur + ' °C';
       const versorgungsKnopf = ui('[data-aktion="versorgung"]');
-      versorgungsKnopf.textContent = versorgt ? 'Versorgung ausschalten' : 'Versorgung einschalten';
+      versorgungsKnopf.textContent = versorgt ? 'Strom an' : 'Strom aus';
+      versorgungsKnopf.setAttribute('aria-label', versorgt ? 'Versorgung ausschalten' : 'Versorgung einschalten');
+      versorgungsKnopf.title = versorgungsKnopf.getAttribute('aria-label')!;
       versorgungsKnopf.setAttribute('aria-pressed', String(versorgt));
       const pauseKnopf = ui('[data-aktion="sim-pause"]');
       pauseKnopf.textContent = pausiert ? 'Simulation fortsetzen' : 'Simulation pausieren';
@@ -2445,7 +2468,12 @@ const Temperaturalarm = (() => {
       if (signaleElement.innerHTML !== status + schutzStatus) signaleElement.innerHTML = status + schutzStatus;
       wurzel.querySelectorAll<HTMLElement>('[data-aktion="ansicht"]').forEach(e =>
         e.setAttribute('aria-pressed', String(e.dataset.id === ansicht)));
-      ui('.ta-werkzeuge').innerHTML = werkzeuge();
+      ansichtFeld.value = ansicht;
+      for (const [selector, html] of Object.entries(werkzeuge())) {
+        const feld = ui(selector);
+        if (feld.innerHTML !== html) feld.innerHTML = html;
+      }
+      ui('.ta-arbeit').classList.toggle('ta-mit-inspektor', inspektorOffen);
       paletteMalen();
       flaecheMalen();
       anschlussVorschau(zielPin);
@@ -2476,8 +2504,20 @@ const Temperaturalarm = (() => {
       }
     }
 
-    const projektmenue = wurzel.querySelector<HTMLDetailsElement>('.ta-projektmenue')!;
-    const menueKnopf = projektmenue.querySelector('summary')!;
+    const menues = Array.from(wurzel.querySelectorAll<HTMLDetailsElement>('[data-werkstattmenue]'));
+    const menueereignisse = new AbortController();
+    for (const menue of menues) menue.addEventListener('toggle', () => {
+      if (menue.open) for (const anderes of menues) if (anderes !== menue) anderes.open = false;
+    });
+    ansichtFeld.addEventListener('change', () => {
+      const sicht = ansichtFeld.value;
+      if (!Object.hasOwn(ansichten, sicht) || sicht === ansicht) return;
+      wurzel.querySelector<HTMLButtonElement>(`[data-aktion="ansicht"][data-id="${sicht}"]`)?.click();
+    });
+    document.addEventListener('pointerdown', e => {
+      if (!(e.target instanceof Node)) return;
+      for (const menue of menues) if (menue.open && !menue.contains(e.target)) menue.open = false;
+    }, { signal: menueereignisse.signal });
     const abschnittZeigen = (name: '.ta-haupt' | '.ta-inspektor') => {
       const abschnitt = ui(name);
       abschnitt.focus({ preventScroll: true });
@@ -2492,11 +2532,13 @@ const Temperaturalarm = (() => {
       }
       const ziel = event.target.closest<HTMLElement | SVGElement>('[data-aktion]');
       const id = ziel?.dataset.id ?? '';
-      if (projektmenue.open && ziel?.closest('.ta-datei')) {
-        projektmenue.open = false;
-        menueKnopf.focus({ preventScroll: true });
-      } else if (projektmenue.open && !projektmenue.contains(event.target)) {
-        projektmenue.open = false;
+      if (ziel) for (const menue of menues) {
+        if (!menue.open) continue;
+        if (!menue.contains(ziel)) menue.open = false;
+        else if (!menue.matches('.ta-simmenue') || ziel.dataset.aktion === 'tonpegel') {
+          menue.open = false;
+          menue.querySelector('summary')?.focus({ preventScroll: true });
+        }
       }
       hinweis = '';
       // Beim Auswählen wird das SVG neu gezeichnet. Der zweite Klick muss
@@ -2774,9 +2816,10 @@ const Temperaturalarm = (() => {
         case 'vergleich-geraet': if (modell.istGeraet(id)) geraetKlick(id); break;
         case 'anschlussseite': anschlussseite = !anschlussseite; break;
         case 'inspektor':
-          inspektorOffen = true;
+          inspektorOffen = !inspektorOffen;
           aktualisieren(false);
-          ui('.ta-inspektor').focus({ preventScroll: true });
+          if (inspektorOffen) ui('.ta-inspektor').focus({ preventScroll: true });
+          else ui('[data-aktion="inspektor"]').focus({ preventScroll: true });
           return;
         case 'zum-plan':
           inspektorOffen = false;
@@ -3048,6 +3091,14 @@ const Temperaturalarm = (() => {
     zeichenflaeche.addEventListener('pointerup', ziehBeenden);
     zeichenflaeche.addEventListener('pointercancel', ziehBeenden);
     wurzel.addEventListener('keydown', e => {
+      const offenesMenue = e.key === 'Escape' ? menues.find(menue => menue.open) : undefined;
+      if (offenesMenue) {
+        e.preventDefault();
+        e.stopPropagation();
+        offenesMenue.open = false;
+        offenesMenue.querySelector('summary')?.focus({ preventScroll: true });
+        return;
+      }
       if (e.key === 'Escape' && (palettenTeil || gruppenmodus || inspektorOffen)) {
         palettenTeil = null;
         gruppenmodus = false;
@@ -3055,13 +3106,6 @@ const Temperaturalarm = (() => {
         inspektorOffen = false;
         aktualisieren(false);
         e.preventDefault();
-        return;
-      }
-      if (e.key === 'Escape' && projektmenue.open && e.target instanceof Node && projektmenue.contains(e.target)) {
-        e.preventDefault();
-        e.stopPropagation();
-        projektmenue.open = false;
-        menueKnopf.focus();
         return;
       }
       if (e.target instanceof HTMLButtonElement && e.target.dataset.aktion === 'ansicht'
@@ -3120,6 +3164,7 @@ const Temperaturalarm = (() => {
     const beobachter = new MutationObserver(() => {
       if (wurzel.isConnected) return;
       beobachter.disconnect();
+      menueereignisse.abort();
       window.clearInterval(takt);
       simulationStoppen();
       audio.schliessen();
