@@ -413,8 +413,8 @@ const Temperaturalarm = (() => {
       if (id && !ader) return;
       const aktuell = ader ? ader.farbe : neueAderfarbe;
       const farben = [undefined, ...Object.keys(werkstatt.aderfarben).filter(werkstatt.istAderfarbe)];
-      const optionen = farben.map(farbe => `<label>${farbpunkt(farbe)}<input type="radio" name="farbe"
-        value="${farbe ?? ''}" ${farbe === aktuell ? 'checked' : ''}>${farbe ?? 'Automatisch'}</label>`).join('');
+      const optionen = farben.map(farbe => `<label><input type="radio" name="farbe"
+        value="${farbe ?? ''}" ${farbe === aktuell ? 'checked' : ''}>${farbpunkt(farbe)}<span>${farbe ?? 'Automatisch'}</span><b aria-hidden="true">✓</b></label>`).join('');
       dialog(ader ? 'Farbe für Ader ' + ader.id.slice(1) : 'Farbe für neue Adern',
         `<div class="ta-farbpalette">${optionen}</div>`, 'Farbe übernehmen', daten => {
           const wert = daten.get('farbe');
@@ -2045,11 +2045,11 @@ const Temperaturalarm = (() => {
       const abgeblendet = fokusAdern.size > 0 && !fokusAdern.has(a.id);
       const zeichen = leiterVon(a);
       return `<g class="ta-ader${aktiv ? ' aktiv' : ''}${potential ? ' potential' : ''}${!a.nach ? ' lose' : ''}${markiert === a.id ? ' markiert' : ''}${fehler ? ' fehler' : ''}${abgeblendet ? ' abgeblendet' : ''}"
-        ${attrs('ader', a.id, 'Ader ' + a.id.slice(1) + (zeichen ? ' · ' + zeichen : '') + ' · ' + modell.pinNamen(a.von) + (a.nach ? ' zu ' + modell.pinNamen(a.nach) : ' · lose'), markiert === a.id)}>
+        ${attrs('ader', a.id, 'Ader ' + a.id.slice(1) + (zeichen ? ' · ' + zeichen : '') + ' · ' + modell.pinNamen(a.von) + (a.nach ? ' zu ' + modell.pinNamen(a.nach) : ' · lose') + (a.farbe ? ' · ' + a.farbe : '') + (aktiv ? ' · Strom fliesst' : ''), markiert === a.id)}>
         <title>${esc(modell.pinNamen(a.von))} → ${a.nach ? esc(modell.pinNamen(a.nach)) : 'Offen'} · ${wert(strom, 'A')}${zeichen ? ' · ' + zeichen : ''}${potential ? ' · Spannung zum Bezugspunkt' : ''}</title>
         <path class="ta-adertreffer" d="${d}"/>${markiert === a.id ? `<path class="ta-aderauswahl" d="${d}"/>` : ''}
         ${farbigeAder(a, d)}<path class="ta-aderlinie" d="${d}"/>
-        ${spitze ? `<circle class="ta-loses-ende" cx="${spitze[0]}" cy="${spitze[1]}" r="3"/>` : ''}${aktiv ? `<path class="ta-fluss" d="${d}"/>` : ''}</g>`;
+        ${spitze ? `<circle class="ta-loses-ende" cx="${spitze[0]}" cy="${spitze[1]}" r="3"/>` : ''}${aktiv ? `<path class="ta-fluss ta-fluss-kontur" d="${d}"/><path class="ta-fluss" d="${d}"/>` : ''}</g>`;
     }
 
     function aderEtiketten(kennzeichen: boolean, nummern: boolean): string {
@@ -2406,8 +2406,12 @@ const Temperaturalarm = (() => {
           ? aktion('abzweig', 'Abzweigung setzen', '', `aria-pressed="${knotenEin}"`) : '';
         const knick = bearbeitbar() && ansicht === 'stromlauf' && gespeicherteAder()?.nach
           ? aktion('knick-setzen', 'Knickpunkt setzen', '', `aria-pressed="${knickEinfuegen}"`) : '';
+        const farbname = neueAderfarbe ?? 'Automatisch';
+        const farbwahl = bearbeitbar() && modus === 'verdrahten' && !werkstatt.fehlerAktiv(projekt)
+          ? aktion('ader-farbe', farbpunkt(neueAderfarbe) + farbname, '',
+            `aria-label="Aderfarbe für neue Adern: ${farbname}" title="Farbe für neue Adern"`) : '';
         direkt = `${werkstatt.fehlerAktiv(projekt) ? '' : aktion('modus', 'Verdrahten', 'verdrahten', `aria-pressed="${modus === 'verdrahten'}"`)}
-          ${aktion('modus', 'Messen', 'messen', `aria-label="Spannung messen" title="Spannung messen" aria-pressed="${modus === 'messen'}"`)}`;
+          ${farbwahl}${aktion('modus', 'Messen', 'messen', `aria-label="Spannung messen" title="Spannung messen" aria-pressed="${modus === 'messen'}"`)}`;
         fach = `${aktion('modus', 'Durchgang prüfen', 'durchgang', `aria-pressed="${modus === 'durchgang'}"`)}${edit}${knoten}${knick}${plan}`;
       }
       const zoomLeiste = ansicht === 'verdrahtung' ? '' : aktion('zoom', '−', 'minus', 'aria-label="Zoom verkleinern"')
@@ -2423,8 +2427,7 @@ const Temperaturalarm = (() => {
       const fokus = aktion('planfokus', symbol('panelL', 17) + '<span>Planfokus</span>', '',
         `class="ta-fokusknopf" aria-label="Planfokus" aria-pressed="${planfokus}" title="Mehr Platz für den Plan (Esc zum Beenden)"`);
       return {
-        '.ta-werkzeuggruppe': neu + direkt + (bearbeitbar() && modus === 'verdrahten' && (istGrafik() || ansicht === 'verdrahtung')
-          ? aktion('ader-farbe', farbpunkt(neueAderfarbe) + 'Aderfarbe', '', 'title="Farbe für neue Adern"') : '') + (ansicht === 'geraete'
+        '.ta-werkzeuggruppe': neu + direkt + (ansicht === 'geraete'
           ? aktion('anschlussseite', anschlussseite ? 'Gerätefront' : 'Anschlussseite', '', `aria-pressed="${anschlussseite}"`) : ''),
         '.ta-weitere-werkzeuge': `<div class="ta-menuegruppe">${fach}${mehr}
             ${ansicht === 'stromlauf' && bearbeitbar() ? aktion('palette', 'Bauteilpalette', '', `aria-pressed="${paletteOffen}"`) : ''}
@@ -2497,7 +2500,7 @@ const Temperaturalarm = (() => {
         <p>${spitzen}</p></div><strong class="ta-wert">${esc(messErgebnis())}</strong>`
         : ader ? `<div><b>Ader ${esc(ader.id.slice(1))}${leiter ? ' · ' + leiter : ''}</b>
           ${zustand ? `<span>${zustand}</span>` : ''}
-          ${bearbeitbar() ? aktion('ader-farbe', farbpunkt(ader.farbe) + (ader.farbe ?? 'Farbe wählen'), ader.id, 'aria-label="Aderfarbe ändern"') : ''}
+          ${bearbeitbar() ? aktion('ader-farbe', farbpunkt(ader.farbe) + 'Ader ' + esc(ader.id.slice(1)) + ' umfärben', ader.id) : ''}
           <p>${esc(modell.pinNamen(ader.von))} → ${ader.nach ? esc(modell.pinNamen(ader.nach)) : 'Offen'}
             ${ansicht === 'installation' && !projekt.kabel.some(k => kabelAdern(k).includes(ader)) ? ' · Kein Kabelweg zugeordnet' : ''}</p></div>
           <strong class="ta-wert${(strom ?? 0) > 0 ? ' ta-stromwert' : ''}">${esc(wert(strom, 'A'))}</strong>`

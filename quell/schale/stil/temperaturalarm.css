@@ -583,9 +583,21 @@
 
 .ta-farbpunkt { display:inline-block; width: .95em; height: .95em; border: 1px solid currentColor; border-radius: 50%; vertical-align: middle; margin-inline-end: .35em; flex-shrink: 0; }
 .ta-farbpalette { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
-.ta-dialog .ta-farbpalette label { display: flex; flex-direction: row; align-items: center; gap: .35rem; padding: .5rem; cursor: pointer; }
-.ta-dialog .ta-farbpalette input { width: auto; min-width: 0; }
+.ta-dialog .ta-farbpalette label {
+  position: relative; display: flex; align-items: center; min-height: 46px; gap: .55rem; padding: .25rem .55rem;
+  border: 1px solid var(--ta-line); border-radius: 8px; cursor: pointer;
+}
+.ta-dialog .ta-farbpalette input[type="radio"] {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;
+}
+.ta-farbpalette .ta-farbpunkt { width: 1.35em; height: 1.35em; margin: 0; }
+.ta-farbpalette label:has(:checked) { border-color: var(--ta-blue); background: var(--ta-flaeche); }
+.ta-farbpalette label:has(:focus-visible) { outline: 2px solid var(--ta-blue); outline-offset: 2px; }
+.ta-farbpalette b { margin-inline-start: auto; visibility: hidden; }
+.ta-farbpalette input:checked ~ b { visibility: visible; }
 .ta-ader .ta-isolation ~ .ta-aderlinie, .ta-kreuzung .ta-isolation + .ta-aderlinie { stroke: transparent; }
 .ta-ader.potential .ta-isolation ~ .ta-aderlinie { stroke: var(--ta-potential); stroke-width: 2; }
 .ta-ader.fehler .ta-isolation ~ .ta-aderlinie, .ta-ader.lose .ta-isolation ~ .ta-aderlinie { stroke: var(--ta-ende); stroke-width: 2; }
 .ta-ader .ta-isolation ~ .ta-fluss { stroke-width: 2; }
+
+.ta-ader .ta-fluss-kontur, .ta-ader .ta-isolation ~ .ta-fluss-kontur { stroke: #233138; stroke-width: 3.8; }

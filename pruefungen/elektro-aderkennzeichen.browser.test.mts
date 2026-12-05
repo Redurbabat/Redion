@@ -73,8 +73,11 @@ try {
     }
     await klick('Ader 2');
     assert.match(await inspektor.locator('.ta-aderart').innerText(), /L2\s+Automatisch/);
-    await klick('Aderfarbe ändern');
+    await klick('Ader 2 umfärben');
     await dialog.getByRole('radio', { name: 'Schwarz' }).check();
+    const kachel = dialog.getByRole('radio', { name: 'Schwarz' }).locator('..');
+    assert.equal(await kachel.locator('b').isVisible(), true);
+    assert.ok((await kachel.boundingBox())!.height >= 44);
     if (bilder) await dialog.screenshot({ path: join(bilder, 'Aderfarben-' + (handy ? 'Handy' : 'Desktop') + '.png') });
     await dialog.getByRole('button', { name: 'Farbe übernehmen' }).click();
     assert.match(await zeilen.innerText(), /Schwarz/);
@@ -112,9 +115,19 @@ try {
     assert.equal(await etikett('L3').count(), 0);
     const isolation = (id: string) => plan.locator('.ta-ader[data-id="' + id + '"] .ta-isolation');
     await isolation('a2').waitFor();
-    await klick('Aderfarbe');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const aktiveAder = plan.locator('.ta-ader.aktiv[data-id="a2"]');
+    assert.match(await aktiveAder.getAttribute('aria-label') ?? '', /Schwarz · Strom fliesst/);
+    const muster = await aktiveAder.locator('.ta-fluss').last().evaluate(el => {
+      const stil = getComputedStyle(el);
+      return { animation: stil.animationName, striche: stil.strokeDasharray };
+    });
+    assert.equal(muster.animation, 'none');
+    assert.notEqual(muster.striche, 'none');
+    await klick('Aderfarbe für neue Adern: Automatisch');
     await dialog.getByRole('radio', { name: 'Violett' }).check();
     await dialog.getByRole('button', { name: 'Farbe übernehmen' }).click();
+    assert.match(await werkstatt.getByRole('button', { name: 'Aderfarbe für neue Adern: Violett' }).innerText(), /Violett/);
     for (const pin of ['M1:W2', 'M1:V2']) await plan.locator('.ta-pin[data-id="' + pin + '"]').press('Enter');
     await isolation('a7').waitFor({ state: 'attached' });
     assert.equal(await isolation('a7').locator('path').last().getAttribute('stroke'), '#b684d9');
