@@ -704,7 +704,9 @@ const TemperaturalarmModell = (() => {
         const abschnitte = { F1: 'Versorgung', S1: 'Steuerung', Q1k1: 'Motor', Q1k2: 'Meldungen' };
         return { ...p, adern, entwurf: { ...p.entwurf, name: beispiele.motorMinuterie, knoten,
                 teile: p.entwurf.teile.map(t => abschnitte[t.id] ? { ...t, abschnitt: abschnitte[t.id] } : t),
-                namen: { ...p.entwurf.namen, K1: 'Minuterie · 30 s', P1: 'Betrieb', P2: 'Bereit' },
+                front: { G1: [40, 85], F1: [190, 85], S1: [340, 85], S2: [490, 85], K1: [640, 85],
+                    Q1: [42, 275], M1: [300, 275], P1: [458, 275], P2: [625, 275] },
+                namen: { ...p.entwurf.namen, K1: 'Minuterie', P1: 'Betrieb', P2: 'Bereit' },
                 auftrag: { text: 'Drücke S1 oder S2. Verfolge den Strom über K1 und Q1 zum Motor M1. Beobachte die Betriebslampe P1 und die Bereitlampe P2 beim Loslassen und nach 30 Sekunden.',
                     muster: adern, start: adern.filter(a => !['a8', 'a10', 'a13', 'a15', 'a17', 'a19'].includes(a.id)), prueffaelle,
                     fehlersuche: { ader: 'a10', text: 'S1 startet den Motor, S2 reagiert nicht. Finde die unterbrochene Ader.',

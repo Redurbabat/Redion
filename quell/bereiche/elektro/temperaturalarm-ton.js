@@ -242,10 +242,17 @@ const TemperaturalarmTon = (() => {
                 ton.start();
                 return ton;
             });
-            return () => {
-                for (const ton of toene)
-                    ton.stop();
-                brummen.disconnect();
+            return (auslaufen = false) => {
+                const jetzt = aktuell.currentTime;
+                const ende = jetzt + (auslaufen ? 1.35 : 0);
+                brummen.gain.cancelScheduledValues(jetzt);
+                brummen.gain.setTargetAtTime(0, jetzt, auslaufen ? .32 : .001);
+                for (const ton of toene) {
+                    ton.frequency.cancelScheduledValues(jetzt);
+                    ton.frequency.setTargetAtTime(20, jetzt, .4);
+                    ton.stop(ende);
+                }
+                toene.at(-1).addEventListener('ended', () => brummen.disconnect(), { once: true });
             };
         }
         function melder(id, typ, an) {
@@ -262,7 +269,7 @@ const TemperaturalarmTon = (() => {
                     melderQuellen.set(id, () => neu.stop());
             }
             if (!an && beenden) {
-                beenden();
+                beenden(typ === 'motor');
                 melderQuellen.delete(id);
             }
         }
@@ -272,7 +279,10 @@ const TemperaturalarmTon = (() => {
             melderQuellen.clear();
         }
         function impuls(typ, an) {
-            abspielen(typ, false, an ? 1 : 0.85);
+            if (typ === 'schuetz')
+                abspielen('relais', false, an ? .78 : .65);
+            else
+                abspielen(typ, false, an ? 1 : 0.85);
         }
         function stopp() {
             melderStoppen();

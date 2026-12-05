@@ -104,6 +104,7 @@ const Temperaturalarm = (() => {
     const tastTimer = new Map<string, number>();
     let uhren: Record<string, number> = {};
     let schutz: Schutzstand = {};
+    const rotoren = new Map<string, { tempo: number; winkel: number }>();
     let letzterTakt = performance.now();
     let pausiert = false;
     let folgeSichtbar = false;
@@ -1221,7 +1222,7 @@ const Temperaturalarm = (() => {
     function ziehStarten(event: PointerEvent) {
       if (planBedienen || gruppenmodus || panoramamodus || !bearbeitbar() || (ansicht !== 'stromlauf' && ansicht !== 'geraete' && ansicht !== 'grundriss')
         || (event.button !== 0) || !(event.target instanceof Element) || knotenEin || knickEinfuegen || zeichenwerkzeug || platzieren) return;
-      if (event.target.closest('.ta-frontbedienung')) return;
+      if (event.target.closest('.ta-frontbedienung, .ta-zeitknopf')) return;
       const bild = event.target.closest('.ta-plan[data-drag="true"]');
       if (!bild || !event.isPrimary) return;
       const ziehbar = (el: Element) => el.closest<SVGElement>(
@@ -1773,12 +1774,16 @@ const Temperaturalarm = (() => {
         if (ereignisse.length) schaltfolge = [ereignisse, ...schaltfolge].slice(0, 8);
       }
       if (modell.zeitAngaben.some(([id]) => vorher.get(id) !== relay(id))) letzterTakt = performance.now();
-      if (ton) {
-        for (const { id } of relais) {
-          if (vorher.get(id) !== relay(id)) audio.impuls('relais', relay(id));
-        }
-        tonAktualisieren();
+      for (const { id } of relais) {
+        const an = relay(id);
+        if (vorher.get(id) === an) continue;
+        const klang = modell.teile.some(t => t.id === id && t.katalog === 'schuetz') ? 'schuetz' : 'relais';
+        if (ton) audio.impuls(klang, an);
+        else if (tonStart) void tonStart.then(bereit => {
+          if (bereit && ton && wurzel.isConnected) audio.impuls(klang, an);
+        });
       }
+      if (ton) tonAktualisieren();
     }
 
     function tonStarten(): Promise<boolean> {
@@ -1821,6 +1826,7 @@ const Temperaturalarm = (() => {
     function simulationStoppen() {
       for (const timer of tastTimer.values()) window.clearTimeout(timer);
       tastTimer.clear();
+      rotoren.clear();
       if (gehalten) stellungen[gehalten.id] = 0;
       gehalten = null;
       audio.melderStoppen();
@@ -1967,7 +1973,7 @@ const Temperaturalarm = (() => {
       const spalten = aufgabe === 'besuch' ? 6 : 4;
       return [36 + (i % spalten) * (740 / spalten), 78 + Math.floor(i / spalten) * 228];
     }
-    const rasterweite = (id: Geraet) => id === 'K2' ? 36 : aufgabe === 'besuch' ? 31 : 40;
+    const rasterweite = (id: Geraet) => projekt.entwurf && geraetPins(id).length > 6 ? 26 : id === 'K2' ? 36 : aufgabe === 'besuch' ? 31 : 40;
     function geraetPins(id: Geraet): string[] {
       return modell.teile.filter(t => t.bmk === id).flatMap(t => t.klemmen.map(n => t.id + ':' + n));
     }
@@ -2163,6 +2169,9 @@ const Temperaturalarm = (() => {
       return `<g class="ta-pin${gewaehlterPin ? ' markiert' : ''}${offen === pin || lernMarkierung === pin ? ' fehler' : ''}${anschlussMoeglich(pin) ? ' ta-anschlussziel' : ''}${aderEnde ? ' ta-aderende' : ''}${messspitze}"
         transform="translate(${x} ${y})" ${attrs('pin', pin, label, gewaehlterPin)}>
         <title>${esc(label)}</title><circle class="ta-pintreffer" r="15"/><circle class="ta-klemme${text ? '' : ' ta-verbindungspunkt'}" r="${text ? 5 : 4}"/>
+        ${ansicht === 'geraete' && anschlussseite && text ? `<path class="ta-klemmschlitz" d="M-3 2l6-4"/>${projekt.adern.filter(w => w.nach && (w.von === pin || w.nach === pin)).slice(0, 2).map((w,i) =>
+          `<g pointer-events="none" transform="translate(${i * 5 - 2} -5)"><rect x="-2" y="-7" width="4" height="7" fill="#b5bbc0"/><rect x="-2" y="-13" width="4" height="7" fill="${w.farbe ? werkstatt.aderfarben[w.farbe] : '#737d83'}"/></g>`).join('')}` : ''}
+        ${messspitze ? `<g class="ta-spitzenkopf" pointer-events="none"><path d="M1 -1l6-7" stroke="#aeb7bd"/><path d="M7 -8l8-9" stroke="${ersterPin === pin ? '#d84245' : '#32363b'}" stroke-width="5"/></g>` : ''}
         ${text ? `<text x="${klemmenleiste ? 10 : ansicht === 'geraete' ? 0 : 11}" y="${ansicht === 'geraete' && !klemmenleiste ? 20 : 4}" ${ansicht === 'geraete' && !klemmenleiste ? 'text-anchor="middle"' : ''}>${esc(label.split(':').at(-1)!)}</text>` : ''}</g>`;
     }
 
@@ -2292,9 +2301,22 @@ const Temperaturalarm = (() => {
           <rect class="ta-koerper" x="-17" y="-33" width="171" height="110" rx="7"/>
           <text x="-3" y="-15" class="ta-geraet-id">${id} · 3~</text>
         </g>`;
+      const minuterie = teile.find(t => t.katalog === 'treppenautomat');
+      const dauer = minuterie?.werte?.dauer ?? 30;
       const eigen = teile[0]?.eigen;
       const element = bedienung && direktBedienbar && !eigen?.bild ? '' : eigen?.bild
         ? `<image x="1" y="-4" width="${breite - 36}" height="43" href="${eigen.bild}" preserveAspectRatio="xMinYMid meet"/>`
+        : signal?.art === 'motor' ? `<g transform="translate(24 15)"><circle class="ta-einsatz" r="18"/>
+            <g data-rotor="${id}" transform="rotate(${rotoren.get(id)?.winkel ?? 0})">
+              <path class="ta-fluegel" d="M-2 -2Q-12 -16 1 -15L4 -3Q20 -3 13 7L2 4Q-6 19 -12 9Z"/></g></g>
+            <text x="50" y="18" data-motorstand="${id}">${aktiv ? 'Läuft' : (rotoren.get(id)?.tempo ?? 0) > 0 ? 'Auslauf' : 'Still'}</text>`
+        : teile.some(t => t.katalog === 'schuetz') ? `<g class="ta-schuetzfenster">
+          <rect class="ta-einsatz" x="4" y="1" width="40" height="23" rx="4"/>
+          <path d="M10 5v4m12-4v4m12-4v4 M10 ${aktiv ? 10 : 17}h24" fill="none" stroke="currentColor" stroke-width="3"/>
+          <text x="52" y="18">${aktiv ? 'Angezogen' : 'Abgefallen'}</text></g>`
+        : minuterie ? `<g class="ta-zeitknopf" ${bearbeitbar() ? attrs('zeitrad', minuterie.id, 'Nachlaufzeit einstellen') : ''}>
+            <circle class="ta-einsatz" cx="20" cy="15" r="15"/><path d="M20 15v-11" transform="rotate(${Math.log10(dauer) * 70 - 120} 20 15)"/>
+            <text x="42" y="19">${dauer} s</text></g>`
         : bedienung || signal?.art === 'lampe'
         ? '<circle class="ta-einsatz" cx="20" cy="15" r="13"/>'
         : signal && ['hupe', 'glocke', 'summer'].includes(signal.art)
@@ -2333,9 +2355,10 @@ const Temperaturalarm = (() => {
         <g class="ta-schaltungsinhalt">
         ${real ? planMarken(true) : modell.teile.filter(t => t.abschnitt && sichtbar.has(t.bmk)).map(t =>
           `<text class="ta-abschnitt" x="${t.punkt[0]}" y="${Math.max(52, t.punkt[1] - 104)}" text-anchor="middle">${esc(t.abschnitt!)}</text>`).join('')}
-        ${real ? [...sichtbar].map(id => gehaeuseSvg(id, bedienungen.get(id), direktBedienbar)).join('') : ''}
+        ${real && anschlussseite ? [...sichtbar].map(id => gehaeuseSvg(id, bedienungen.get(id), direktBedienbar)).join('') : ''}
         ${projekt.adern.map(aenderSvg).join('')}
         <g class="ta-kreuzungen">${kreuzungsSvg()}</g>${bearbeiteteKnicke()}
+        ${real && !anschlussseite ? [...sichtbar].map(id => gehaeuseSvg(id, bedienungen.get(id), direktBedienbar)).join('') : ''}
         ${real ? '' : modell.teile.filter(t => sichtbar.has(t.bmk)).map(zeichenSvg).join('')}
         ${Object.keys(modell.knoten).map(p => pinSvg(p, false)).join('')}
         ${[...modell.pinTeile].filter(([, t]) => sichtbar.has(t.bmk)).map(([p]) => pinSvg(p, true)).join('')}
@@ -2448,6 +2471,7 @@ const Temperaturalarm = (() => {
           ? aktion('ader-farbe', farbpunkt(neueAderfarbe) + farbname, '',
             `aria-label="Aderfarbe für neue Adern: ${farbname}" title="Farbe für neue Adern"`) : '';
         direkt = `${werkstatt.fehlerAktiv(projekt) ? '' : aktion('modus', 'Verdrahten', 'verdrahten', `aria-pressed="${!planBedienen && modus === 'verdrahten'}"`)}
+          ${ansicht === 'geraete' && anschlussseite && ersterPin ? aktion('klemme-schema', 'Klemme im Schema') : ''}
           ${farbwahl}${ansicht === 'stromlauf' && modell.bedienung.length && !werkstatt.fehlerAktiv(projekt)
             ? aktion('modus', 'Bedienen', 'bedienen', `aria-pressed="${planBedienen}"`) : ''}${aktion('modus', 'Messen', 'messen', `aria-label="Spannung messen" title="Spannung messen" aria-pressed="${modus === 'messen'}"`)}`;
         fach = `${aktion('modus', 'Durchgang prüfen', 'durchgang', `aria-pressed="${modus === 'durchgang'}"`)}${edit}${knoten}${knick}${plan}`;
@@ -2941,6 +2965,25 @@ const Temperaturalarm = (() => {
           });
           return;
         }
+        case 'zeitrad': {
+          const t = modell.teile.find(t => t.id === id && t.katalog === 'treppenautomat');
+          const e = projekt.entwurf;
+          if (!t || !e || !bearbeitbar()) return;
+          const form = dialog('Nachlaufzeit einstellen', `<p>Funktionsvorbild: Finder 80.01, Funktion BE. Nach dem Loslassen beginnt die eingestellte Zeit. Erneutes Drücken startet den Nachlauf beim nächsten Loslassen neu.</p>
+            <label>Sekunden <input type="number" name="dauer" min="1" max="3600" step="1" required value="${t.werte?.dauer ?? 30}"></label>
+            <label>Schnelleinstellung <input type="range" min="1" max="120" value="${Math.min(120, t.werte?.dauer ?? 30)}"></label>`,
+            'Übernehmen', daten => {
+              const dauer = Number(daten.get('dauer'));
+              if (!Number.isInteger(dauer) || dauer < 1 || dauer > 3600) return 'Wähle 1 bis 3600 Sekunden.';
+              schreiben({ ...e, teile: e.teile.map(k => k.id === id ? { ...k, werte: { ...k.werte, dauer } } : k) });
+              return undefined;
+            });
+          const zahl = form.querySelector<HTMLInputElement>('[name="dauer"]')!;
+          const regler = form.querySelector<HTMLInputElement>('[type="range"]')!;
+          regler.oninput = () => { zahl.value = regler.value; };
+          zahl.oninput = () => { regler.value = zahl.value; };
+          return;
+        }
         case 'teil-bearbeiten': teilDialog(); return;
         case 'kennzeichen': kennzeichenDialog(id); return;
         case 'fehler-bearbeiten': fehlersucheDialog(); return;
@@ -3172,6 +3215,10 @@ const Temperaturalarm = (() => {
           teil?.focus({ preventScroll: true });
           return;
         }
+        case 'klemme-schema':
+          perspektive('stromlauf');
+          hinweis = ersterPin ? 'Klemme ' + modell.pinNamen(ersterPin) : '';
+          break;
         case 'anschlussseite': anschlussseite = !anschlussseite; break;
         case 'inspektor':
           inspektorOffen = !inspektorOffen;
@@ -3605,10 +3652,23 @@ const Temperaturalarm = (() => {
       const jetzt = performance.now();
       const delta = (jetzt - letzterTakt) / 1000;
       letzterTakt = jetzt;
+      if (!pausiert) {
+        for (const { id, art } of modell.signale) {
+          if (art !== 'motor') continue;
+          const an = istAn(id);
+          const r = rotoren.get(id) ?? { tempo: 0, winkel: 0 };
+          if (!an && !r.tempo) continue;
+          r.tempo = Math.max(0, Math.min(1, r.tempo + delta * (an ? 2 : -1 / 1.35)));
+          r.winkel = (r.winkel + r.tempo * delta * 260) % 360;
+          rotoren.set(id, r);
+          for (const rotor of wurzel.querySelectorAll(`[data-rotor="${id}"]`)) rotor.setAttribute('transform', `rotate(${r.winkel})`);
+          for (const text of wurzel.querySelectorAll(`[data-motorstand="${id}"]`)) text.textContent = an ? 'Läuft' : r.tempo ? 'Auslauf' : 'Still';
+        }
+      }
       if (pausiert || zieh?.bewegt || !modell.zeitAngaben.some(([id]) => modell.zeitLaeuft(id, ergebnis, uhren))) return;
-      const zuvor = modell.zeitAngaben.map(([id]) => Math.floor(uhren[id] ?? 0)).join(',');
+      const zuvor = modell.zeitAngaben.map(([id]) => Math.ceil(uhren[id] ?? 0)).join(',');
       neuRechnen(delta);
-      if (modell.zeitAngaben.map(([id]) => Math.floor(uhren[id] ?? 0)).join(',') !== zuvor) aktualisieren(false);
+      if (modell.zeitAngaben.map(([id]) => Math.ceil(uhren[id] ?? 0)).join(',') !== zuvor) aktualisieren(false);
     }, 250);
     const beobachter = new MutationObserver(() => {
       if (wurzel.isConnected) return;

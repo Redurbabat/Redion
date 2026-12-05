@@ -604,3 +604,7 @@
 .ta-plan .ta-abschnitt { fill: var(--ta-dim); font-size: 13px; font-weight: 650; }
 .ta-plan .ta-nachlauf { fill: var(--text); stroke: var(--bg); stroke-width: 3px; font-weight: 650; }
 .ta-symbol.markiert .ta-symboltreffer { stroke: var(--ta-blue); stroke-dasharray: 4 3; }
+.ta-plan .ta-fluegel { fill: var(--ta-dim); stroke: var(--text); stroke-width: 1; }
+.ta-plan .ta-klemmschlitz, .ta-plan .ta-zeitknopf path { fill: none; stroke: var(--text); stroke-width: 2; }
+.ta-zeitknopf[data-aktion] { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .ta-plan [data-rotor] { transform: none; } }

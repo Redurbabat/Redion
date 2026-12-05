@@ -179,7 +179,7 @@ const TemperaturalarmTon = (() => {
 
   function erstellen() {
     let kontext: AudioContext | null = null;
-    const melderQuellen = new Map<string, () => void>();
+    const melderQuellen = new Map<string, (auslaufen?: boolean) => void>();
     let master: GainNode | null = null;
     let bereit: Promise<void> | null = null;
     const puffer = new Map<Klang, AudioBuffer>();
@@ -252,9 +252,17 @@ const TemperaturalarmTon = (() => {
         ton.start();
         return ton;
       });
-      return () => {
-        for (const ton of toene) ton.stop();
-        brummen.disconnect();
+      return (auslaufen = false) => {
+        const jetzt = aktuell.currentTime;
+        const ende = jetzt + (auslaufen ? 1.35 : 0);
+        brummen.gain.cancelScheduledValues(jetzt);
+        brummen.gain.setTargetAtTime(0, jetzt, auslaufen ? .32 : .001);
+        for (const ton of toene) {
+          ton.frequency.cancelScheduledValues(jetzt);
+          ton.frequency.setTargetAtTime(20, jetzt, .4);
+          ton.stop(ende);
+        }
+        toene.at(-1)!.addEventListener('ended', () => brummen.disconnect(), { once: true });
       };
     }
 
@@ -269,7 +277,7 @@ const TemperaturalarmTon = (() => {
         const neu = abspielen(typ === 'glocke' ? typ : 'hupe', typ !== 'glocke', typ === 'summer' ? 1.17 : 1, typ);
         if (neu) melderQuellen.set(id, () => neu.stop());
       }
-      if (!an && beenden) { beenden(); melderQuellen.delete(id); }
+      if (!an && beenden) { beenden(typ === 'motor'); melderQuellen.delete(id); }
     }
 
     function melderStoppen() {
@@ -277,8 +285,9 @@ const TemperaturalarmTon = (() => {
       melderQuellen.clear();
     }
 
-    function impuls(typ: 'taster' | 'relais', an: boolean) {
-      abspielen(typ, false, an ? 1 : 0.85);
+    function impuls(typ: 'taster' | 'relais' | 'schuetz', an: boolean) {
+      if (typ === 'schuetz') abspielen('relais', false, an ? .78 : .65);
+      else abspielen(typ, false, an ? 1 : 0.85);
     }
 
     function stopp() {
