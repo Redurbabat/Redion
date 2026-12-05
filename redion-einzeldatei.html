@@ -32574,7 +32574,7 @@ window.artKennt = artKennt;
 /* ===== quell/kern/einstellung/stand.js ===== */
 "use strict";
 /*! ERZEUGT — NICHT VON HAND ÄNDERN. Quelle: src/kern/einstellung/stand.ts (npm run bauen:ts). */
-const Stand = { fassung: 1795, inhalt: '9b785171b5d3d90b', gebaut: '2026-12-05T11:35:45.919Z' };
+const Stand = { fassung: 1796, inhalt: '41b686b31e0eec66', gebaut: '2026-12-05T11:39:28.359Z' };
 window.Stand = Stand;
 
 </script>
@@ -94761,6 +94761,7 @@ const TemperaturalarmModell = (() => {
         treppe: 'Treppenhauslicht mit Zeitabschaltung',
         stoss: 'Licht mit Stromstossrelais',
         motor: 'Wechselstrommotor mit Schütz',
+        motorMinuterie: 'Motor mit Minuterie und Betriebsanzeige',
         stern: 'Drehstrommotor in Stern',
         dreieck: 'Drehstrommotor in Dreieck',
         verteilung: 'Verteilung mit Sicherung und FI/RCD'
@@ -94769,6 +94770,8 @@ const TemperaturalarmModell = (() => {
     function beispiel(id, art) {
         if (art === 'stern' || art === 'dreieck')
             return drehstromBeispiel(id, art);
+        if (art === 'motorMinuterie')
+            return motorMinuterie(id);
         if (art === 'verteilung')
             return verteilungBeispiel(id);
         let projekt = leer(id);
@@ -94808,6 +94811,49 @@ const TemperaturalarmModell = (() => {
     function beispielAdern(kanten) {
         return kanten.map(([von, nach, wegpunkte], i) => ({ id: 'a' + (i + 1), von, nach, ziel: nach,
             ...(wegpunkte ? { wegpunkte } : {}) }));
+    }
+    function motorMinuterie(id) {
+        let p = leer(id);
+        const teile = [
+            ['quelle', null, [66, 289]], ['sicherung', null, [66, 160]],
+            ['taster', null, [175, 160]], ['taster', null, [285, 160]],
+            ['treppenautomat', null, [175, 325]], ['schliesser', 'K1', [395, 160]],
+            ['schuetz', null, [395, 325]], ['hauptkontakt', 'Q1', [510, 160]],
+            ['motor', null, [510, 325]], ['schliesser', 'Q1', [625, 160]],
+            ['lampe', null, [625, 325]], ['oeffner', 'Q1', [745, 160]], ['lampe', null, [745, 325]]
+        ];
+        for (const [code, bezug, punkt] of teile)
+            p = einfuegen(p, code, bezug, punkt);
+        const knoten = {
+            J1: [175, 80], J2: [285, 80], J3: [395, 80], J4: [510, 80], J5: [625, 80],
+            J6: [175, 235], J7: [175, 420], J8: [395, 420], J9: [510, 420], J10: [625, 420]
+        };
+        const adern = beispielAdern([
+            ['G1:L', 'F1:2'], ['F1:1', 'J1', [[66, 80]]],
+            ['J1', 'J2'], ['J2', 'J3'], ['J3', 'J4'], ['J4', 'J5'],
+            ['J1', 'S1:3'], ['J2', 'S2:3'], ['S1:4', 'J6'], ['S2:4', 'J6', [[285, 235]]],
+            ['J6', 'K1:A1'], ['J3', 'K1k1:13'], ['K1k1:14', 'Q1:A1'],
+            ['J4', 'Q1k1:1'], ['Q1k1:2', 'M1:U1'], ['J5', 'Q1k2:13'], ['Q1k2:14', 'P1:X1'],
+            ['J5', 'Q1k3:21', [[745, 80]]], ['Q1k3:22', 'P2:X1'],
+            ['G1:N', 'J7', [[66, 420]]], ['J7', 'J8'], ['J8', 'J9'], ['J9', 'J10'],
+            ['K1:A2', 'J7'], ['Q1:A2', 'J8'], ['M1:U2', 'J9'], ['P1:X2', 'J10'],
+            ['P2:X2', 'J10', [[745, 420]]]
+        ]);
+        const ruhe = { temperatur: 20, sekunden: 0, stellungen: {} };
+        const taste = (id) => ({ ...ruhe, stellungen: { [id]: 1 } });
+        const nachlauf = [taste('S1'), ruhe];
+        const prueffaelle = [
+            { ...ruhe, name: 'Bereitmeldung in Ruhe', signal: 'P2', aktiv: true },
+            { ...taste('S1'), name: 'Taster 1 startet Motor', signal: 'M1', aktiv: true },
+            { ...taste('S2'), name: 'Taster 2 startet Motor', signal: 'M1', aktiv: true },
+            { ...ruhe, sekunden: 15, schritte: nachlauf, name: 'Betrieb im Nachlauf', signal: 'P1', aktiv: true },
+            { ...ruhe, sekunden: 30, schritte: nachlauf, name: 'Motor nach 30 s aus', signal: 'M1', aktiv: false },
+            { ...ruhe, sekunden: 30, schritte: nachlauf, name: 'Bereitmeldung kehrt zurück', signal: 'P2', aktiv: true }
+        ];
+        return { ...p, adern, entwurf: { ...p.entwurf, name: beispiele.motorMinuterie, knoten,
+                namen: { ...p.entwurf.namen, K1: 'Minuterie · 30 s', P1: 'Betrieb', P2: 'Bereit' },
+                auftrag: { text: 'Drücke S1 oder S2. Verfolge den Strom über K1 und Q1 zum Motor M1. Beobachte die Betriebslampe P1 und die Bereitlampe P2 beim Loslassen und nach 30 Sekunden.',
+                    muster: adern, start: adern.map(a => ({ ...a, nach: null })), prueffaelle } } };
     }
     function drehstromBeispiel(id, art) {
         let p = einfuegen(leer(id), 'drehstromquelle', null, [345, 105]);
