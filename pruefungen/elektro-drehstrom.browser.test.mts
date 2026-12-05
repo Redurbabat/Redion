@@ -66,7 +66,7 @@ try {
     await click('M1');
     await inspektor.getByRole('heading', { name: 'Motorenklemmenbrett · Stern' }).waitFor();
     await click('Wicklung U messen');
-    assert.match((await inspektor.locator('.ta-wert').textContent())!, /230(?:[.,]\d+)?\s*V/);
+    assert.match((await labor.locator('.ta-planmeldung .ta-wert').textContent())!, /230(?:[.,]\d+)?\s*V/);
     assert.equal(await graph.locator('.ta-ader[data-id="a1"].aktiv,.ta-ader[data-id="a2"].aktiv,.ta-ader[data-id="a3"].aktiv').count(), 3);
     await click('Geräteansicht');
     await graph.locator('.ta-motor-front').waitFor();
@@ -108,7 +108,7 @@ try {
     await click('M1');
     await inspektor.getByRole('heading', { name: 'Motorenklemmenbrett · Dreieck' }).waitFor();
     await click('Wicklung U messen');
-    assert.match((await inspektor.locator('.ta-wert').textContent())!, /39[78](?:[.,]\d+)?\s*V/);
+    assert.match((await labor.locator('.ta-planmeldung .ta-wert').textContent())!, /39[78](?:[.,]\d+)?\s*V/);
 
     const [pdf] = await Promise.all([page.waitForEvent('download'), projektClick('Plan als PDF speichern')]);
     await click('Grundriss');
