@@ -580,3 +580,12 @@
 .ta-symbol .ta-eigen-ein { fill: var(--ta-flow); }
 .ta-signale .ta-schutz-aus { border-color: var(--ta-ende); }
 .ta-signale .ta-schutz-aus button { margin-inline-start: .35rem; }
+
+.ta-farbpunkt { display:inline-block; width: .95em; height: .95em; border: 1px solid currentColor; border-radius: 50%; vertical-align: middle; margin-inline-end: .35em; flex-shrink: 0; }
+.ta-farbpalette { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
+.ta-dialog .ta-farbpalette label { display: flex; flex-direction: row; align-items: center; gap: .35rem; padding: .5rem; cursor: pointer; }
+.ta-dialog .ta-farbpalette input { width: auto; min-width: 0; }
+.ta-ader .ta-isolation ~ .ta-aderlinie, .ta-kreuzung .ta-isolation + .ta-aderlinie { stroke: transparent; }
+.ta-ader.potential .ta-isolation ~ .ta-aderlinie { stroke: var(--ta-potential); stroke-width: 2; }
+.ta-ader.fehler .ta-isolation ~ .ta-aderlinie, .ta-ader.lose .ta-isolation ~ .ta-aderlinie { stroke: var(--ta-ende); stroke-width: 2; }
+.ta-ader .ta-isolation ~ .ta-fluss { stroke-width: 2; }

@@ -6,6 +6,11 @@ const TemperaturalarmModell = (() => {
         N: 'Neutralleiter', PE: 'Schutzleiter', Steuer: 'Steuerader'
     };
     const istKennzeichen = (wert) => typeof wert === 'string' && Object.hasOwn(leiter, wert);
+    const aderfarben = {
+        Braun: '#a86d49', Schwarz: '#242424', Grau: '#939ca5', Blau: '#4389e8',
+        'Grün-Gelb': '#39a555', Rot: '#e65b57', Weiss: '#f4f5f3', Orange: '#ec903b', Violett: '#b684d9'
+    };
+    const istAderfarbe = (wert) => typeof wert === 'string' && Object.hasOwn(aderfarben, wert);
     const quelle = 'T1';
     const grenze = 50;
     const schwelle = 1e-6;
@@ -591,7 +596,7 @@ const TemperaturalarmModell = (() => {
                 continue;
             const id = 'a' + ++aderNummer;
             adern.push({ id, von, nach, ziel: pins.get(a.ziel) ?? nach,
-                ...(a.kennzeichen === undefined ? {} : { kennzeichen: a.kennzeichen }),
+                ...(a.farbe ? { farbe: a.farbe } : {}), ...(a.kennzeichen === undefined ? {} : { kennzeichen: a.kennzeichen }),
                 ...(a.wegpunkte ? { wegpunkte: a.wegpunkte.map(p => punktVerschieben(p, versatz)) } : {}) });
         }
         const namen = { ...e.namen }, front = { ...e.front }, orte = { ...projekt.orte };
@@ -728,7 +733,7 @@ const TemperaturalarmModell = (() => {
         return { ...neu, adern: neu.adern.map(a => a.id === ader.id
                 ? { ...a, nach: id + ':+', ziel: id + ':+', wegpunkte: [] } : a)
                 .concat({ id: naechsteAder(projekt), von: id + ':−', nach: ader.nach, ziel: ader.nach,
-                ...(ader.kennzeichen === undefined ? {} : { kennzeichen: ader.kennzeichen }) }) };
+                ...(ader.farbe ? { farbe: ader.farbe } : {}), ...(ader.kennzeichen === undefined ? {} : { kennzeichen: ader.kennzeichen }) }) };
     }
     const aderHochstand = (p) => p.adern.reduce((maximum, a) => Math.max(maximum, Number(a.id.slice(1))), p.letzteAdernummer ?? 0);
     const naechsteAder = (projekt) => 'a' + (aderHochstand(projekt) + 1);
@@ -741,7 +746,7 @@ const TemperaturalarmModell = (() => {
         const adern = a?.nach
             ? projekt.adern.map(w => w.id === a.id ? { ...w, nach: id, ziel: id, wegpunkte: [] } : w)
                 .concat({ id: naechsteAder(projekt), von: id, nach: a.nach, ziel: a.nach,
-                ...(a.kennzeichen === undefined ? {} : { kennzeichen: a.kennzeichen }) })
+                ...(a.farbe ? { farbe: a.farbe } : {}), ...(a.kennzeichen === undefined ? {} : { kennzeichen: a.kennzeichen }) })
             : projekt.adern;
         return { id, projekt: { ...projekt, adern, entwurf: { ...entwurf, knoten: { ...entwurf.knoten, [id]: punkt } } } };
     }
@@ -1255,6 +1260,7 @@ const TemperaturalarmModell = (() => {
                 && Array.isArray(p.adern) && p.adern.every(a => !!a && /^a[0-9]+$/.test(a.id) && istPin(a.von)
                 && istPin(a.ziel) && (a.nach === null || istPin(a.nach))
                 && (a.abgezogen === undefined || typeof a.abgezogen === 'boolean')
+                && (a.farbe === undefined || istAderfarbe(a.farbe))
                 && (a.kennzeichen == null || istKennzeichen(a.kennzeichen)))
                 && new Set(p.adern.map(a => a.id)).size === p.adern.length;
         };
@@ -1316,6 +1322,7 @@ const TemperaturalarmModell = (() => {
             && adern.every(a => !!a && typeof a.id === 'string' && /^a[1-9]\d{0,8}$/.test(a.id) &&
                 pins.has(a.von) && pins.has(a.ziel) && (a.nach === null || (a.nach !== a.von && pins.has(a.nach))) &&
                 (a.abgezogen === undefined || typeof a.abgezogen === 'boolean')
+                && (a.farbe === undefined || istAderfarbe(a.farbe))
                 && (a.kennzeichen == null || istKennzeichen(a.kennzeichen))
                 && (a.wegpunkte === undefined || (Array.isArray(a.wegpunkte) && a.wegpunkte.length <= 100 && a.wegpunkte.every(punktGueltig))))
             && new Set(adern.map(a => a.id)).size === adern.length;
@@ -1479,5 +1486,5 @@ const TemperaturalarmModell = (() => {
     };
     const fuerProjekt = (p) => p.entwurf ? fuer('eigen', entwurfsvorlage(p)) : modelle[vorlagenCode(p)];
     return { ...modelle.alarm, modelle, codes, aufgabeVon, istAufgabe, istModus, istProjekt, fuerProjekt,
-        katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, amperemeterEinsetzen, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen, leiter, istKennzeichen };
+        katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, amperemeterEinsetzen, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen };
 })();
