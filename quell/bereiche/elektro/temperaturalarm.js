@@ -112,6 +112,9 @@ const Temperaturalarm = (() => {
         let hinweis = '';
         let pruefbericht = null;
         let ton = false;
+        const stummSchluessel = 'elektro:ton-stumm:v1';
+        let stumm = Store.getMeta(stummSchluessel, false) === true;
+        let tonStart = null;
         const audio = TemperaturalarmTon.erstellen();
         const tonkanaele = Object.keys(TemperaturalarmTon.kanaele);
         const pegel = Store.getMeta(speicherTon, {});
@@ -1848,21 +1851,48 @@ const Temperaturalarm = (() => {
                 tonAktualisieren();
             }
         }
+        function tonStarten() {
+            if (!tonStart)
+                tonStart = audio.start().then(() => {
+                    if (!wurzel.isConnected || stumm) {
+                        audio.stopp();
+                        return false;
+                    }
+                    ton = true;
+                    tonAktualisieren();
+                    aktualisieren(false);
+                    return true;
+                }).catch(() => {
+                    if (wurzel.isConnected)
+                        lauftext('Ton ist in dieser Umgebung nicht verfügbar.');
+                    return false;
+                }).finally(() => { tonStart = null; });
+            return tonStart;
+        }
+        function schalterKlang(an) {
+            if (stumm)
+                return;
+            if (ton)
+                audio.impuls('taster', an);
+            else
+                void tonStarten().then(bereit => {
+                    if (bereit && ton && wurzel.isConnected)
+                        audio.impuls('taster', an);
+                });
+        }
         function bedienen(id) {
             const bedienung = modell.bedienung.find(b => b.id === id);
             if (!bedienung || (bedienung.art === 'taster' && tastTimer.has(id)))
                 return;
             stellungen[id] = stellungen[id] ? 0 : 1;
-            if (ton)
-                audio.impuls('taster', !!stellungen[id]);
+            schalterKlang(!!stellungen[id]);
             aktualisieren();
             if (bedienung.art !== 'taster')
                 return;
             tastTimer.set(id, window.setTimeout(() => {
                 tastTimer.delete(id);
                 stellungen[id] = 0;
-                if (ton)
-                    audio.impuls('taster', false);
+                schalterKlang(false);
                 if (wurzel.isConnected)
                     aktualisieren();
             }, aufgabe === 'alarm' ? 160 : 650));
@@ -2947,7 +2977,8 @@ const Temperaturalarm = (() => {
                     }
                 }
             hinweis = '';
-            if (bearbeitbar() && !gruppenmodus && !panoramamodus && ziel?.matches('.ta-symbol, .ta-gehaeuse, .ta-ort')
+            if (bearbeitbar() && !planBedienen && ziel?.dataset.aktion !== 'bedienen'
+                && !gruppenmodus && !panoramamodus && ziel?.matches('.ta-symbol, .ta-gehaeuse, .ta-ort')
                 && event.detail > 0 && id && !palettenTeil && !platzieren && !knotenEin && !zeichenwerkzeug) {
                 const alt = letzterSymbolklick;
                 if (alt?.id === id && event.timeStamp - alt.zeit < 450
@@ -3641,25 +3672,15 @@ const Temperaturalarm = (() => {
                     tonDialog();
                     return;
                 case 'ton': {
-                    if (ton) {
+                    stumm = ton || !!tonStart;
+                    Store.setMeta(stummSchluessel, stumm);
+                    if (stumm) {
                         ton = false;
                         audio.stopp();
                         aktualisieren(false);
-                        return;
                     }
-                    void audio.start().then(() => {
-                        if (!wurzel.isConnected) {
-                            audio.schliessen();
-                            return;
-                        }
-                        ton = true;
-                        tonAktualisieren();
-                        aktualisieren(false);
-                    }).catch(() => {
-                        hinweis = 'Ton ist in dieser Umgebung nicht verfügbar.';
-                        if (wurzel.isConnected)
-                            aktualisieren(false);
-                    });
+                    else
+                        void tonStarten();
                     return;
                 }
                 default: {
@@ -3694,8 +3715,7 @@ const Temperaturalarm = (() => {
             zeichenflaeche.setPointerCapture(e.pointerId);
             gehalten = { id, zeiger: e.pointerId };
             stellungen[id] = 1;
-            if (ton)
-                audio.impuls('taster', true);
+            schalterKlang(true);
             aktualisieren();
         });
         const loslassen = (e) => {
@@ -3703,8 +3723,7 @@ const Temperaturalarm = (() => {
                 return;
             stellungen[gehalten.id] = 0;
             gehalten = null;
-            if (ton)
-                audio.impuls('taster', false);
+            schalterKlang(false);
             aktualisieren();
         };
         for (const ereignis of ['pointerup', 'pointercancel', 'lostpointercapture'])
