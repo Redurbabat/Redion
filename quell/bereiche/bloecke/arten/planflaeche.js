@@ -2,6 +2,10 @@
 /*! ERZEUGT — NICHT VON HAND ÄNDERN. Quelle: src/bereiche/bloecke/arten/planflaeche.ts (npm run bauen:ts). */
 const Planflaeche = (() => {
     const esc = Schaltplan.esc;
+    let werkstattZeigen;
+    const bindeWerkstatt = (oeffne) => {
+        werkstattZeigen = oeffne;
+    };
     const Labor = {
         TEMPI: [0.25, 0.5, 1, 2, 4],
         tempo(wert) {
@@ -46,7 +50,8 @@ const Planflaeche = (() => {
     };
     const schaltart = (zeichen) => ({ st: Stromfluss.stellungenVon(zeichen), vh: Stromfluss.verhalten(zeichen) });
     const stromRechnung = (plan, stellungen, spulen, zeit) => Stromfluss.rechne(plan, stellungen, spulen, zeit);
-    const stromText = (wert) => Stromfluss.zeige(wert, 'A');
+    const messwertText = (wert, einheit) => Stromfluss.zeige(wert, einheit);
+    const stromText = (wert) => messwertText(wert, 'A');
     const StudioHilfe = {
         text: (v) => String(v ?? '').toLocaleLowerCase('de').normalize('NFKD').replace(/[̀-ͯ]/g, ''),
         leseLetzte(roh) {
@@ -369,6 +374,8 @@ const Planflaeche = (() => {
                     `<button type="button" class="sp-einstieg-haupt" data-einstieg="palette">${symbol('plus', 18)} Bauteil hinzufügen</button>` +
                     (z.plan.art.startsWith('stromlauf')
                         ? `<button type="button" data-einstieg="schaltung">⚡ Beispielschaltung</button>` : '') +
+                    (werkstattZeigen ? `<button type="button" class="sp-werkstatt-einstieg"
+          data-einstieg="elektro-werkstatt">${symbol('bolt', 18)} Elektro-Werkstatt</button>` : '') +
                     `</div></div>`;
         };
         einstieg.addEventListener('click', e => {
@@ -377,6 +384,8 @@ const Planflaeche = (() => {
                 return;
             if (b.dataset.einstieg === 'schaltung')
                 return schaltungMenue(b);
+            if (b.dataset.einstieg === 'elektro-werkstatt')
+                return werkstattOeffnen();
             if (!paletteOffen)
                 dock.querySelector('[data-a="palette-toggle"]')?.click();
             palette.querySelector('.sp-suche input')?.focus({ preventScroll: true });
@@ -730,7 +739,9 @@ const Planflaeche = (() => {
                     `<button type="button" class="sp-kopf-knopf" data-a="zurueck" title="Rückgängig (Strg+Z)" aria-label="Rückgängig"${z.verlauf.kannZurueck() ? '' : ' disabled'}>${symbol('undo', 18)}</button>` +
                     `<button type="button" class="sp-kopf-knopf" data-a="vorwaerts" title="Wiederholen (Strg+Y)" aria-label="Wiederholen"${z.verlauf.kannVor() ? '' : ' disabled'}>${symbol('redo', 18)}</button>` +
                     `<button type="button" class="sp-desktop-inspector sp-kopf-knopf" data-a="desktop-inspector" title="Eigenschaften und Übersicht" aria-label="Eigenschaften und Übersicht" aria-expanded="${studioOffen}">${symbol('panelL', 18)}</button>` +
-                    `<button type="button" class="sp-netz sp-bereiche" data-a="bereiche" title="Relais, Batterien, Prüfzentrum, Studio, Formelheft und Vorlagen öffnen" ` +
+                    (werkstattZeigen ? `<button type="button" class="sp-netz sp-werkstatt"
+          data-a="elektro-werkstatt">${symbol('bolt', 17)} Elektro-Werkstatt</button>` : '') +
+                    `<button type="button" class="sp-netz sp-bereiche" data-a="bereiche" title="Bereiche und Werkzeuge öffnen" ` +
                     `aria-label="Bereiche" aria-haspopup="menu">✦<span class="sp-bereiche-wort"> Bereiche</span><span class="sp-bereiche-pfeil"> ▾</span></button>` +
                     `<button type="button" class="sp-kopf-knopf" data-a="mehr" title="Mehr: Planart, Ansicht, Ausgabe" aria-label="Mehr" aria-haspopup="menu">${symbol('dots', 18)}</button>` +
                     (z.voll
@@ -760,7 +771,7 @@ const Planflaeche = (() => {
             if (!z.simulation || !messwertePanel.open)
                 return;
             const e = z.ergebnis;
-            const format = (wert, einheit) => typeof wert === 'number' && Number.isFinite(wert) ? Stromfluss.zeige(wert, einheit) : '—';
+            const format = (wert, einheit) => typeof wert === 'number' && Number.isFinite(wert) ? messwertText(wert, einheit) : '—';
             const zeilen = e?.ok ? z.plan.teile.filter(t => Object.hasOwn(e.werte || {}, t.id))
                 .map(t => ({ id: String(t.id), name: String(t.bmk || t.id), symbol: String(Register.fachzeichen.holen(t.zeichen)?.name || t.zeichen),
                 U: format(e.werte[t.id]?.U, 'V'), I: format(e.werte[t.id]?.I, 'A'), P: format(e.werte[t.id]?.P, 'W') })) : [];
@@ -3388,6 +3399,22 @@ const Planflaeche = (() => {
             if (wurzel.isConnected)
                 wurzel.focus({ preventScroll: true });
         };
+        const werkstattOeffnen = () => {
+            if (!werkstattZeigen)
+                return;
+            if (z.voll)
+                vollAus();
+            try {
+                if (z.plan.art.startsWith('stromlauf') && z.plan.teile.length)
+                    werkstattZeigen(z.plan);
+                else
+                    werkstattZeigen();
+            }
+            catch (fehler) {
+                werkstattZeigen();
+                UI.toast(fehler instanceof Error ? fehler.message : 'Der Schaltplan konnte nicht übernommen werden.');
+            }
+        };
         const studioHelfer = () => StudioHilfe;
         const studioLetzteLaden = () => {
             const roh = typeof Store !== 'undefined' ? Store.getMeta('redion:elektro:letzte:v1', []) : [];
@@ -3856,6 +3883,8 @@ const Planflaeche = (() => {
                 return allesZeigen();
             if (b.dataset.a === 'bereiche')
                 return bereicheMenue(b);
+            if (b.dataset.a === 'elektro-werkstatt')
+                return werkstattOeffnen();
             if (b.dataset.a === 'plan-fokus') {
                 planFokus = !planFokus;
                 wurzel.classList.toggle('sp-plan-fokus', planFokus);
@@ -4238,7 +4267,8 @@ const Planflaeche = (() => {
         });
         const bereicheMenue = (anker) => {
             const r = anker.getBoundingClientRect();
-            const m = UI.menu(`<button data-bereich="palette">${paletteOffen ? '✓ ' : ''}Bauteile &amp; Suche</button>` +
+            const m = UI.menu((werkstattZeigen ? '<button data-bereich="elektro-werkstatt">⚡ Elektro-Werkstatt</button><hr>' : '') +
+                `<button data-bereich="palette">${paletteOffen ? '✓ ' : ''}Bauteile &amp; Suche</button>` +
                 `<button data-bereich="studio">${studioOffen ? '✓ ' : ''}Eigenschaften &amp; Studio</button>` +
                 `<hr>` +
                 `<button data-bereich="relais">${relaisOffen ? '✓ ' : ''}Relais &amp; alte .sch-Schaltungen</button>` +
@@ -4254,6 +4284,8 @@ const Planflaeche = (() => {
                     return;
                 m.remove();
                 const was = b.dataset.bereich;
+                if (was === 'elektro-werkstatt')
+                    return werkstattOeffnen();
                 if (was === 'palette')
                     return kopf.querySelector('[data-a="palette-toggle"]')?.click();
                 if (was === 'studio')
@@ -4521,6 +4553,6 @@ const Planflaeche = (() => {
             relaisZeigen();
         return wurzel;
     };
-    return { zeichne, paletteHtml, favoriten, favoritUmschalten, ortAus };
+    return { zeichne, paletteHtml, favoriten, favoritUmschalten, ortAus, bindeWerkstatt };
 })();
 window.Planflaeche = Planflaeche;

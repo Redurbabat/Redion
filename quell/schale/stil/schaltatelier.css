@@ -840,6 +840,9 @@ body[data-bewegung="ruhig"] .sp-wrap :is(
 .sp-wrap .sp-kopf .sp-netz:not(.sp-bereiche){padding:0 12px;border:1px solid var(--line);background:var(--bg-card);color:var(--text)}
 .sp-wrap .sp-kopf .sp-bereiche{padding:0 12px;border:1px solid transparent;background:transparent;color:var(--text);font-weight:600}
 .sp-wrap .sp-kopf .sp-netz:hover:not(:disabled){background:var(--bg-hover)}
+.sp-wrap .sp-kopf .sp-werkstatt{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+  border-color:color-mix(in srgb,var(--accent) 56%,var(--line))}
+@container sp (max-width:960px){.sp-wrap .sp-kopf .sp-werkstatt{display:none}}
 .sp-wrap .sp-kopf .sp-kopf-knopf{display:inline-grid;place-items:center;width:38px;height:38px;min-width:38px;padding:0;
   border:0;border-radius:11px;background:transparent;color:var(--text-dim);font-size:17px;cursor:pointer}
 .sp-wrap .sp-kopf .sp-kopf-knopf:hover:not(:disabled){background:var(--bg-hover);color:var(--text)}
@@ -933,6 +936,7 @@ body[data-bewegung="ruhig"] .sp-wrap :is(
   border:1px solid var(--line);border-radius:13px;background:var(--bg);color:var(--text);font:inherit;font-size:13.5px;
   font-weight:600;cursor:pointer}
 .sp-wrap .sp-einstieg-knoepfe button:hover{background:var(--bg-hover)}
+.sp-wrap .sp-einstieg-knoepfe .sp-werkstatt-einstieg{border-color:color-mix(in srgb,var(--accent) 58%,var(--line))}
 .sp-wrap .sp-einstieg-knoepfe .sp-einstieg-haupt{background:var(--accent);color:var(--auf-accent);border-color:transparent}
 .sp-wrap .sp-einstieg-knoepfe .sp-einstieg-haupt:hover{background:color-mix(in srgb,var(--accent) 88%,var(--text))}
 @keyframes sp-einstieg-ein{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}

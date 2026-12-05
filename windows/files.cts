@@ -7,7 +7,7 @@ import type { FileHandle } from 'node:fs/promises';
 // haben. Der Renderer bekommt keine Pfade und kann keine Pfade anfordern.
 const CHUNK = 1024 * 1024;
 const LIMIT = 4 * 1024 * 1024 * 1024 - 1;
-const extensions = new Set(['.pdf', '.redion', '.json', '.md', '.txt', '.png', '.jpg', '.jpeg', '.webp', '.gif']);
+const extensions = new Set(['.pdf', '.redion', '.redion-elektro', '.json', '.md', '.txt', '.png', '.jpg', '.jpeg', '.webp', '.gif']);
 type Source = { handle: FileHandle; name: string; size: number; modified: number; offset: number };
 type Output = { handle: FileHandle; temporary: string; target: string; size: number; offset: number };
 

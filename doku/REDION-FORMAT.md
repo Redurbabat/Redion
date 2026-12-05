@@ -620,3 +620,53 @@ Redion-Versionen vor E790 können das neue Feld beim Bearbeiten verwerfen.
 Pläne mit Freihand deshalb mit dieser oder einer neueren Fassung
 bearbeiten und vor einem Rückwechsel eine `.redion`-Sicherung behalten.
 
+
+## Einzelne Projekte der Elektro-Werkstatt
+
+Eine `.redion-elektro` oder `.redion-elektro.json` enthält ein Werkstattprojekt. Das JSON-Objekt hat
+`format: "redion-elektro-uebung"`, `version: 1` und `projekt`. Beim Einlesen
+wird der Inhalt geprüft und eine neue lokale Projekt-ID vergeben.
+
+Ein eigenes Projekt speichert die Bauteile und ihre Klemmen im Feld
+`entwurf`. Seine Adern verweisen über `von` und `nach` auf einen
+Verbindungspunkt oder auf `Bauteil-ID:Klemmen-ID`. Bei loser Ader ist
+`nach` leer (`null`), und `ziel` hält die Klemme für die Zeichnung fest.
+Das Stromlaufschema verwendet die Position und Drehung des Bauteils.
+`entwurf.front` hält die Geräteansicht und `orte` die Gerätepositionen im
+Grundriss. `kabel` speichert die Wege im Installationsplan. Die optionalen
+`adern[].wegpunkte` beeinflussen die Zeichnung und lassen die Anschlüsse
+unverändert. `adern[].kennzeichen` speichert optional `L`, `L1`, `L2`, `L3`,
+`N`, `PE` oder `Steuer` als manuelle Kennzeichnung. `null` blendet das Kennzeichen
+dieser Ader aus. Fehlt das Feld, leitet die Werkstatt das Kennzeichen aus
+eindeutig verbundenen Quellklemmen ab. Das Feld hat keinen Einfluss auf die
+elektrische Berechnung. `entwurf.plan.marken` enthält Linien mit Typ, Endpunkten und
+einer optionalen Beschriftung. `entwurf.plan.hintergrund` speichert die
+gerasterte PDF-Seite als lokale Bilddaten.
+
+`entwurf.auftrag` enthält die Aufgabenstellung, die Adern der Musterlösung
+und der Startverdrahtung sowie `prueffaelle`. Jeder Prüffall enthält die
+erwartete Signalstellung, Temperatur, Schalterstellungen und Wartezeit.
+Optionale `schritte` laufen vor der Prüfung in ihrer gespeicherten Reihenfolge
+ab. Ein älterer Auftrag mit einem einzelnen `prueffall` wird weiterhin
+eingelesen. Die Lernkopie hat eine eigene Projekt-ID und Verdrahtung.
+Der Assistent kann Bauteile für Lernende zurückhalten. `entwurf.auftrag.freieBauteile`
+speichert deren Betriebsmittelkennzeichen. In der Lernkopie hält `entwurf.eingesetzt`
+fest, welche dieser Bauteile bereits platziert wurden.
+Optionale Felder ergänzen das gleiche Format. `kabel[].typ` gruppiert
+Kabelwege in der Materialliste. `kabel[].adern` hält die Ader-IDs eines
+Kabelwegs fest. Ohne dieses Feld markiert die Werkstatt einen Kabelweg
+über die beiden übereinstimmenden Geräteanschlüsse. `letzteAdernummer`
+hält die höchste vergebene Nummer fest, damit neue Adern die Nummer
+einer gelöschten Ader nicht wiederverwenden. `messungen` speichert bis zu
+50 freie Messungen mit Messart, beiden Klemmen und Ergebnis.
+`entwurf.plan.kalibrierung` speichert die
+Endpunkte einer Referenzstrecke und deren tatsächliche Länge in Metern.
+`entwurf.teile[].eigen` enthält eine Kopie des verwendeten Bibliotheksgeräts
+mit Anschlussnamen, Symbol und optionalem Bild.
+
+Eine geführte Fehlersuche liegt in `entwurf.auftrag.fehlersuche`. Sie bindet die
+Unterbrechung an eine Ader-ID und legt Messarten, Klemmen und Hinweise fest.
+Die Lernkopie speichert Messwerte und die vermutete Ader in
+`entwurf.diagnoseStand`. Der Auslösezustand der Schutzgeräte gehört wie Ton
+und laufende Simulation zur Sitzung.
+

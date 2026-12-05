@@ -101,6 +101,20 @@ Grund in der Liste).
 | **perfect-freehand** | 1.2.3 (Kopf von `ink.js`) | MIT, © 2021 Stephen Ruiz Ltd (`quell/fremd/perfect-freehand/LIZENZ.txt`) | `quell/fremd/perfect-freehand/ink.js` (4'776 Bytes, sha256 `c411ebac6a03…`), im Startweg aus `index.html` | Strichform für die Freihand | eingepackt als klassisches Skript mit dem globalen Namen `RedionPerfectFreehand` | keiner |
 | **WebLLM** (`@mlc-ai/web-llm`) | die, die `esm.run` gerade liefert — **nicht festgenagelt** | Apache-2.0 | nicht im Verzeichnis: `src/bereiche/ki/dienst.ts` lädt sie zur Laufzeit von `https://esm.run/@mlc-ai/web-llm`, nur wenn der Mensch WebLLM wählt | lokale KI im Browser ohne Ollama (§21) | keine; Modellgewichte kommen vom Modellanbieter (`CreateMLCEngine`), beim ersten Mal mit Internet | keiner — siehe offene Frage unten |
 
+### Tonaufnahmen für die Elektro-Werkstatt
+
+Die Aufnahmen liegen
+gekürzt als Base64 in `src/bereiche/elektro/temperaturalarm-ton.ts`. RED ION
+spielt sie lokal ab. Beim Alarm läuft ein überblendeter Ausschnitt eines
+elektrischen Summers in einer Schleife. Für den Summer in der Besuchsanzeige wird dieselbe Aufnahme höher abgespielt.
+
+| Klang | Aufnahme | Lizenz |
+|---|---|---|
+| Taster | [Soft switch double click 1 · FOSSarts](https://freesound.org/s/740267/) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Relais | [A relay switch being activated · bassmosphere](https://freesound.org/s/384698/) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Hupe | [A Berlin Door Bell · qubodup](https://freesound.org/s/183995/) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Büroglocke | [bell.wav · mystiscool](https://freesound.org/s/7056/), gekürzter Ausschnitt mit Ein- und Ausblendung | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
 Mehr fremden Code gibt es nicht. Nachgezählt am 25. September 2026:
 `find . -iname "LICENSE*"` (ausser `node_modules`) findet nur
 `quell/fremd/pdfjs/LIZENZ.txt`; `grep -rn "esm.run\|unpkg\|jsdelivr\|cdn"

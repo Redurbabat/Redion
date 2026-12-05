@@ -4253,6 +4253,8 @@ const App = (() => {
      Die Tabelle ist beides — sie beantwortet „wo war ich zuletzt" UND
      „welcher Hash ist ein Ort" (`rohHash in SONDER_START`, weiter unten). */
   const SONDER_START: Record<string, () => void> = {
+    temperaturalarm: () => Temperaturalarm.oeffne('alarm'),
+    'elektro-werkstatt': () => Temperaturalarm.oeffne(),
     dokumente: () => Bibliothek.oeffne(),
     'alle-seiten': () => (Bibliothek.alleZeigen ? Bibliothek.alleZeigen() : Bibliothek.oeffne()),
     'seiten-wissen': () => Arbeitswelt.oeffnen('uebersicht'),
@@ -4805,6 +4807,7 @@ const App = (() => {
       if (wunsch === 'workspace') startAnsichtZeigen = () => Produktwelten.workspace('start');
       if (wunsch === 'posteingang') startAnsichtZeigen = () => Ansichten.posteingang();
       if (wunsch === 'journal') startAnsichtZeigen = () => Werkzeuge.journal();
+      if (wunsch === 'elektro-werkstatt') startAnsichtZeigen = () => Temperaturalarm.oeffne();
       /* Die Notizhefte (E264): beide Enden im SELBEN Schritt wie die
          Einstellungs-Werte verdrahtet — die E236-Lehre („die Wahl gab es,
          nur hat sie nie jemand ausgewertet") wiederholt sich nicht. */
