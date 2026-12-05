@@ -29,7 +29,7 @@ const TemperaturalarmModell = (() => {
   type Messung = { art: 'messen' | 'durchgang'; von: string; nach: string; wert: number | boolean };
   type Projekt = { id: string; aufgabe?: VorlageCode; entwurf?: Entwurf; art: 'fertig' | 'uebung' | 'fehler';
     adern: Ader[]; orte: Record<Geraet, Punkt>; kabel: Kabelweg[]; letzteAdernummer?: number; messungen?: Messung[] };
-  type Teil = { id: string; bmk: Geraet; zeichen: string; klemmen: string[]; punkt: Punkt; werte?: Record<string, number>; drehung?: number; katalog?: KatalogId; beschriftungen?: Record<string, string>; eigen?: EigenesGeraet };
+  type Teil = { id: string; bmk: Geraet; zeichen: string; klemmen: string[]; punkt: Punkt; abschnitt?: string; werte?: Record<string, number>; drehung?: number; katalog?: KatalogId; beschriftungen?: Record<string, string>; eigen?: EigenesGeraet };
   type Vorlage = {
     titel: string; kapitel: string; beschreibung: string; spannungen: string; temperatur: boolean;
     zeit?: { bmk: string; dauer: number }; zeitRelais?: Record<string, number>; muster?: Ader[]; geraete: Record<Geraet, string>; teile: Teil[];
@@ -740,10 +740,17 @@ const TemperaturalarmModell = (() => {
       { ...ruhe, sekunden: 30, schritte: nachlauf, name: 'Motor nach 30 s aus', signal: 'M1', aktiv: false },
       { ...ruhe, sekunden: 30, schritte: nachlauf, name: 'Bereitmeldung kehrt zurück', signal: 'P2', aktiv: true }
     ];
+    const abschnitte: Record<string, string> = { F1: 'Versorgung', S1: 'Steuerung', Q1k1: 'Motor', Q1k2: 'Meldungen' };
     return { ...p, adern, entwurf: { ...p.entwurf!, name: beispiele.motorMinuterie, knoten,
+      teile: p.entwurf!.teile.map(t => abschnitte[t.id] ? { ...t, abschnitt: abschnitte[t.id]! } : t),
       namen: { ...p.entwurf!.namen, K1: 'Minuterie · 30 s', P1: 'Betrieb', P2: 'Bereit' },
       auftrag: { text: 'Drücke S1 oder S2. Verfolge den Strom über K1 und Q1 zum Motor M1. Beobachte die Betriebslampe P1 und die Bereitlampe P2 beim Loslassen und nach 30 Sekunden.',
-        muster: adern, start: adern.map(a => ({ ...a, nach: null })), prueffaelle }
+        muster: adern, start: adern.filter(a => !['a8', 'a10', 'a13', 'a15', 'a17', 'a19'].includes(a.id)), prueffaelle,
+        fehlersuche: { ader: 'a10', text: 'S1 startet den Motor, S2 reagiert nicht. Finde die unterbrochene Ader.',
+          schritte: [
+            { art: 'messen', von: 'S2:3', nach: 'G1:N', hinweis: 'Prüfe, ob an S2 die Steuerspannung anliegt.' },
+            { art: 'durchgang', von: 'S2:4', nach: 'J6', hinweis: 'Schalte die Versorgung aus und prüfe die Verbindung vom Tasterausgang zum Knoten J6.' }
+          ] } }
     } };
   }
 
@@ -1208,7 +1215,7 @@ const TemperaturalarmModell = (() => {
     };
 
     function stromweg(projekt: Projekt, ergebnis: Ergebnis, geraet: string,
-      stroeme: ReadonlyMap<string, number | null>): Set<string> {
+      stroeme: ReadonlyMap<string, number | null>, teilId: string | null = null): Set<string> {
       if (!ergebnis.ok || ergebnis.konvergiert === false) return new Set();
       const quellen = new Set(teile.filter(t => ['wechselspannung', 'drehstromquelle'].includes(t.zeichen))
         .flatMap(t => t.klemmen.map(nr => t.id + ':' + nr)));
@@ -1247,7 +1254,7 @@ const TemperaturalarmModell = (() => {
       }
       const ueberVerbraucher = vonQuellen();
       const weg = new Set<string>();
-      for (const t of teile.filter(t => t.bmk === geraet)) {
+      for (const t of teile.filter(t => t.bmk === geraet && (!teilId || t.id === teilId))) {
         for (const nr of t.klemmen) {
           const pin = t.id + ':' + nr;
           for (const k of kanten.get(pin) ?? []) if (k.ader) weg.add(k.ader);
@@ -1358,6 +1365,7 @@ const TemperaturalarmModell = (() => {
       || (e.lernkopie !== undefined && typeof e.lernkopie !== 'boolean')) return false;
     if (!e.teile.every(t => {
       if (!t || !bauteilId(t.id) || !bauteilId(t.bmk) || !punktGueltig(t.punkt)
+        || (t.abschnitt !== undefined && !istText(t.abschnitt, 35))
         || (t.drehung !== undefined && ![0, 90, 180, 270].includes(t.drehung))
         || (t.katalog !== undefined && !istKatalog(t.katalog))) return false;
       const art = benutzbar(t);

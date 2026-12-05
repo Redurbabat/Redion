@@ -601,3 +601,6 @@
 .ta-ader .ta-isolation ~ .ta-fluss { stroke-width: 2; }
 
 .ta-ader .ta-fluss-kontur, .ta-ader .ta-isolation ~ .ta-fluss-kontur { stroke: #233138; stroke-width: 3.8; }
+.ta-plan .ta-abschnitt { fill: var(--ta-dim); font-size: 13px; font-weight: 650; }
+.ta-plan .ta-nachlauf { fill: var(--text); stroke: var(--bg); stroke-width: 3px; font-weight: 650; }
+.ta-symbol.markiert .ta-symboltreffer { stroke: var(--ta-blue); stroke-dasharray: 4 3; }
