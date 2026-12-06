@@ -314,6 +314,8 @@ const TemperaturalarmModell = (() => {
   type Prueffall = Pruefschritt & { signal: string; aktiv: boolean; name?: string; schritte?: Pruefschritt[]; bruecken?: 'Stern' | 'Dreieck' };
   type Arbeitsauftrag = {
     text: string; muster?: Ader[]; start?: Ader[]; freieBauteile?: string[];
+    // Etappe 7, Punkt 37: Kennzeichnungen (bmk), die in der Lernkopie leer sind und die Lernende eintragen.
+    ohneBeschriftung?: string[];
     prueffall?: Prueffall; prueffaelle?: Prueffall[]; fehlersuche?: Fehlersuche;
   };
   const faelleVon = (auftrag?: Arbeitsauftrag): Prueffall[] =>
@@ -1125,6 +1127,7 @@ const TemperaturalarmModell = (() => {
       ...(e.auftrag.muster ? { muster: adernFiltern(e.auftrag.muster) } : {}),
       ...(e.auftrag.start ? { start: adernFiltern(e.auftrag.start) } : {}),
       ...(e.auftrag.freieBauteile ? { freieBauteile: e.auftrag.freieBauteile.filter(id => gruppen.has(id)) } : {}),
+      ...(e.auftrag.ohneBeschriftung ? { ohneBeschriftung: e.auftrag.ohneBeschriftung.filter(id => gruppen.has(id)) } : {}),
       ...(gueltigeFaelle.length ? { prueffaelle: gueltigeFaelle } : {})
     } : undefined;
     return { ...projekt, adern: adernFiltern(projekt.adern), orte: ortFiltern(projekt.orte),
@@ -1156,7 +1159,10 @@ const TemperaturalarmModell = (() => {
       titel: e.name, kapitel: e.lernkopie ? 'Lernkopie' : 'Eigene Übung',
       beschreibung: e.lernkopie ? e.auftrag?.text ?? '' : '',
       spannungen: e.teile.some(t => t.katalog === 'drehstromquelle') ? 'Drehstrom · 3 × 400/230 V' : 'Schaltung · Wechselspannung', temperatur: e.teile.some(t => t.zeichen === 'temperaturfuehler'), zeitRelais,
-      geraete: e.namen, teile: e.teile, knoten: e.knoten, orte: projekt.orte, kabel: projekt.kabel,
+      // Etappe 7, Punkt 37: in der Lernkopie ist die Beschriftung der markierten Geräte leer.
+      geraete: Object.fromEntries(Object.entries(e.namen).map(([bmk, name]) =>
+        [bmk, e.lernkopie && e.auftrag?.ohneBeschriftung?.includes(bmk) ? '' : name])),
+      teile: e.teile, knoten: e.knoten, orte: projekt.orte, kabel: projekt.kabel,
       adern: [], muster: e.lernkopie ? e.auftrag?.muster ?? [] : [],
       raeume: e.raeume, bedienung, signale, fehler: ''
     };
@@ -1916,6 +1922,10 @@ const TemperaturalarmModell = (() => {
     if (auftrag.freieBauteile !== undefined && (!Array.isArray(auftrag.freieBauteile)
       || new Set(auftrag.freieBauteile).size !== auftrag.freieBauteile.length
       || !auftrag.freieBauteile.every(id => gruppen.has(id)))) return false;
+    if (auftrag.ohneBeschriftung !== undefined && (!Array.isArray(auftrag.ohneBeschriftung)
+      || auftrag.ohneBeschriftung.length > 40
+      || new Set(auftrag.ohneBeschriftung).size !== auftrag.ohneBeschriftung.length
+      || !auftrag.ohneBeschriftung.every(id => gruppen.has(id)))) return false;
     if (e.eingesetzt !== undefined && (!e.lernkopie || !Array.isArray(e.eingesetzt) ||
       new Set(e.eingesetzt).size !== e.eingesetzt.length ||
       !e.eingesetzt.every(id => auftrag.freieBauteile?.includes(id)))) return false;
@@ -2002,9 +2012,53 @@ const TemperaturalarmModell = (() => {
     return { ...p, entwurf: { ...e!, diagnoseStand: { ...d, messungen: d.messungen.concat(wert) } } };
   }
 
+  // Netze (Etappe 7, Punkt 39): welche Stellen über Adern elektrisch verbunden sind. Die Adern selbst
+  // (Kennung, Richtung, Wegpunkte, Führung) gehen nicht ein. Knoten (J1) und Klemmen einer Reihenklemme
+  // leiten nur durch; gemeldet werden nur Anschlüsse von Geräten.
+  function netzeVon(adern: Ader[]): (stelle: string) => string {
+    const vater = new Map<string, string>();
+    const suche = (x: string): string => {
+      const v = vater.get(x);
+      if (v === undefined || v === x) return x;
+      const wurzel = suche(v);
+      vater.set(x, wurzel);
+      return wurzel;
+    };
+    for (const a of adern) {
+      if (!a.nach) continue;
+      const q = suche(a.von), r = suche(a.nach);
+      if (q !== r) vater.set(q, r);
+    }
+    return suche;
+  }
+  function verbindungenPruefen(projekt: Projekt): string[] {
+    const e = projekt.entwurf;
+    const muster = e?.auftrag?.muster;
+    if (!e || !muster) return [];
+    const reihen = new Set(e.teile.filter(t => t.katalog === 'reihenklemme').flatMap(t => t.klemmen.map(nr => t.id + ':' + nr)));
+    const melde = (s: string) => s.includes(':') && !reihen.has(s);
+    const stellen = (adern: Ader[]) => [...new Set(adern.filter(a => a.nach).flatMap(a => [a.von, a.nach!]))].filter(melde).sort();
+    const gruppen = (liste: string[], netz: (s: string) => string) => {
+      const gruppe = new Map<string, string[]>();
+      for (const s of liste) gruppe.set(netz(s), [...(gruppe.get(netz(s)) ?? []), s]);
+      return [...gruppe.values()];
+    };
+    const soll = netzeVon(muster), ist = netzeVon(projekt.adern);
+    const fehlt = gruppen(stellen(muster), soll).flatMap(g => g.slice(1)
+      .filter(s => ist(s) !== ist(g[0]!)).map(s => 'Verbindung fehlt: ' + g[0] + ' – ' + s));
+    const zusatz = gruppen(stellen(projekt.adern), ist).flatMap(g => g.slice(1)
+      .filter(s => soll(s) !== soll(g[0]!)).map(s => 'Zusätzliche Verbindung: ' + g[0] + ' – ' + s));
+    return [...fehlt, ...zusatz];
+  }
+  // Die Wirkung eines Melders in Worten, für den Prüfbericht (Etappe 7, Punkt 39).
+  const wirkung = (art: Signal['art'], aktiv: boolean): string => aktiv
+    ? { motor: 'laufen', lampe: 'leuchten', hupe: 'ertönen', summer: 'ertönen', glocke: 'ertönen', relais: 'anziehen' }[art]
+    : { motor: 'stillstehen', lampe: 'dunkel bleiben', hupe: 'still bleiben', summer: 'still bleiben', glocke: 'still bleiben', relais: 'abfallen' }[art];
+
   function pruefen(projekt: Projekt) {
     const faelle = faelleVon(projekt.entwurf?.auftrag);
     const modell = fuerProjekt(projekt);
+    const verbindungen = fehlendeBauteile(projekt).length ? [] : verbindungenPruefen(projekt);
     const ergebnisse = faelle.map((fall, index) => {
       const name = fall.name || 'Prüffall ' + (index + 1);
       const signal = modell.signale.find(s => s.id === fall.signal);
@@ -2034,14 +2088,22 @@ const TemperaturalarmModell = (() => {
       const diagnose = gruppe ? modell.diagnose(projekt, stand.ergebnis, gruppe) : null;
       const hinweisPin = bestanden || fehlerAktiv(projekt) ? undefined : diagnose?.offen?.ziel ?? diagnose?.kontakt?.von
         ?? erwarteteKlemme;
-      return { name, bestanden, meldung: signal.name + ' ist ' + (ist ? 'aktiv' : 'inaktiv') +
-        (hinweisPin ? '. Kontrolliere den Anschluss an ' + modell.pinNamen(hinweisPin) : '') +
-        (bestanden ? '. Der Soll-Zustand ist erfüllt.' : '. Erwartet: ' + (fall.aktiv ? 'aktiv.' : 'inaktiv.')),
+      const bedingung = Object.entries(fall.stellungen)
+        .map(([id, s]) => (projekt.entwurf!.teile.find(t => t.id === id)?.bmk ?? id) + (s ? ' gedrückt' : ' losgelassen')).join(' und ');
+      const melder = signal.name.split(' · ')[0];
+      return { name, bestanden, meldung: 'Verhalten: ' + (bedingung ? 'Bei ' + bedingung : 'Ohne Bedienung')
+        + ' sollte ' + melder + ' ' + wirkung(signal.art, fall.aktiv)
+        + (bestanden ? '. Der Soll-Zustand ist erfüllt.'
+          : '. Ist: ' + (ist ? 'aktiv' : 'inaktiv') + '.' + (hinweisPin ? ' Kontrolliere den Anschluss an ' + modell.pinNamen(hinweisPin) : '')),
         ...(hinweisPin ? { hinweisPin } : {}) };
     });
     const anzahl = ergebnisse.filter(f => f.bestanden).length;
-    return { bestanden: !!faelle.length && anzahl === faelle.length, ergebnisse,
+    const bestanden = !!faelle.length && anzahl === faelle.length && !verbindungen.length;
+    return { bestanden, ergebnisse, verbindungen,
       meldung: !faelle.length ? 'Lege zuerst einen Soll-Zustand fest.'
+        : ergebnisse.length === 1 && !ergebnisse[0]!.bestanden ? ergebnisse[0]!.meldung
+        : anzahl !== faelle.length ? anzahl + ' von ' + faelle.length + ' Prüffällen erfüllt.'
+        : verbindungen.length ? verbindungen.length + ' Verbindung' + (verbindungen.length === 1 ? ' weicht' : 'en weichen') + ' von der Musterlösung ab.'
         : ergebnisse.length === 1 ? ergebnisse[0]!.meldung : anzahl + ' von ' + faelle.length + ' Prüffällen erfüllt.' };
   }
 

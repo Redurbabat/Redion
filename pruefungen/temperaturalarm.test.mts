@@ -952,3 +952,90 @@ test('Überlast wirkt erst nach der Verzögerung, und nur mit dem Fehlerfall', (
   for (let s = 1; s <= 8; s++) { const r = modell.takt(motor, 20, {}, {}, u2, 1, true, ohne); u2 = r.uhren; ohne = r.schutz; }
   assert.equal(ohne.Q1, undefined);
 });
+
+// Etappe 7, Punkt 39: die Prüfung vergleicht Netze und Schaltverhalten, nicht Ader-Kennungen oder Führung.
+function rufMuster() {
+  const vorlage = rufEntwurf();
+  vorlage.entwurf.auftrag = {
+    text: 'Schliesse die Glocke an. Beim Drücken des Tasters muss sie ertönen.',
+    muster: structuredClone(vorlage.adern),
+    start: vorlage.adern.map((a: { id: string }) => a.id === 'a2' ? { ...a, nach: null, abgezogen: true } : a),
+    prueffall: { signal: 'P1', aktiv: true, temperatur: 20, sekunden: 0, stellungen: { S1: 1 } }
+  };
+  return vorlage;
+}
+const adernMit = (vorlage: any, ersatz: any[]) => ({ ...vorlage, adern: [...vorlage.adern.filter((a: { id: string }) => !ersatz.some(e => e.id === a.id)), ...ersatz] });
+
+test('Netze: umgekehrt gezogene Ader und andere Wegpunkte bestehen, die Musterlösung bleibt unverändert', () => {
+  const vorlage = rufMuster();
+  const a2 = vorlage.adern.find((a: { id: string }) => a.id === 'a2');
+  const umgekehrt = adernMit(vorlage, [{ ...a2, von: 'P1:X1', nach: 'S1:4', ziel: 'S1:4' }]);
+  const pruef = m.pruefen(umgekehrt);
+  assert.equal(pruef.bestanden, true);
+  assert.equal(pruef.verbindungen.length, 0);
+  const gefuehrt = adernMit(vorlage, [{ ...a2, wegpunkte: [[300, 250], [330, 255]] }]);
+  assert.equal(m.pruefen(gefuehrt).bestanden, true);
+  assert.equal(m.pruefen(gefuehrt).verbindungen.length, 0);
+  assert.equal(vorlage.entwurf.auftrag.muster.find((a: { id: string }) => a.id === 'a2').von, 'S1:4');
+});
+
+test('Netze: Abzweig über eine freie Reihenklemme besteht, wenn die Musterlösung nur A–B hat', () => {
+  const vorlage = rufMuster();
+  const mit = m.einfuegen(vorlage, 'reihenklemme', null, [400, 120]);
+  assert.ok(m.istProjekt(mit));
+  const klemme = mit.entwurf.teile.find((t: { katalog?: string }) => t.katalog === 'reihenklemme');
+  const x1 = klemme.id + ':1';
+  const a2 = vorlage.adern.find((a: { id: string }) => a.id === 'a2');
+  const abzweig = { ...mit, adern: [...mit.adern.filter((a: { id: string }) => a.id !== 'a2'),
+    { ...a2, nach: x1, ziel: x1 }, { id: 'a9', von: x1, nach: 'P1:X1', ziel: 'P1:X1' }] };
+  const pruef = m.pruefen(abzweig);
+  assert.equal(pruef.bestanden, true, pruef.meldung);
+  assert.equal(pruef.verbindungen.length, 0);
+});
+
+test('Netze: vertauschte Klemme fällt durch, mit Netzzeile und Verhaltenszeile', () => {
+  const vorlage = rufMuster();
+  const a2 = vorlage.adern.find((a: { id: string }) => a.id === 'a2');
+  const vertauscht = adernMit(vorlage, [{ ...a2, nach: 'P1:X2', ziel: 'P1:X2' }]);
+  const pruef = m.pruefen(vertauscht);
+  assert.equal(pruef.bestanden, false);
+  assert.ok(pruef.verbindungen.some((z: string) => z.startsWith('Verbindung fehlt: P1:X1')), JSON.stringify(pruef.verbindungen));
+  assert.ok(pruef.verbindungen.some((z: string) => z.startsWith('Zusätzliche Verbindung: ')), JSON.stringify(pruef.verbindungen));
+  const verhalten = pruef.ergebnisse[0]!.meldung;
+  assert.ok(verhalten.startsWith('Verhalten: Bei S1 gedrückt sollte P1 ertönen'), verhalten);
+  assert.equal(m.pruefen({ ...vorlage, adern: vorlage.adern.filter((a: { id: string }) => a.id !== 'a2') }).bestanden, false);
+});
+
+test('Geräte und Beschriftungen: neue Auftragsfelder überstehen Export und Import, alte Projekte laden', () => {
+  const vorlage = rufMuster();
+  const alt = m.importieren(m.exportieren(vorlage), 'alt-ohne-feld');
+  assert.ok(alt && m.istProjekt(alt));
+  assert.equal(alt.entwurf.auftrag.ohneBeschriftung, undefined);
+  const neu = structuredClone(vorlage);
+  neu.entwurf.auftrag.ohneBeschriftung = ['S1'];
+  assert.equal(m.istProjekt(neu), true);
+  const wieder = m.importieren(m.exportieren(neu), 'mit-feld');
+  assert.ok(wieder && m.istProjekt(wieder));
+  assert.deepEqual([...wieder.entwurf.auftrag.ohneBeschriftung], ['S1']);
+  for (const wert of [['XX'], 'S1', ['S1', 'S1'], Array.from({ length: 41 }, () => 'S1'), [7]]) {
+    const kaputt = structuredClone(vorlage);
+    kaputt.entwurf.auftrag.ohneBeschriftung = wert;
+    assert.equal(m.istProjekt(kaputt), false, JSON.stringify(wert));
+    assert.equal(m.importieren(JSON.stringify({ format: 'redion-elektro-uebung', version: 1, projekt: kaputt }), 'kaputt'), null);
+  }
+});
+
+test('Geräte und Beschriftungen: ein gelöschtes Gerät verschwindet aus der Liste, die Lernkopie leert nur die Beschriftung', () => {
+  const vorlage = rufMuster();
+  vorlage.entwurf.auftrag.ohneBeschriftung = ['S1', 'P1'];
+  const ohneTaster = m.entfernen(vorlage, 'S1', false);
+  assert.ok(ohneTaster && m.istProjekt(ohneTaster));
+  assert.deepEqual([...ohneTaster.entwurf.auftrag.ohneBeschriftung], ['P1']);
+  const kopie = m.lernkopie('lernkopie-beschriftung', vorlage);
+  assert.ok(kopie && m.istProjekt(kopie));
+  assert.deepEqual([...kopie.entwurf.auftrag.ohneBeschriftung], ['S1', 'P1']);
+  assert.equal(m.fuerProjekt(kopie).geraete.S1, '');
+  assert.equal(m.fuerProjekt(kopie).geraete.P1, '');
+  assert.equal(m.fuerProjekt(kopie).geraete.G1, vorlage.entwurf.namen.G1);
+  assert.equal(vorlage.entwurf.namen.S1 !== '', true, 'die Vorlage behält ihre Namen');
+});

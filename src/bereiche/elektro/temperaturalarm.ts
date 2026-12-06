@@ -2064,9 +2064,12 @@ const Temperaturalarm = (() => {
               <input type="checkbox" name="ader" value="${k.id}"
                 ${a?.start && !a.start.some(v => v.von === k.von && v.nach === k.nach) ? 'checked' : ''}>
               ${esc(modell.pinNamen(k.von) + ' → ' + modell.pinNamen(k.nach!))}</label>`).join('')}</section>
-            <section><h3>Bauteile</h3>${geraete().map(id => `<label class="ta-check">
+            <section><h3>Geräte</h3>${geraete().map(id => `<label class="ta-check">
               <input type="checkbox" name="geraet" value="${id}" ${a?.freieBauteile?.includes(id) ? 'checked' : ''}>
               ${esc(id + ' · ' + modell.geraete[id])}</label>`).join('')}</section>
+            <section><h3>Beschriftungen</h3>${geraete().map(id => `<label class="ta-check">
+              <input type="checkbox" name="beschriftung" value="${id}" ${a?.ohneBeschriftung?.includes(id) ? 'checked' : ''}>
+              ${esc(id)} · Beschriftung leeren</label>`).join('')}</section>
           </div>
         </fieldset>
         <fieldset data-assistent hidden><legend>Musterlösung prüfen</legend>
@@ -2087,16 +2090,18 @@ const Temperaturalarm = (() => {
         if (!text) { schritt = 0; schrittAnzeigen(); return 'Formuliere die Aufgabenstellung.'; }
         const fehlende = new Set(daten.getAll('ader').map(String));
         const freieBauteile = daten.getAll('geraet').map(String);
-        if (!fehlende.size && !freieBauteile.length) {
-          schritt = 1; schrittAnzeigen(); return 'Wähle mindestens eine Ader oder ein Bauteil aus.';
+        const ohneBeschriftung = daten.getAll('beschriftung').map(String);
+        if (!fehlende.size && !freieBauteile.length && !ohneBeschriftung.length) {
+          schritt = 1; schrittAnzeigen(); return 'Wähle mindestens eine Ader, ein Gerät oder eine Beschriftung aus.';
         }
         const prueffaelle = werkstatt.faelleVon(a);
         const neuerFall = { name: 'Funktionsprüfung', signal: String(daten.get('signal') ?? ''),
           aktiv: daten.get('aktiv') === '1', temperatur, stellungen: { ...stellungen },
           sekunden: Math.ceil(Math.max(0, ...Object.values(uhren))) };
-        const { prueffall: _alt, ...rest } = a ?? { text: '' };
+        const { prueffall: _alt, ohneBeschriftung: _altOhne, ...rest } = a ?? { text: '' };
         const auftrag = { ...rest, text, muster: structuredClone(muster),
           start: structuredClone(muster.filter(k => !fehlende.has(k.id))), freieBauteile,
+          ...(ohneBeschriftung.length ? { ohneBeschriftung } : {}),
           prueffaelle: prueffaelle.length && daten.has('behalten') ? prueffaelle : [neuerFall] };
         const neu = { ...projekt, entwurf: { ...e, auftrag } };
         const test = werkstatt.pruefen({ ...neu, adern: auftrag.muster });
@@ -2118,14 +2123,25 @@ const Temperaturalarm = (() => {
         const daten = new FormData(form);
         const fehlen = new Set(daten.getAll('ader').map(String));
         const vorher = projekt;
+        const modellVorher = modell;
         try {
           const freieBauteile = daten.getAll('geraet').map(String);
+          const ohne = daten.getAll('beschriftung').map(String);
           const pins = new Set(e.teile.filter(t => freieBauteile.includes(t.bmk)).flatMap(t => t.klemmen.map(n => t.id + ':' + n)));
+          // Geleerte Beschriftungen zeigt vor der Lernkopie ein Fragezeichen (Etappe 7, Punkt 37).
           projekt = { ...projekt, adern: muster.filter(w => !fehlen.has(w.id) && !pins.has(w.von) && !pins.has(w.nach!)),
-            entwurf: { ...e, lernkopie: true, auftrag: { text: '', freieBauteile } } };
-          vorschau.querySelector('div')!.innerHTML = inAnsicht('stromlauf', () => stromBild('ta-start-raster'));
+            entwurf: { ...e, namen: { ...e.namen, ...Object.fromEntries(ohne.map(id => [id, '?'])) }, lernkopie: true, auftrag: { text: '', freieBauteile } } };
+          // Fehlende Geräte erscheinen als gestrichelter Platzhalter an ihrem Ort.
+          const platz = freieBauteile.map(id => {
+            const punkt = projekt.orte[id];
+            return punkt ? `<g class="ta-platzhalter"><rect x="${punkt[0] - 46}" y="${punkt[1] - 22}" width="92" height="44" rx="6" fill="none" stroke="currentColor" stroke-dasharray="5 4"/><text x="${punkt[0]}" y="${punkt[1] + 4}" text-anchor="middle" font-size="11">hier fehlt ein Gerät</text></g>` : '';
+          }).join('');
+          modell = werkstatt.fuerProjekt(projekt);
+          const bild = inAnsicht('stromlauf', () => stromBild('ta-start-raster'));
+          const ende = bild.lastIndexOf('</svg>');
+          vorschau.querySelector('div')!.innerHTML = ende < 0 ? bild : bild.slice(0, ende) + platz + bild.slice(ende);
           vorschau.querySelector('div')!.inert = true;
-        } finally { projekt = vorher; }
+        } finally { projekt = vorher; modell = modellVorher; }
       });
       zurueck.addEventListener('click', () => { vorschau.open = false; schritt--; schrittAnzeigen(); });
       const signal = form.querySelector<HTMLSelectElement>('[name="signal"]')!;
@@ -2374,7 +2390,9 @@ const Temperaturalarm = (() => {
       const e = projekt.entwurf;
       if (!e) return '';
       if (werkstatt.fehlerAktiv(projekt)) return diagnoseLeiste();
-      const bericht = pruefbericht?.ergebnisse.length ? `<ul class="ta-pruefbericht">${pruefbericht.ergebnisse.map(f =>
+      // Verbindungen (Netze) stehen vor dem Schaltverhalten; beides ist Teil der Prüfung (Etappe 7, Punkt 39).
+      const verbindungen = (pruefbericht?.verbindungen ?? []).map(z => `<li class="ta-verbindung"><b>${esc(z)}</b></li>`).join('');
+      const bericht = pruefbericht && (pruefbericht.ergebnisse.length || verbindungen) ? `<ul class="ta-pruefbericht">${verbindungen}${pruefbericht.ergebnisse.map(f =>
         `<li><b>${esc(f.name)}</b> · ${f.bestanden ? 'Erfüllt' : 'Offen'} · ${esc(f.meldung)}
           ${'hinweisPin' in f && f.hinweisPin ? aktion('lern-hinweis', 'Klemme zeigen', f.hinweisPin) : ''}</li>`).join('')}</ul>` : '';
       if (e.lernkopie) {
