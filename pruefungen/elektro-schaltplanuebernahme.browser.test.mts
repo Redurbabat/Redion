@@ -46,6 +46,27 @@ try {
     // Messen direkt im CAD: dieselbe Zeichenfläche, kein Werkstattwechsel.
     const vorherPlan = await editor.locator('svg.sp-flaeche').count();
     assert.equal(vorherPlan, 1);
+    const studioBild = async (name: string) => {
+      if (!process.env.REDION_SCREENSHOTS) return;
+      await editor.screenshot({ path: join(process.env.REDION_SCREENSHOTS, 'Studio-' + name + (mobil ? '-Handy.png' : '-Desktop.png')), animations: 'disabled' });
+    };
+    await studioBild('Schaltplan');
+    const ansichten = editor.getByRole('navigation', { name: 'Elektro Studio Ansichten' });
+    await ansichten.getByRole('button', { name: 'Geräteliste', exact: true }).click();
+    const pruefbereich = editor.locator('.sp-pruef-fach');
+    await pruefbereich.getByText('Geräteliste · Stückliste', { exact: true }).waitFor();
+    assert.ok(await pruefbereich.locator('.sp-pruef-bestand').count() > 0);
+    await studioBild('Geraeteliste');
+    await ansichten.getByRole('button', { name: 'Verdrahtung', exact: true }).click();
+    await pruefbereich.getByText('Verdrahtung · Netzliste', { exact: true }).waitFor();
+    const netz = pruefbereich.locator('[data-p-netz]').filter({ hasText: /[1-9][0-9]* Leitungszüge/ }).first();
+    await netz.click();
+    assert.ok(await editor.locator('.sp-leitung.sp-netz-fokus').count() > 0);
+    assert.equal(await editor.locator('svg.sp-flaeche').count(), 1);
+    await studioBild('Verdrahtung');
+    await ansichten.getByRole('button', { name: 'Schaltplan', exact: true }).click();
+    assert.equal(await editor.locator('.sp-leitung.sp-netz-fokus').count(), 0);
+    await pruefbereich.waitFor({ state: 'hidden' });
     await editor.locator('.sp-start').click();
     await editor.getByRole('button', { name: 'Virtuelle Spannungsmessung umschalten', exact: true }).click();
     const spannung = editor.getByRole('region', { name: 'Virtuelle Spannungsmessung', exact: true });
@@ -55,6 +76,7 @@ try {
     await spannung.locator('output').getByText('230 V ~ (Effektivwert)', { exact: true }).waitFor();
     assert.equal(await editor.locator('svg.sp-flaeche .sp-messpunkt-rot').count(), 1);
     assert.equal(await editor.locator('svg.sp-flaeche .sp-messpunkt-schwarz').count(), 1);
+    await studioBild('Spannungsmessung');
     await spannung.getByRole('button', { name: 'Messspitzen zurücksetzen' }).click();
     await spannung.locator('output').getByText('Zwei Klemmen wählen', { exact: true }).waitFor();
     assert.equal(await page.locator('.ta-labor').count(), 0);
