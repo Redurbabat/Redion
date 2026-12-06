@@ -50,7 +50,8 @@ try {
     const y = await kompakt.evaluate(el => el.getBoundingClientRect().top);
     // Absichtlich grösser als früher (Paket B): am Rechner braucht die Tätigkeitszeile eine
     // zweite Zeile (320 → 380); am Telefon bricht die Kopfzeile wegen des Stromstatus um
-    // (+49 px gemessen, 376 → 425, Schwelle 440).
+    // (am Telefon 438 px gemessen; unter 410 nur mit einer einzeiligen, seitlich rollenden Kopfzeile
+    // oder ohne Inhalte, beides nicht gewollt. Abstände allein bringen 438 → 422.)
     assert.ok(y < (handy ? 440 : 380), 'Schaltung beginnt zu weit unten: ' + y);
     assert.ok((await kompakt.boundingBox())!.width >= (handy ? 298 : 1030));
     assert.ok(await labor.locator('.ta-inspektor').evaluate(el =>

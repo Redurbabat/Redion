@@ -2558,11 +2558,17 @@ const Temperaturalarm = (() => {
       const tatigkeitsAnsicht = ansicht === 'stromlauf' || ansicht === 'geraete';
       const tatigkeit = planBedienen ? 'bedienen' : modus === 'verdrahten' ? 'zeichnen' : 'messen';
       const bedienbar = ansicht === 'stromlauf' && modell.bedienung.length > 0 && !werkstatt.fehlerAktiv(projekt);
+      // Radiogruppe: nur der gewählte (oder, falls der gesperrt ist, der erste offene) Eintrag ist in der Tab-Reihe.
+      const wahlEintraege = [
+        { id: 'zeichnen', name: 'verdrahten', label: 'Zeichnen', gesperrt: false },
+        { id: 'bedienen', name: 'bedienen', label: 'Bedienen', gesperrt: !bedienbar },
+        { id: 'messen', name: 'messen', label: 'Messen', gesperrt: false },
+      ];
+      const tabZiel = (wahlEintraege.find(w => w.id === tatigkeit && !w.gesperrt) ?? wahlEintraege.find(w => !w.gesperrt))?.id;
       const segment = tatigkeitsAnsicht ? `<div class="ta-taetigkeit" role="radiogroup" aria-label="Tätigkeit">
         <span aria-hidden="true">Tätigkeit</span>
-        ${aktion('modus', 'Zeichnen', 'verdrahten', `role="radio" aria-checked="${tatigkeit === 'zeichnen'}"`)}
-        ${aktion('modus', 'Bedienen', 'bedienen', `role="radio" aria-checked="${tatigkeit === 'bedienen'}"${bedienbar ? '' : ' disabled'}`)}
-        ${aktion('modus', 'Messen', 'messen', `role="radio" aria-checked="${tatigkeit === 'messen'}"`)}
+        ${wahlEintraege.map(w => aktion('modus', w.label, w.name,
+          `role="radio" aria-checked="${tatigkeit === w.id}" tabindex="${tabZiel === w.id ? 0 : -1}"${w.gesperrt ? ' disabled' : ''}`)).join('')}
       </div>` : '';
       if (ansicht === 'grundriss') {
         direkt = verschieben;
@@ -3819,6 +3825,24 @@ const Temperaturalarm = (() => {
         e.preventDefault();
         knoepfe[ziel]?.focus();
         knoepfe[ziel]?.click();
+        return;
+      }
+      // Tätigkeit (Radiogruppe): Pfeile wählen den nächsten offenen Eintrag, Home/End den ersten/letzten.
+      const radioGruppe = e.target instanceof HTMLButtonElement ? e.target.closest('.ta-taetigkeit') : null;
+      if (radioGruppe && e.target instanceof HTMLButtonElement && ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown', 'Home', 'End'].includes(e.key)) {
+        const offen = Array.from(radioGruppe.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)'));
+        const i = offen.indexOf(e.target);
+        if (i < 0) return;
+        const vor = e.key === 'ArrowLeft' || e.key === 'ArrowUp';
+        const ziel = e.key === 'Home' ? 0 : e.key === 'End' ? offen.length - 1
+          : (i + offen.length + (vor ? -1 : 1)) % offen.length;
+        e.preventDefault();
+        const gewaehlt = offen[ziel];
+        if (!gewaehlt) return;
+        const name = gewaehlt.dataset.id;
+        gewaehlt.click();
+        // Die Leiste ist nach dem Klick neu gezeichnet; den neuen Knopf suchen und fokussieren.
+        wurzel.querySelector<HTMLButtonElement>(`[data-aktion="modus"][role="radio"][data-id="${name}"]`)?.focus({ preventScroll: true });
         return;
       }
       if (!(e.target instanceof SVGElement) || !e.target.matches('[data-aktion]') || ![' ', 'Enter'].includes(e.key)) return;

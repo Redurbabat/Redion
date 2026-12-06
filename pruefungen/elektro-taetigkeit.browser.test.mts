@@ -64,6 +64,44 @@ try {
     assert.ok(await taste('Bauteil hinzufügen').isVisible());
     assert.equal(await messgeraet.isVisible(), false);
 
+    // (a2) Tastatur in der Radiogruppe: nur der gewählte Eintrag ist in der Tab-Reihe, Pfeile wählen,
+    // Home und End springen; der Fokus bleibt nach dem Neuzeichnen auf dem gewählten Knopf.
+    if (!mobil) {
+      const fokus = () => page.evaluate(() => document.activeElement?.getAttribute('data-id') ?? null);
+      const tab = (name: string) => tatigkeit(name).getAttribute('tabindex');
+      assert.equal(await tab('Zeichnen'), '0');
+      assert.equal(await tab('Bedienen'), '-1');
+      assert.equal(await tab('Messen'), '-1');
+      await tatigkeit('Zeichnen').focus();
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await tatigkeit('Bedienen').getAttribute('aria-checked'), 'true');
+      assert.equal(await fokus(), 'bedienen');
+      assert.equal(await tab('Bedienen'), '0');
+      assert.equal(await tab('Zeichnen'), '-1');
+      assert.equal(await taste('Bauteil hinzufügen').isVisible(), false);
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await tatigkeit('Messen').getAttribute('aria-checked'), 'true');
+      assert.equal(await fokus(), 'messen');
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await tatigkeit('Zeichnen').getAttribute('aria-checked'), 'true');
+      assert.equal(await fokus(), 'verdrahten');
+      await page.keyboard.press('ArrowLeft');
+      assert.equal(await tatigkeit('Messen').getAttribute('aria-checked'), 'true');
+      assert.equal(await fokus(), 'messen');
+      await page.keyboard.press('Home');
+      assert.equal(await tatigkeit('Zeichnen').getAttribute('aria-checked'), 'true');
+      assert.equal(await fokus(), 'verdrahten');
+      assert.ok(await taste('Bauteil hinzufügen').isVisible());
+      await page.keyboard.press('End');
+      assert.equal(await tatigkeit('Messen').getAttribute('aria-checked'), 'true');
+      assert.equal(await fokus(), 'messen');
+      await page.keyboard.press('ArrowUp');
+      assert.equal(await tatigkeit('Bedienen').getAttribute('aria-checked'), 'true');
+      assert.equal(await fokus(), 'bedienen');
+      await page.keyboard.press('Home');
+      assert.equal(await fokus(), 'verdrahten');
+    }
+
     await tippe(tatigkeit('Bedienen'));
     assert.equal(await taste('Bauteil hinzufügen').isVisible(), false);
     assert.equal(await messgeraet.isVisible(), false);

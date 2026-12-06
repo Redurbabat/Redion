@@ -82,7 +82,7 @@ try {
         'Die Ader a1 wurde nicht gefärbt ' + name);
 
       // Stromfluss: Taster S1 im Modus Bedienen drücken. Der Motor läuft danach über K1 und Q1.
-      await klick('Bedienen');
+      await tippen(labor.getByRole('radio', { name: 'Bedienen', exact: true }));
       await tippen(plan.locator('[data-aktion="bedienen"][data-id="S1"]'));
       await page.clock.runFor(100);
       assert.ok(await plan.locator('.ta-ader.aktiv').count() > 0, 'Kein Strom nach S1 ' + name);
@@ -102,7 +102,7 @@ try {
       assert.equal(await plan.locator('.ta-ader.potential.aktiv').count(), 0, 'Spannung und Strom in einer Ader ' + name);
 
       // (e) Taster bedienen: Zustand wechselt, kein Strompfad
-      await klick('Bedienen');
+      await tippen(labor.getByRole('radio', { name: 'Bedienen', exact: true }));
       await page.clock.runFor(2000);
       const taster = plan.locator('[data-aktion="bedienen"][data-id="S2"]');
       // Ein Taster wirkt beim Halten: Zeiger drücken, Zustand prüfen, loslassen.
