@@ -25,7 +25,7 @@ const TemperaturalarmModell = (() => {
     typeof wert === 'string' && Object.hasOwn(aderfarben, wert);
   type Ader = { id: string; von: string; nach: string | null; ziel: string; abgezogen?: boolean;
     wegpunkte?: Punkt[]; farbe?: Aderfarbe; kennzeichen?: Kennzeichen | null };
-  type Kabelweg = { von: Geraet; nach: Geraet; punkte: Punkt[]; typ?: string; adern?: string[] };
+  type Kabelweg = { von: Geraet; nach: Geraet; punkte: Punkt[]; typ?: string; adern?: string[]; name?: string };
   type Messung = { art: 'messen' | 'durchgang'; von: string; nach: string; wert: number | boolean };
   type Projekt = { id: string; aufgabe?: VorlageCode; entwurf?: Entwurf; art: 'fertig' | 'uebung' | 'fehler';
     adern: Ader[]; orte: Record<Geraet, Punkt>; kabel: Kabelweg[]; letzteAdernummer?: number; messungen?: Messung[] };
@@ -1334,6 +1334,7 @@ const TemperaturalarmModell = (() => {
         && Array.isArray(p.kabel) && p.kabel.every(k => !!k && istGeraet(k.von) && istGeraet(k.nach)
           && Array.isArray(k.punkte) && k.punkte.every(istPunkt)
           && (k.typ === undefined || istText(k.typ, 45))
+          && (k.name === undefined || istText(k.name, 40))
           && (k.adern === undefined || (Array.isArray(k.adern) && k.adern.every(a => /^a[1-9]\d{0,8}$/.test(a)))))
         && Array.isArray(p.adern) && p.adern.every(a => !!a && /^a[0-9]+$/.test(a.id) && istPin(a.von)
           && istPin(a.ziel) && (a.nach === null || istPin(a.nach))
