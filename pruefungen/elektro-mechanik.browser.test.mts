@@ -92,10 +92,14 @@ try {
       await motor.locator('text', { hasText: 'Läuft' }).waitFor();
       assert.match(await motor.locator('title').textContent() ?? '', /M1 · .* · läuft · Rechtslauf/);
       assert.equal(await plan.getByText('Rechtslauf', { exact: true }).first().isVisible(), true);
-      await page.waitForTimeout(200);
-      const laufend = await laeufer.evaluate(el => el.getAnimations().length);
-      if (reduziert) assert.equal(laufend, 0, 'Bei reduzierter Bewegung dreht das Rad nicht.');
-      else assert.ok(laufend > 0, 'Das Lüfterrad dreht sich nicht.');
+      // Die Minuterie zeichnet das SVG neu. Die Prüfung sucht das aktuelle Rad bei jedem Versuch.
+      await page.waitForFunction(bewegungReduziert => {
+        const rad = document.querySelector('.ta-gehaeuse[aria-label^="M1 ·"] .ta-laeufer.ta-laeuft');
+        if (!rad) return false;
+        const animationen = rad.getAnimations();
+        if (bewegungReduziert) return getComputedStyle(rad).animationName === 'none' && animationen.length === 0;
+        return animationen.some(animation => animation.playState === 'running' && Number(animation.currentTime) > 0);
+      }, reduziert);
 
       if (bilder) await page.evaluate(() => document.querySelector('.ta-plan')?.scrollIntoView({ block: 'center' }));
       await bild('Nachher');

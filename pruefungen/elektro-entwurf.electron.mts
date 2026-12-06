@@ -100,7 +100,8 @@ try {
   assert.equal((await readFile(planDatei)).subarray(0, 5).toString(), '%PDF-');
   await page.evaluate(() => RedionDesktop.pick());
   await page.getByRole('button', { name: 'Übernehmen', exact: true }).click();
-  await labor.getByText('Projekt als neue Kopie importiert.', { exact: true }).waitFor();
+  const importMeldung = labor.getByRole('status').filter({ hasText: 'Projekt als neue Kopie importiert.' });
+  await importMeldung.filter({ hasText: 'Die Kennung des Projekts ist schon vergeben.' }).waitFor();
   assert.notEqual(await projekt.inputValue(), original);
   const importiert = await projekt.inputValue();
   await werkstattKlick(labor, 'S1 · Taster');
@@ -200,7 +201,11 @@ try {
   app = await starten(datei);
   const dateiStart = await app.firstWindow();
   await dateiStart.getByRole('button', { name: 'Übernehmen', exact: true }).click();
-  await dateiStart.locator('.ta-labor').getByText('Projekt als neue Kopie importiert.', { exact: true }).waitFor();
+  const laborDateistart = dateiStart.locator('.ta-labor');
+  await laborDateistart.getByRole('status').filter({ hasText: 'Projekt als neue Kopie importiert.' }).waitFor();
+  const geoeffnet = await laborDateistart.getByRole('combobox', { name: 'Projekt', exact: true, includeHidden: true }).inputValue();
+  assert.notEqual(geoeffnet, original);
+  assert.notEqual(geoeffnet, importId);
   console.log('Start mit Projektdatei, Dateiauswahl, Dateiablage per Ziehen, PDF und zuletzt geöffnete Projekte geprüft: '
     + (paket ? 'Windows-EXE' : 'Electron auf ' + process.platform));
 } finally {
