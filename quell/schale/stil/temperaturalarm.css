@@ -367,6 +367,11 @@
 .ta-loses-ende { fill: var(--ta-ende); stroke: var(--bg); stroke-width: 1; }
 .ta-ader.lose .ta-aderlinie { stroke: var(--ta-ende); stroke-dasharray: 4 3; }
 .ta-aderauswahl { stroke: var(--ta-blue); stroke-width: 8; opacity: .65; pointer-events: none; }
+.ta-stromzange-symbol { pointer-events: none; stroke: var(--ta-blue); stroke-width: 2; fill: var(--bg); }
+.ta-stromzange-symbol circle { fill: none; }
+.ta-motorschutz-blende { fill: var(--ta-flaeche); stroke: var(--ta-line); }
+.ta-motorschutz-hebel { fill: var(--bg); stroke: var(--ta-flow); stroke-width: 2; }
+.ta-motorschutz-front.ausgeloest .ta-motorschutz-hebel { stroke: var(--ta-ende); }
 .ta-ader.fehler .ta-aderlinie { stroke: var(--ta-ende); stroke-width: 4; }
 .ta-ader.aktiv .ta-aderlinie { stroke: var(--ta-flow); stroke-width: 3.3; }
 .ta-fluss { stroke: var(--ta-flow-bright); stroke-width: 3.5; stroke-dasharray: 6 5; pointer-events: none; animation: ta-strom 1.1s ease-in-out infinite alternate; }

@@ -31,14 +31,14 @@ Nach dem Update muss sich das Projekt wieder öffnen lassen.
 | 22 | Stromweg einer Lampe oder eines Motors aus der Statusanzeige öffnen. Einen belegten Stromweg und fehlenden Strom prüfen. |
 | 23 | Erkannten offenen Versorgungskontakt im Plan anspringen. Verdeckte Fehler in Übungen bleiben bei dieser Anzeige verborgen. |
 | 24 | Zeitmarker und gespeicherte Zustände betrachten. Zur Live-Zeit wechseln und dabei den Stromkreis unverändert lassen. |
-| 25 | FI/RCD und Leitungsschutz bestehen. Motorschutz und weitere Auslösefälle abbilden. |
+| 25 | FI/RCD, Leitungsschutz und dreipoliger Motorschutz vorhanden. Die Motorübung zeigt Überstrom und Rückstellung. Auslöseverzögerung und Wärme bleiben offen. |
 | 26 | Taster, Wippschalter und Wahlschalter verwenden getrennte Varianten des mechanischen Anschlags. Der Taster hat einen eigenen Klang beim Loslassen. |
 | 27 | Schütz- und Motorgeräusche bestehen. Anlauf, Betrieb und Auslauf im selben Versuch abnehmen. |
 | 28 | Motorbewegung und Schalterstellung bestehen. Mechanik und reduzierte Bewegung weiter prüfen. |
 | 29 | Geräteeigenschaften bestehen. Nennwerte und Lastwirkungen an Beispielen überprüfen. |
 | 30 | Katalog und eigene Gerätemodelle bestehen. Modelle für weitere Geräte am Temperatur-Alarm abnehmen. |
 | 31 | Spannungs- und Durchgangsmessung mit Messspitzen besteht. Platzierung und Werte auf der Anschlussseite abnehmen. |
-| 32 | Virtuelle Stromzange pro Leiter, ohne die Verdrahtung zu ändern. |
+| 32 | Die Stromzange markiert die gemessene Ader und zeigt ihren Effektivstrom. L1, L2 und L3 sind nacheinander messbar. |
 | 33 | Messprotokoll besteht. Schaltzustand zum Zeitpunkt der Messung dokumentieren. |
 | 34 | Unterbrochene Ader als verdeckter Übungsfehler besteht. Weitere Fehlertypen ergänzen. |
 | 35 | Hinweise auf Adern und Kontakte bestehen. Zuordnung der übrigen Prüfergebnisse zum konkreten Bauteil ergänzen. |
@@ -69,4 +69,4 @@ privaten Arbeitsbereich.
 | 2.2 · Anschlussbezeichnungen | Spulen verwenden A1/A2. Die Katalogkontakte 13/14 und 21/22 stehen für einen Schliesser und einen Öffner. Weitere Hilfskontaktvarianten, Zeitkontakte und mehrpolige Geräte müssen einzeln abgeglichen werden. |
 | 3.1 · Schemaarten | Der Plan nutzt ein Stromlaufschema als eigene Ansicht. Strompfadnummern und Kontakttabellen sind bei grossen Steuerungen noch abzunehmen. |
 | 7.1–7.2 · Minuterie | Der Treppenhausautomat und das Beispiel Motor mit Minuterie zeigen die Nachlaufzeit. Die Vierleiterschaltung aus dem Lehrmittel braucht eine eigene Vorlage. |
-| 15.1–15.2 · Motorenanlagen | Stern und Dreieck sind als getrennte Übungsbeispiele am Motorenklemmenbrett vorhanden. Der Motorschutz braucht einen eigenen Übungsfall mit Auslösung und Rückstellung. |
+| 15.1–15.2 · Motorenanlagen | Stern, Dreieck und Motorschutz sind getrennte Übungsbeispiele. Das vereinfachte Motorschutzmodell öffnet bei Überstrom sofort alle drei Pole und zeigt die Rückstellung. |

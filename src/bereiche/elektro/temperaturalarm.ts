@@ -133,6 +133,7 @@ const Temperaturalarm = (() => {
     let markiert: string | null = null;
     let offen: string | null = null;
     let modus: 'verdrahten' | 'messen' | 'durchgang' = werkstatt.fehlerAktiv(projekt) ? 'messen' : 'verdrahten';
+    let stromzange = false;
     let versorgt = true;
     let ecken: Punkt[] = [];
     let vergleichPin: string | null = null;
@@ -573,6 +574,7 @@ const Temperaturalarm = (() => {
       treppenautomat: 'Minuterie Treppenlicht',
       sicherung: 'Schmelzsicherung',
       leitungsschutz: 'LS Sicherungsautomat',
+      motorschutz: 'Überlastschutz Drehstrommotor',
       fi: 'Fehlerstromschutzschalter',
       schalter: 'Ausschalter Wippschalter',
       fuehler: 'Temperaturfühler Thermostat',
@@ -951,7 +953,7 @@ const Temperaturalarm = (() => {
         text { fill: #172534; font-size: 12px; } .ta-symbolname, .ta-ortname { font-size: 10px; }
         .ta-svg-titel, .ta-raumtitel { font-size: 15px; font-weight: bold; }
         pattern path { stroke: #e1e6ec; fill: none; stroke-width: .6; }
-        .ta-adertreffer, .ta-fluss, .ta-pintreffer, .ta-symboltreffer, .ta-ausrichtung, .ta-knick, .ta-kabel-offen, .ta-kabeltreffer,
+        .ta-adertreffer, .ta-fluss, .ta-pintreffer, .ta-symboltreffer, .ta-ausrichtung, .ta-knick, .ta-kabel-offen, .ta-kabeltreffer, .ta-stromzange-symbol,
         .ta-drahtvorschau, .ta-plan-messung, .ta-aderauswahl, .ta-gruppenrahmen { display: none; }
         .ta-aderlinie, .ta-kabel, .ta-wand, .ta-tuer, .ta-masslinie { stroke: #253b51; stroke-width: 1.65; fill: none; }
         .ta-ader.lose .ta-aderlinie { stroke-dasharray: 4 3; }
@@ -1118,7 +1120,7 @@ const Temperaturalarm = (() => {
     function mitPfeiltasteVerschieben(e: KeyboardEvent, ziel: SVGElement): boolean {
       const knick = ziel.dataset.aktion === 'knick';
       if ((!knick && ziel.dataset.aktion !== 'teil') || !ziel.closest('.ta-bild') || !bearbeitbar()
-        || ansicht !== 'stromlauf' || modus !== 'verdrahten' || planBedienen || gruppenmodus || panoramamodus
+        || ansicht !== 'stromlauf' || modus !== 'verdrahten' || stromzange || planBedienen || gruppenmodus || panoramamodus
         || platzieren || palettenTeil || knotenEin || knickEinfuegen || ersterPin || offen
         || zieh || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return false;
       const richtungen: Record<string, Punkt> = {
@@ -1336,7 +1338,7 @@ const Temperaturalarm = (() => {
     function flaecheMalen() {
       const bild = ui('.ta-bild');
       bild.dataset.eingepasst = String(eingepasst.has(ansicht));
-      fokusAdern = modus === 'verdrahten' && auswahl && !markiert && !ersterPin && !werkstatt.fehlerAktiv(projekt)
+      fokusAdern = modus === 'verdrahten' && !stromzange && auswahl && !markiert && !ersterPin && !werkstatt.fehlerAktiv(projekt)
         ? modell.stromweg(projekt, ergebnis, auswahl, stroeme, planBedienen ? teilAuswahl : null) : new Set<string>();
       bild.innerHTML = istGrafik() ? stromBild() : ansicht === 'verdrahtung' ? verdrahtungBild() : grundrissBild();
       const zeile = markiert && bild.querySelector<HTMLElement>(`tr[data-ader="${markiert}"]`);
@@ -1401,7 +1403,7 @@ const Temperaturalarm = (() => {
     }
 
     function ziehStarten(event: PointerEvent) {
-      if (planBedienen || gruppenmodus || panoramamodus || !bearbeitbar() || (ansicht !== 'stromlauf' && ansicht !== 'geraete' && ansicht !== 'grundriss')
+      if (planBedienen || stromzange || gruppenmodus || panoramamodus || !bearbeitbar() || (ansicht !== 'stromlauf' && ansicht !== 'geraete' && ansicht !== 'grundriss')
         || (event.button !== 0) || !(event.target instanceof Element) || knotenEin || knickEinfuegen || zeichenwerkzeug || platzieren) return;
       if (event.target.closest('.ta-frontbedienung, .ta-zeitknopf')) return;
       const bild = event.target.closest('.ta-plan[data-drag="true"]');
@@ -2060,6 +2062,7 @@ const Temperaturalarm = (() => {
         panoramamodus = false;
       }
       ansicht = next;
+      if (next === 'grundriss' || next === 'installation') stromzange = false;
       palettenTeil = null;
       zielPin = null;
       platzieren = false;
@@ -2099,6 +2102,7 @@ const Temperaturalarm = (() => {
       inspektorOffen = false;
       lernBauteil = lernMarkierung = null;
       modus = werkstatt.fehlerAktiv(p) ? 'messen' : 'verdrahten';
+      stromzange = false;
       pruefbericht = null;
       aufgabe = werkstatt.aufgabeVon(p);
       modell = werkstatt.fuerProjekt(p);
@@ -2118,6 +2122,7 @@ const Temperaturalarm = (() => {
     }
 
     function pinKlick(pin: string) {
+      if (stromzange) { hinweis = 'Wähle die Ader für die Stromzange direkt auf dem Plan.'; return; }
       if (!modell.istPin(pin)) return;
       vergleichPin = pin;
       const teil = modell.pinTeile.get(pin);
@@ -2217,6 +2222,10 @@ const Temperaturalarm = (() => {
         return [x + (i % 6) * 26, y + Math.floor(i / 6) * 28 + 6];
       }
       if (teil.katalog === 'reihenklemme') return [x, y + (pin.endsWith(':1') ? -23 : 23)];
+      if (teil.katalog === 'motorschutz') {
+        const i = pins.indexOf(pin);
+        return [x + (i % 3) * 34, y + (i < 3 ? -25 : 63)];
+      }
       if (teil.katalog === 'motorbrett') {
         const i = pins.indexOf(pin);
         return [x + (i < 3 ? i : i - 3) * 45, y + (i < 3 ? 2 : 49)];
@@ -2299,6 +2308,15 @@ const Temperaturalarm = (() => {
 
     const ausrichtungsLinien = () => `${ausrichtung.x === undefined ? '' : `<path d="M${ausrichtung.x} 0V490"/>`}
       ${ausrichtung.y === undefined ? '' : `<path d="M0 ${ausrichtung.y}H820"/>`}`;
+    function stromzangeSvg(d: string): string {
+      const pfad = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      pfad.setAttribute('d', d);
+      const laenge = pfad.getTotalLength();
+      if (!laenge) return '';
+      const ort = pfad.getPointAtLength(laenge / 2);
+      return `<g class="ta-stromzange-symbol" aria-hidden="true" transform="translate(${ort.x} ${ort.y})">
+        <circle r="9"/><path d="M5 7l6 7"/><rect x="8" y="11" width="12" height="11" rx="2"/></g>`;
+    }
     function aenderSvg(a: Ader): string {
       const strom = stroeme.get(a.id);
       const aktiv = (strom ?? 0) > 0;
@@ -2314,7 +2332,8 @@ const Temperaturalarm = (() => {
         <path class="ta-adertreffer" d="${d}"/>${markiert === a.id ? `<path class="ta-aderauswahl" d="${d}"/>` : ''}
         ${farbigeAder(a, d)}<path class="ta-aderlinie" d="${d}"/>
         ${spitze ? `<circle class="ta-loses-ende" cx="${spitze[0]}" cy="${spitze[1]}" r="3"/>` : ''}
-        ${aktiv ? `<path class="ta-fluss ta-fluss-kontur" aria-hidden="true" d="${d}"/><path class="ta-fluss" aria-hidden="true" d="${d}"/>` : ''}</g>`;
+        ${aktiv ? `<path class="ta-fluss ta-fluss-kontur" aria-hidden="true" d="${d}"/><path class="ta-fluss" aria-hidden="true" d="${d}"/>` : ''}
+        ${stromzange && markiert === a.id ? stromzangeSvg(d) : ''}</g>`;
     }
 
     function aderEtiketten(kennzeichen: boolean, nummern: boolean): string {
@@ -2418,10 +2437,11 @@ const Temperaturalarm = (() => {
         bild = `<rect x="-74" y="-37" width="148" height="74" rx="4" class="ta-motorbrett"/>
           <circle r="19"/><text y="4" text-anchor="middle">M 3~</text>
           <path d="M-60 -47v10 M-15 -47v10 M30 -47v10 M-60 37v10 M-30 37v10 M15 37v10 M60 37v10"/>`;
-      } else if (t.katalog === 'fi') {
-        bild = `<rect x="-43" y="-23" width="86" height="46" rx="3" class="ta-motorbrett"/><text x="-22" y="4">I∆n</text>
-          <path d="M-30 -33v10 M0 -33v10 M30 -33v10 M-30 23v10 M0 23v10 M30 23v10
-          ${st ? 'M0 14L15 -14' : 'M0 14V-14'}"/>`;
+      } else if (t.katalog === 'fi' || t.katalog === 'motorschutz') {
+        bild = `<rect x="-43" y="-23" width="86" height="46" rx="3" class="ta-motorbrett"/>
+          <path d="M-30 -33v10 M0 -33v10 M30 -33v10 M-30 23v10 M0 23v10 M30 23v10"/>
+          ${t.katalog === 'fi' ? `<text x="-22" y="4">I∆n</text><path d="${st ? 'M0 14L15 -14' : 'M0 14V-14'}"/>`
+            : [-30, 0, 30].map(u => `<path d="M${u} 16L${st ? u + 10 : u} -16"/>`).join('')}`;
       } else if (t.katalog === 'widerstand' || t.katalog === 'sicherung' || t.katalog === 'leitungsschutz') {
         bild = '<path d="M0 -30v14 M0 16v14 M-9 -16H9V16H-9Z"/>';
         if (t.katalog === 'sicherung' || t.katalog === 'leitungsschutz') bild += st
@@ -2471,7 +2491,7 @@ const Temperaturalarm = (() => {
       const definition = art ? werkstatt.katalog[art] : undefined;
       const beschriftung = projekt.entwurf && definition
         ? 'kontakt' in definition ? definition.name : geratename !== definition.name ? geratename : '' : '';
-      const breitesSymbol = ['motorbrett', 'drehstromquelle', 'fi'].includes(t.katalog ?? '');
+      const breitesSymbol = ['motorbrett', 'drehstromquelle', 'fi', 'motorschutz'].includes(t.katalog ?? '');
       return `<g class="ta-symbol${auswahl === t.bmk ? ' markiert' : ''}${teilAuswahl === t.id ? ' ta-teilfokus' : ''}${gruppe.has(t.bmk) ? ' ta-gruppiert' : ''}${aktiv ? ' aktiv' : ''}"
         data-teil="${t.id}" transform="translate(${x} ${y}) rotate(${t.drehung ?? 0})"
         ${planBedienen && bedienung ? attrs('bedienen', t.id, bedienung.name + ' bedienen', !!stellungen[t.id]) : bearbeitbar() ? attrs('teil', t.id, t.bmk + ' · ' + modell.geraete[t.bmk] + ' auswählen', gruppenmodus ? gruppe.has(t.bmk) : teilAuswahl === t.id)
@@ -2517,6 +2537,19 @@ const Temperaturalarm = (() => {
       const breite = Math.max(119, pins.length * rasterweite(id) + 13);
       const teile = modell.teile.filter(t => t.bmk === id);
       const signal = modell.signale.find(a => a.id === id);
+      const motorschutz = teile.find(t => t.katalog === 'motorschutz');
+      if (motorschutz) {
+        const ausgeloest = !!schutz[motorschutz.id];
+        return `<g class="ta-gehaeuse ta-motorschutz-front${ausgeloest ? ' ausgeloest' : ''}${auswahl === id ? ' markiert' : ''}"
+          transform="translate(${x} ${y})" ${attrs('geraet', id, id + ' · Motorschutzschalter', auswahl === id)}>
+          <rect class="ta-koerper" x="-15" y="-31" width="98" height="100" rx="8"/>
+          <rect class="ta-motorschutz-blende" x="-9" y="-12" width="86" height="60" rx="5"/>
+          <text x="9" y="8">${esc(id)}</text>
+          <text x="43" y="8">${motorschutz.werte?.In ?? 4} A</text>
+          <rect class="ta-motorschutz-hebel" x="15" y="16" width="39" height="24" rx="5"/>
+          <text x="34" y="33" text-anchor="middle">${ausgeloest ? '0' : 'I'}</text>
+        </g>`;
+      }
       if (teile.some(t => t.katalog === 'reihenklemme'))
         return `<g class="ta-gehaeuse ta-reihenklemme${auswahl === id ? ' markiert' : ''}" transform="translate(${x} ${y})"
           ${attrs('geraet', id, id + ' · Reihenklemme', auswahl === id)}>
@@ -2666,7 +2699,7 @@ const Temperaturalarm = (() => {
         ${(Object.keys(werkstatt.leiter) as LeiterKennzeichen[]).filter(art => arten.has(art)).map(art =>
           aktion('leiter-filter', art, art, `aria-pressed="${leiterFilter === art}" title="${werkstatt.leiter[art]}"`)).join('')}
       </div>` : '';
-      const auswahlWerkzeuge = bearbeitbar() && !werkstatt.fehlerAktiv(projekt)
+      const auswahlWerkzeuge = bearbeitbar() && !stromzange && !werkstatt.fehlerAktiv(projekt)
         ? `<div class="ta-aderwahl" role="group" aria-label="Adern gemeinsam bearbeiten">
           ${aktion('aderwahl', 'Adern auswählen', '', `aria-pressed="${aderAuswahlAktiv}"`)}
           ${aderAuswahlAktiv ? `<span role="status">${gewaehlteAdern.size} ausgewählt</span>
@@ -2697,7 +2730,7 @@ const Temperaturalarm = (() => {
       const format = ansicht !== 'verdrahtung' ? aktion('einpassen',
         symbol('maximize', 18) + `<span>${passt ? 'Zeichenfläche' : 'Einpassen'}</span>`, '',
         `class="ta-einpassen" aria-label="${formatLabel}" title="${formatLabel}" aria-pressed="${passt}"`) : '';
-      const zeichnenAktiv = modus === 'verdrahten' && !planBedienen;
+      const zeichnenAktiv = modus === 'verdrahten' && !planBedienen && !stromzange;
       const bauteilDirekt = istGrafik() && zeichnenAktiv;
       const neu = bearbeitbar()
         ? aktion('teil-neu', symbol('plus', 16) + 'Bauteil', '',
@@ -2718,17 +2751,19 @@ const Temperaturalarm = (() => {
         const knick = bearbeitbar() && ansicht === 'stromlauf' && zeichnenAktiv && gespeicherteAder()?.nach
           ? aktion('knick-setzen', 'Knickpunkt setzen', '', `aria-pressed="${knickEinfuegen}"`) : '';
         const farbname = neueAderfarbe ?? 'Automatisch';
-        const farbwahl = !planBedienen && bearbeitbar() && modus === 'verdrahten' && !werkstatt.fehlerAktiv(projekt)
+        const farbwahl = zeichnenAktiv && bearbeitbar() && !werkstatt.fehlerAktiv(projekt)
           ? aktion('ader-farbe', farbpunkt(neueAderfarbe) + '<span>' + farbname + '</span>', '',
             `class="ta-aderfarbwahl" data-automatisch="${!neueAderfarbe}" aria-label="Aderfarbe für neue Adern: ${farbname}" title="Aderfarbe: ${farbname}"`) : '';
         const durchgang = aktion('modus', 'Durchgang prüfen', 'durchgang', `aria-pressed="${modus === 'durchgang'}"`);
-        direkt = `${werkstatt.fehlerAktiv(projekt) ? '' : aktion('modus', 'Verdrahten', 'verdrahten', `aria-pressed="${!planBedienen && modus === 'verdrahten'}"`)}
+        const zange = werkstatt.fehlerAktiv(projekt) ? ''
+          : aktion('modus', 'Stromzange', 'stromzange', `aria-pressed="${stromzange}"`);
+        direkt = `${werkstatt.fehlerAktiv(projekt) ? '' : aktion('modus', 'Verdrahten', 'verdrahten', `aria-pressed="${zeichnenAktiv}"`)}
           ${ansicht === 'geraete' && anschlussseite && ersterPin ? aktion('klemme-schema', 'Klemme im Schema') : ''}
           ${farbwahl}${ansicht === 'stromlauf' && modell.bedienung.length && !werkstatt.fehlerAktiv(projekt)
             ? aktion('modus', 'Bedienen', 'bedienen', `aria-pressed="${planBedienen}"`) : ''}
           ${aktion('modus', 'Messen', 'messen', `aria-label="Spannung messen" title="Spannung messen" aria-pressed="${modus === 'messen'}"`)}
-          ${modus !== 'verdrahten' ? durchgang : ''}`;
-        fach = `${modus === 'verdrahten' ? durchgang : ''}${edit}${knoten}${knick}${plan}`;
+          ${modus !== 'verdrahten' ? durchgang : ''}${stromzange ? zange : ''}`;
+        fach = `${!stromzange ? zange : ''}${modus === 'verdrahten' ? durchgang : ''}${edit}${knoten}${knick}${plan}`;
       }
       const zoomLeiste = ansicht === 'verdrahtung' ? '' : aktion('zoom', '−', 'minus', 'aria-label="Zoom verkleinern"')
         + aktion('zoom', '+', 'plus', 'aria-label="Zoom vergrössern"')
@@ -2823,7 +2858,11 @@ const Temperaturalarm = (() => {
           (zweiterPin ? `<span class="ta-messpunkt ta-schwarz">${esc(modell.pinNamen(zweiterPin))}</span>` : 'Zweite Klemme wählen')
         : 'Erste Klemme wählen';
       const kabel = ansicht === 'installation' && kabelAuswahl !== null ? projekt.kabel[kabelAuswahl] : undefined;
-      const inhalt = kabel ? `<div><b>${esc(werkstatt.kabelName(kabel, kabelAuswahl!))}</b>
+      const inhalt = stromzange && sichtbar ? `<div><b>Stromzange${ader ? ' · Ader ' + esc(ader.id.slice(1)) : ''}${leiter ? ' · ' + leiter : ''}</b>
+        <p>${ader ? esc(modell.pinNamen(ader.von)) + ' → ' + (ader.nach ? esc(modell.pinNamen(ader.nach)) : 'Offen')
+          : 'Wähle eine Ader im Plan oder in der Verdrahtung.'}</p></div>
+        ${ader ? `<strong class="ta-wert">${esc(wert(strom, 'A'))}</strong>` : ''}`
+        : kabel ? `<div><b>${esc(werkstatt.kabelName(kabel, kabelAuswahl!))}</b>
         <span>${esc(kabel.von)} → ${esc(kabel.nach)} · ${meter(werkstatt.kabellaenge(projekt, kabel))}</span>
         ${kabel.typ ? `<p>${esc(kabel.typ)}</p>` : ''}
         ${kabelAdern(kabel).length ? '<ul class="ta-kabelzuordnung">' + kabelAdern(kabel).map(a =>
@@ -2846,7 +2885,7 @@ const Temperaturalarm = (() => {
       leiste.hidden = !inhalt;
       if (meldung.innerHTML !== inhalt) meldung.innerHTML = inhalt;
       const leeren = ui('[data-aktion="plan-auswahl-leeren"]');
-      leeren.hidden = !!messung && !ersterPin;
+      leeren.hidden = (!!messung && !ersterPin) || (stromzange && !ader);
       const name = messung ? 'Messpunkte zurücksetzen' : 'Auswahl aufheben';
       leeren.setAttribute('aria-label', name);
       leeren.title = name;
@@ -2914,7 +2953,7 @@ const Temperaturalarm = (() => {
       const spule = t && modell.teile.find(k => k.bmk === t.bmk && k.zeichen.startsWith('spule'));
       const kontaktspiegel = spule && modell.kontakte(ergebnis).filter(k =>
         modell.pinTeile.get(k.von)?.bmk === spule.bmk && modell.pinTeile.get(k.von)?.zeichen.startsWith('schuetz-'));
-      const teilAktionen = bearbeitbar() && t ? `<div class="ta-bauteile">
+      const teilAktionen = bearbeitbar() && t && !stromzange ? `<div class="ta-bauteile">
         ${aktion('teil-bearbeiten', 'Bauteil bearbeiten')}
         ${aktion('teil-ersetzen', 'Bauteil ersetzen')}
         ${aktion('kennzeichen', 'Kennzeichen ändern', t.bmk)}
@@ -2948,6 +2987,7 @@ const Temperaturalarm = (() => {
       const bemerkung = t?.katalog === 'motorbrett' ? 'Drei gleich grosse ohmsche Wicklungen. Die Übung nach Kapitel 15.1 zeigt Strangspannung und Aderstrom.'
         : t?.katalog === 'fi' ? 'Auslösung bei Überschreiten des Differenzstroms. Die Zeigersumme aller belegten FI-Pole wird ausgewertet.'
           : t?.katalog === 'sicherung' || t?.katalog === 'leitungsschutz' ? 'Vereinfachte Sofortauslösung bei Überschreiten der eingestellten Stromschwelle.'
+            : t?.katalog === 'motorschutz' ? 'Das Übungsmodell trennt alle drei Phasen sofort, sobald eine Phase die eingestellte Schwelle überschreitet.'
         : t?.katalog === 'motor' ? 'Motor als Wirkwiderstand. Drehzahl und Anlaufstrom werden nicht berechnet.'
         : t?.katalog === 'treppenautomat' ? '24-V-Modell mit getrenntem Ausgangskontakt. Die Nachlaufzeit beginnt beim Loslassen.'
         : t?.katalog === 'stromstoss' ? 'Jeder neue Tastimpuls wechselt den Kontaktzustand.' : '';
@@ -2956,7 +2996,7 @@ const Temperaturalarm = (() => {
         <h2>${messen ? (modus === 'messen' ? 'Spannungsmessung' : 'Durchgangsprüfung') : 'Auswahl'}</h2>
         ${messen ? (modus === 'durchgang' && versorgt ? '<p>Schalte zuerst die Versorgung aus.</p>'
           : zweiterPin ? (modus === 'messen' ? '<small>Effektivwert</small>' : '<small>Adern und geschlossene Kontakte</small>') : '')
-        : a ? `${leiterVon(a) ? `<p class="ta-aderart">${leiterMarke(leiterVon(a))} ${a.kennzeichen === undefined ? 'Automatisch' : 'Manuell'}</p>` : ''}
+        : a && !stromzange ? `${leiterVon(a) ? `<p class="ta-aderart">${leiterMarke(leiterVon(a))} ${a.kennzeichen === undefined ? 'Automatisch' : 'Manuell'}</p>` : ''}
           ${offen && a.nach && offen !== a.nach ? `<p class="ta-fehlerziel">Vorlage: ${esc(modell.pinNamen(offen))}</p>` : ''}
           ${lernfehler ? '' : a.nach ? aktion('abziehen', 'Ader abziehen') : aktion('anschliessen', 'Lose Ader anschliessen')}
           ${bearbeitbar() ? aktion('ader-kennzeichen', 'Aderkennzeichen ändern', a.id) : ''}
@@ -3006,6 +3046,7 @@ const Temperaturalarm = (() => {
     }
 
     function anleitung() {
+      if (stromzange) return '';
       if (lernBauteil) return 'Tippe auf den Plan, um ' + lernBauteil + ' einzusetzen.';
       if (gruppenmodus) return gruppe.size ? 'Zieh ein markiertes Bauteil, um die Auswahl zu verschieben.'
         : 'Zieh einen Rahmen auf oder tippe die gewünschten Bauteile an.';
@@ -3561,6 +3602,7 @@ const Temperaturalarm = (() => {
           }
           if (!istGrafik()) perspektive('stromlauf');
           modus = 'verdrahten';
+          stromzange = false;
           planBedienen = false;
           gruppenmodus = platzieren = knotenEin = knickEinfuegen = panoramamodus = false;
           gruppe.clear();
@@ -3633,6 +3675,7 @@ const Temperaturalarm = (() => {
         case 'ader': {
           const a = projekt.adern.find(k => k.id === id);
           if (!a) return;
+          if (stromzange) { markiert = id; break; }
           if (ersterPin && a.nach && modus === 'verdrahten' && !knotenEin && bearbeitbar() && ansicht === 'stromlauf' && ziel?.closest('.ta-bild')) {
             const start = ersterPin;
             const punkt = punktBei(ziel.closest<SVGSVGElement>('svg')!, event);
@@ -3744,6 +3787,7 @@ const Temperaturalarm = (() => {
           const [a, b] = id.split('|');
           if (!modell.istPin(a) || !modell.istPin(b)) return;
           modus = 'messen';
+          stromzange = false;
           ersterPin = a;
           zweiterPin = b;
           messspitze = null;
@@ -3776,6 +3820,7 @@ const Temperaturalarm = (() => {
           const m = protokollEintraege()[Number(id)];
           if (!m || !modell.istPin(m.von) || !modell.istPin(m.nach)) return;
           modus = m.art;
+          stromzange = false;
           ersterPin = m.von;
           zweiterPin = m.nach;
           messspitze = null;
@@ -3784,8 +3829,9 @@ const Temperaturalarm = (() => {
         }
         case 'modus':
           planBedienen = id === 'bedienen';
+          stromzange = id === 'stromzange' && !werkstatt.fehlerAktiv(projekt);
           modus = id === 'messen' || id === 'durchgang' ? id : 'verdrahten';
-          if (planBedienen || modus !== 'verdrahten') {
+          if (planBedienen || modus !== 'verdrahten' || stromzange) {
             gruppenmodus = platzieren = knotenEin = knickEinfuegen = panoramamodus = false;
             gruppe.clear();
             palettenTeil = lernBauteil = zeichenwerkzeug = null;

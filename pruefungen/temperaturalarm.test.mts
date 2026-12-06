@@ -520,3 +520,26 @@ test('Minuterie BE: zweiter Taster setzt den Nachlauf erneut auf die eingestellt
   weiter(1);
   assert.equal(stand.ergebnis.werte.M1.fliesst, false);
 });
+
+test('Drehstrom-Motorschutz trennt bei Überstrom alle drei Phasen und bleibt bis zur Rückstellung offen', () => {
+  const normal = m.beispiel('motorschutz', 'motorschutz');
+  assert.equal(m.istProjekt(normal), true);
+  const modell = m.fuerProjekt(normal);
+  const an = modell.takt(normal, 20, {}, {}, {});
+  assert.equal(an.schutz.Q1, undefined);
+  const motor = modell.teile.find((t: { id: string }) => t.id === 'M1');
+  assert.equal(modell.motorBestromt(normal, an.ergebnis, motor), true);
+  const ueberlast = { ...normal, entwurf: { ...normal.entwurf,
+    teile: normal.entwurf.teile.map((t: { id: string }) => t.id === 'Q1' ? { ...t, werte: { In: 2 } } : t)
+  } };
+  const fehlerModell = m.fuerProjekt(ueberlast);
+  const aus = fehlerModell.takt(ueberlast, 20, {}, {}, {});
+  assert.equal(aus.schutz.Q1?.art, 'Überstrom');
+  assert.ok(aus.schutz.Q1.ampere > 2);
+  const kontakte = fehlerModell.kontakte(aus.ergebnis).filter((k: { von: string }) => k.von.startsWith('Q1:'));
+  assert.equal(kontakte.length, 3);
+  assert.ok(kontakte.every((k: { zu: boolean }) => !k.zu));
+  assert.equal(modell.motorBestromt(normal, aus.ergebnis, motor), false);
+  assert.equal(modell.takt(normal, 20, {}, {}, {}, 0, true, aus.schutz).schutz.Q1?.art, 'Überstrom');
+  assert.equal(modell.takt(normal, 20, {}, {}, {}).schutz.Q1, undefined);
+});

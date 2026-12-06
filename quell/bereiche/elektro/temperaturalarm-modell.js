@@ -244,6 +244,7 @@ const TemperaturalarmModell = (() => {
         motorbrett: { name: 'Motorenklemmenbrett', zeichen: 'motor-klemmenbrett', nr: 'U1 V1 W1 W2 U2 V2 PE', praefix: 'M' },
         sicherung: { name: 'Sicherung', zeichen: 'sicherung', nr: '1 2', praefix: 'F', werte: { In: 10 } },
         leitungsschutz: { name: 'Leitungsschutzschalter', zeichen: 'leitungsschutzschalter', nr: '1 2', praefix: 'F', werte: { In: 10 } },
+        motorschutz: { name: 'Motorschutzschalter', zeichen: 'motorschutzschalter', nr: '1 3 5 2 4 6', praefix: 'Q', werte: { In: 4 } },
         fi: { name: 'FI/RCD', zeichen: 'fi-schutzschalter', nr: '1 3 N 2 4 N2', praefix: 'F', werte: { Idn: 0.03 } },
         widerstand: { name: 'Widerstand', zeichen: 'widerstand', nr: '1 2', praefix: 'R', werte: { R: 100 } },
         quelle: { name: 'Wechselspannungsquelle', zeichen: 'wechselspannung', nr: 'L N', praefix: 'G', werte: { U: 24 } },
@@ -680,7 +681,8 @@ const TemperaturalarmModell = (() => {
         motorMinuterie: 'Motor mit Minuterie und Betriebsanzeige',
         stern: 'Drehstrommotor in Stern',
         dreieck: 'Drehstrommotor in Dreieck',
-        verteilung: 'Verteilung mit Sicherung und FI/RCD'
+        verteilung: 'Verteilung mit Sicherung und FI/RCD',
+        motorschutz: 'Drehstrommotor mit Motorschutz'
     };
     const istBeispiel = (id) => Object.hasOwn(beispiele, id);
     function beispiel(id, art) {
@@ -690,6 +692,8 @@ const TemperaturalarmModell = (() => {
             return motorMinuterie(id);
         if (art === 'verteilung')
             return verteilungBeispiel(id);
+        if (art === 'motorschutz')
+            return motorschutzBeispiel(id);
         let projekt = leer(id);
         const motor = art === 'motor';
         const gruppen = [
@@ -804,6 +808,23 @@ const TemperaturalarmModell = (() => {
                                 { art: 'messen', von: 'G1:L1', nach: 'G1:L2', hinweis: 'Prüfe die Versorgung zwischen L1 und L2.' },
                                 { art: 'durchgang', von: 'G1:L2', nach: 'M1:V1', hinweis: 'Schalte die Versorgung aus und prüfe den Weg von L2 zur Motorklemme V1.' }
                             ] } } : {})
+                } } };
+    }
+    function motorschutzBeispiel(id) {
+        const basis = drehstromBeispiel(id, 'stern');
+        const p = einfuegen(basis, 'motorschutz', null, [318, 207]);
+        const adern = beispielAdern([
+            ['G1:L1', 'Q1:1'], ['G1:L2', 'Q1:3'], ['G1:L3', 'Q1:5'],
+            ['Q1:2', 'M1:U1'], ['Q1:4', 'M1:V1'], ['Q1:6', 'M1:W1'],
+            ['G1:PE', 'M1:PE', [[399, 160], [455, 160], [455, 405], [285, 405]]],
+            ['M1:W2', 'M1:U2'], ['M1:U2', 'M1:V2']
+        ]);
+        return { ...p, adern, entwurf: { ...p.entwurf, name: beispiele.motorschutz,
+                auftrag: {
+                    text: 'Miss den Strom in L1, L2 und L3. Stelle am simulierten Motorschutzschalter Q1 eine tiefere Schwelle ein und beobachte, welche Leiter abgeschaltet werden. Stelle danach wieder 4 A ein und setze Q1 zurück.',
+                    muster: adern, start: adern.filter(a => !['a4', 'a5', 'a6'].includes(a.id)),
+                    prueffaelle: [{ name: 'Motor läuft nach Rückstellung im Stern', temperatur: 20,
+                            sekunden: 0, stellungen: {}, signal: 'M1', aktiv: true, bruecken: 'Stern' }]
                 } } };
     }
     function verteilungBeispiel(id) {
@@ -995,7 +1016,7 @@ const TemperaturalarmModell = (() => {
                 dx = xWerte[i] ?? 0;
                 dy = i < 3 ? -47 : 47;
             }
-            if (teil.katalog === 'fi') {
+            if (teil.katalog === 'fi' || teil.katalog === 'motorschutz') {
                 const i = teil.klemmen.indexOf(nr);
                 dx = ((i % 3) - 1) * 30;
                 dy = i < 3 ? -33 : 33;
@@ -1070,7 +1091,7 @@ const TemperaturalarmModell = (() => {
             }
             return { ergebnis, uhren: naechste };
         }
-        const schutzteile = teile.filter(t => t.katalog === 'fi' || t.katalog === 'sicherung' || t.katalog === 'leitungsschutz');
+        const schutzteile = teile.filter(t => t.katalog === 'fi' || t.katalog === 'sicherung' || t.katalog === 'leitungsschutz' || t.katalog === 'motorschutz');
         function takt(projekt, temperatur, stellungen, spulen, uhren, delta = 0, versorgt = true, vorher = {}) {
             const schutz = Object.fromEntries(schutzteile.flatMap(t => vorher[t.id] ? [[t.id, vorher[t.id]]] : []));
             const positionen = () => ({ ...stellungen, ...Object.fromEntries(Object.keys(schutz).map(id => [id, 1])) });
