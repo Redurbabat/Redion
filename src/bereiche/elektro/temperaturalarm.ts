@@ -98,6 +98,10 @@ const Temperaturalarm = (() => {
     let lernvorschau: Projekt | null = null;
     let lernBauteil: string | null = null;
     let lernMarkierung: string | null = null;
+    // Stellen, die nach „· Zeigen" hervorgehoben sind (Punkte 35 und 23). Escape hebt sie auf.
+    let hinweisZiele = new Set<string>();
+    // Verbraucher, für den „Warum läuft … nicht?" den Befund zeigt.
+    let warumAuswahl: string | null = null;
     let sichtWiederherstellen: Punkt | null = null;
     let temperatur = 20;
     let stellungen: Record<string, number> = {};
@@ -202,6 +206,28 @@ const Temperaturalarm = (() => {
       if (!t) return;
       geraetKlick(t.bmk);
       teilAuswahl = t.id;
+    };
+    // Führt zu einer oder mehreren Stellen (Pins, Adern, Bauteile): Schema-Ansicht, Auswahl, Bildausschnitt,
+    // Fokus und Hervorhebung. Die Hervorhebung bleibt, bis Escape sie aufhebt oder eine neue Stelle gezeigt wird.
+    const zeigeStelle = (ziele: string[], text: string) => {
+      const pins = ziele.filter(id => modell.istPin(id));
+      const adern = projekt.adern.filter(a => ziele.includes(a.id));
+      const bauteile = ziele.filter(id => !modell.istPin(id) && modell.teile.some(t => t.bmk === id));
+      if (!pins.length && !adern.length && !bauteile.length) return;
+      if (!istGrafik() && ansicht !== 'verdrahtung') perspektive('stromlauf');
+      hinweisZiele = new Set([...pins, ...adern.map(a => a.id), ...bauteile]);
+      const ersteAder = adern[0];
+      lernMarkierung = pins[0] ?? null;
+      if (ersteAder) { markiert = ersteAder.id; ersterPin = zweiterPin = null; }
+      const ziel = pins[0] ?? ersteAder?.von;
+      if (ziel) auswahl = modell.pinTeile.get(ziel)?.bmk ?? auswahl;
+      else if (bauteile[0]) { auswahl = bauteile[0]; teilAuswahl = modell.teile.find(t => t.bmk === bauteile[0])?.id ?? null; }
+      hinweis = text;
+      aktualisieren(false);
+      const erstes = ziele.find(id => hinweisZiele.has(id));
+      const el = erstes ? wurzel.querySelector<HTMLElement | SVGElement>(`.ta-bild [data-aktion][data-id="${erstes}"]`) : null;
+      el?.scrollIntoView({ block: 'center', inline: 'center' });
+      el?.focus({ preventScroll: true });
     };
     const geraetAktiv = (id: string) => {
       const teil = modell.teile.find(t => t.bmk === id);
@@ -2361,7 +2387,7 @@ const Temperaturalarm = (() => {
       const abgeblendet = fokusAdern.size > 0 && !fokusAdern.has(a.id);
       const zeichen = leiterVon(a);
       const gruppiert = aderGruppe.has(a.id);
-      return `<g class="ta-ader${aktiv ? ' aktiv' : ''}${potential ? ' potential' : ''}${!a.nach ? ' lose' : ''}${a.bruecke ? ' ta-bruecke' : ''}${markiert === a.id ? ' markiert' : ''}${gruppiert ? ' gruppiert' : ''}${fehler ? ' fehler' : ''}${abgeblendet ? ' abgeblendet' : ''}"
+      return `<g class="ta-ader${aktiv ? ' aktiv' : ''}${potential ? ' potential' : ''}${!a.nach ? ' lose' : ''}${a.bruecke ? ' ta-bruecke' : ''}${markiert === a.id ? ' markiert' : ''}${gruppiert ? ' gruppiert' : ''}${fehler ? ' fehler' : ''}${hinweisZiele.has(a.id) ? ' ta-hinweisziel' : ''}${abgeblendet ? ' abgeblendet' : ''}"
         ${attrs('ader', a.id, 'Ader ' + a.id.slice(1) + (zeichen ? ' · ' + zeichen : '') + ' · ' + modell.pinNamen(a.von) + (a.nach ? ' zu ' + modell.pinNamen(a.nach) : ' · lose') + (a.farbe ? ' · ' + a.farbe : '') + (aktiv ? ' · Strom fliesst' : '') + (gruppiert ? ' · in der Mehrfachauswahl' : ''), markiert === a.id)}>
         <title>${esc(modell.pinNamen(a.von))} → ${a.nach ? esc(modell.pinNamen(a.nach)) : 'Offen'} · ${wert(strom, 'A')}${zeichen ? ' · ' + zeichen : ''}${potential ? ' · Spannung zum Bezugspunkt' : ''}</title>
         <path class="ta-adertreffer" d="${d}"/>${markiert === a.id || gruppiert ? `<path class="ta-aderauswahl" d="${d}"/>` : ''}
@@ -2500,7 +2526,7 @@ const Temperaturalarm = (() => {
       const messspitze = modus === 'verdrahten' ? '' : ersterPin === pin ? ' ta-rot' : zweiterPin === pin ? ' ta-schwarz' : '';
       const a = gespeicherteAder();
       const aderEnde = a && (a.von === pin || a.nach === pin);
-      return `<g class="ta-pin${gewaehlterPin ? ' markiert' : ''}${offen === pin || lernMarkierung === pin ? ' fehler' : ''}${anschlussMoeglich(pin) ? ' ta-anschlussziel' : ''}${aderEnde ? ' ta-aderende' : ''}${messspitze}"
+      return `<g class="ta-pin${gewaehlterPin ? ' markiert' : ''}${offen === pin || lernMarkierung === pin ? ' fehler' : ''}${hinweisZiele.has(pin) ? ' ta-hinweisziel' : ''}${anschlussMoeglich(pin) ? ' ta-anschlussziel' : ''}${aderEnde ? ' ta-aderende' : ''}${messspitze}"
         transform="translate(${x} ${y})" ${attrs('pin', pin, label, gewaehlterPin)}>
         <title>${esc(label)}</title><circle class="ta-pintreffer" r="15"/><circle class="ta-klemme" r="${text ? 5 : 4}"/>${verbindungspunkt(pin, text) ? '<circle class="ta-verbindungspunkt" r="3.5"/>' : ''}
         ${ansicht === 'geraete' && anschlussseite && text ? `<path class="ta-klemmschlitz" d="M-3 2l6-4"/>${projekt.adern.filter(w => w.nach && (w.von === pin || w.nach === pin)).slice(0, 2).map((w,i) =>
@@ -3152,6 +3178,18 @@ const Temperaturalarm = (() => {
       </select></label>`;
     }
 
+    // „Warum läuft X nicht?" (Punkt 23): nur für einen Verbraucher ohne Strom. In einer Lernkopie mit
+    // Fehlersuche gibt es den Knopf nicht, weil die Stelle sonst den versteckten Fehler verriete.
+    function warumBlock(): string {
+      if (!auswahl || gespeicherteAder() || werkstatt.fehlerAktiv(projekt) || !verbraucherBmk(auswahl) || geraetAktiv(auswahl)) return '';
+      if (warumAuswahl !== auswahl) return aktion('warum', 'Warum läuft ' + auswahl + ' nicht?', auswahl);
+      const ausgeloest = Object.keys(schutz).filter(id => schutz[id]);
+      const befund = modell.warumOhne(projekt, ergebnis, auswahl, ausgeloest);
+      if (!befund) return '<h2>Warum läuft ' + esc(auswahl) + ' nicht?</h2><p>Keine Unterbrechung gefunden.</p>';
+      return `<h2>Warum läuft ${esc(auswahl)} nicht?</h2><p class="ta-befund">${esc(befund.satz)}</p>
+        ${aktion('warum-zeigen', 'Zeigen', befund.ziele.join(','))}`;
+    }
+
     function inspektor() {
       const a = gespeicherteAder();
       const t = teilGewahlt();
@@ -3232,7 +3270,7 @@ const Temperaturalarm = (() => {
             modell.pinTeile.get(k.von)!.id)).join('')}</div>` : ''}
         ${bemerkung ? `<small>${bemerkung}</small>` : ''}
         ${t && !a && !messen && werteAnzeige(teilWerte(t)) ? `<p class="ta-geraetewerte">${esc(werteAnzeige(teilWerte(t)))}</p>` : ''}
-        ${klemmeInfo}${teilAktionen}${abzweigAktion}
+        ${klemmeInfo}${teilAktionen}${abzweigAktion}${warumBlock()}
         ${fehlersuche && !messen && !a ? `<h2>Fehlersuche am Bauteil</h2>
           <p>${!versorgt ? 'Versorgung ist ausgeschaltet.' : fehlersuche.versorgt ? 'Strom fliesst durch das Bauteil.'
             : fehlersuche.offen ? 'Eine lose Ader liegt am Anschlussweg dieses Bauteils.'
@@ -3250,8 +3288,17 @@ const Temperaturalarm = (() => {
             ${aktion('kabel-name', 'Kabel benennen', String(i), `aria-label="Kabel benennen: ${esc(kabelName(k, i))}"`)}
             ${aktion('kabel-adern', 'Adern zuordnen', String(i), `aria-label="Adern dem Kabelweg ${k.von} bis ${k.nach} zuordnen"`)}
             ${aktion('kabel-typ', 'Kabeltyp', String(i), `aria-label="Kabeltyp von ${k.von} bis ${k.nach}"`)}${aktion('kabel-loeschen', 'Entfernen', String(i), `aria-label="Kabelweg ${k.von} bis ${k.nach} entfernen"`)}</li>`).join('')}</ul>` : ''}
-        ${(!lernfehler && diagnose.length) || !ergebnis.ok || ergebnis.konvergiert === false
+        ${(!lernfehler && diagnose.length) || (!lernfehler && ergebnis.anschlussfehler.length) || !ergebnis.ok || ergebnis.konvergiert === false
           ? `<h2>Anschlussprüfung</h2>${!ergebnis.ok ? `<p>${esc(ergebnis.fehler)}</p>` : ''}
+             ${!lernfehler ? ergebnis.anschlussfehler.map(f => {
+               // Kurzschluss & Co.: alle Adern der betroffenen Bauteile, sonst deren Klemmen
+               const teileIds = f.teile.map(n => modell.teile.find(t => t.bmk === n || t.id === n)).filter(t => !!t);
+               const ids = teileIds.flatMap(t => {
+                 const adern = projekt.adern.filter(k => k.nach && teileIds.length && (k.von.startsWith(t!.id + ':') || k.nach.startsWith(t!.id + ':'))).map(k => k.id);
+                 return adern.length ? adern : t!.klemmen.map(nr => t!.id + ':' + nr);
+               });
+               return `<p>${esc(f.was)}</p>${ids.length ? aktion('warum-zeigen', 'Zeigen', [...new Set(ids)].join(',')) : ''}`;
+             }).join('') : ''}
              ${ergebnis.konvergiert === false ? '<p>Die Schaltung hat keinen stabilen Zustand erreicht.</p>' : ''}
              ${!lernfehler && diagnose.length ? `<details ${offen || projekt.art === 'fehler' ? 'open' : ''}><summary>${diagnose.length} Anschluss-Hinweise</summary><div class="ta-diagnose">${diagnose.join('')}</div></details>` : ''}` : ''}`;
     }
@@ -3692,10 +3739,14 @@ const Temperaturalarm = (() => {
           break;
         case 'lern-hinweis':
           if (!modell.istPin(id)) return;
-          perspektive('stromlauf');
-          lernMarkierung = id;
-          hinweis = 'Kontrolliere ' + modell.pinNamen(id) + '.';
+          zeigeStelle([id], 'Kontrolliere ' + modell.pinNamen(id) + '.');
+          return;
+        case 'warum':
+          warumAuswahl = id;
           break;
+        case 'warum-zeigen':
+          zeigeStelle(id.split(','), 'Hier unterbricht die Stelle den Stromkreis.');
+          return;
         case 'prueffall-bearbeiten': auftragDialog(Number(id)); return;
         case 'prueffall-neu': auftragDialog(werkstatt.faelleVon(projekt.entwurf?.auftrag).length); return;
         case 'export': {
@@ -3972,7 +4023,8 @@ const Temperaturalarm = (() => {
           modus = 'verdrahten';
           auswahl = modell.pinTeile.get(offen)?.bmk ?? null;
           if (!istGrafik()) perspektive('stromlauf');
-          break;
+          zeigeStelle([id], 'Ader ' + id.slice(1) + ' ist markiert. Prüfe ihren Anschluss.');
+          return;
         }
         case 'undo':
         case 'redo': {
@@ -4363,6 +4415,14 @@ const Temperaturalarm = (() => {
         gruppenmodus = false;
         gruppe.clear();
         inspektorOffen = false;
+        aktualisieren(false);
+        e.preventDefault();
+        return;
+      }
+      if (e.key === 'Escape' && hinweisZiele.size && !(e.target instanceof Element && e.target.closest('dialog'))) {
+        hinweisZiele = new Set();
+        lernMarkierung = null;
+        hinweis = 'Hervorhebung aufgehoben.';
         aktualisieren(false);
         e.preventDefault();
         return;

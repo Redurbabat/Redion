@@ -1284,6 +1284,68 @@ const TemperaturalarmModell = (() => {
       return { pins: [a, b] as [string, string], offen, kontakt, versorgt: !!ergebnis.werte[last.id]?.fliesst };
     }
 
+    // „Warum läuft X nicht?" (E-Etappe 4, Punkt 23): vom Verbraucher aus der erste Schaden auf dem Weg
+    // zur Quelle. Reihenfolge: ausgelöstes Schutzgerät, unbelegte Klemme, lose Ader, offener Kontakt.
+    // Die Kennungen in `ziele` sind Pins, Adern oder Bauteil-Kennzeichen; die Oberfläche zeigt sie.
+    // Hat nichts ein Loch, kommt null zurück — dann gibt es keine Stelle zu zeigen.
+    function warumOhne(projekt: Projekt, ergebnis: Ergebnis, bmk: string, ausgeloest: readonly string[]):
+      { satz: string; ziele: string[] } | null {
+      const verbraucher = teile.find(t => t.bmk === bmk && t.klemmen.length >= 2);
+      if (!verbraucher) return null;
+      const pins = verbraucher.klemmen.map(nr => verbraucher.id + ':' + nr);
+      const quellen = new Set(teile.filter(t => ['wechselspannung', 'drehstromquelle'].includes(t.zeichen))
+        .flatMap(t => t.klemmen.map(nr => t.id + ':' + nr)));
+      const kont = kontakte(ergebnis);
+      const aktiv = wirksameAdern(projekt);
+      const geschlossen = [...aktiv, ...kont.filter(k => k.zu)];
+      const erreicht = new Set(pins.flatMap(p => [...erreichbar(p, geschlossen)]));
+      for (const id of ausgeloest) {
+        const schutz = teile.find(t => t.id === id);
+        if (schutz && schutz.klemmen.some(nr => erreicht.has(schutz.id + ':' + nr)))
+          return { satz: schutz.bmk + ' ist ausgelöst. Setze es zurück, dann bekommt ' + bmk + ' wieder Strom.', ziele: [schutz.bmk] };
+      }
+      type Kante = { von: string; nach: string; zu: boolean };
+      const kanten: Kante[] = [...aktiv.flatMap(a => a.nach ? [{ von: a.von, nach: a.nach, zu: true }] : []), ...kont];
+      for (const p of pins) {
+        const weg = erreichbar(p, geschlossen);
+        if ([...weg].some(q => quellen.has(q))) continue;
+        if (!projekt.adern.some(a => a.von === p || a.nach === p) && !kont.some(k => k.von === p || k.nach === p))
+          return { satz: pinNamen(p) + ' ist unbelegt: an dieser Klemme hängt keine Ader.', ziele: [p] };
+        const lose = projekt.adern.find(a => !a.nach && (weg.has(a.von) || weg.has(a.ziel)));
+        if (lose) return { satz: 'Ader ' + lose.id.slice(1) + ' ist nicht angeschlossen: ihr loses Ende liegt bei ' + pinNamen(lose.von) + '.', ziele: [lose.id] };
+        // Breitensuche mit offenen Kontakten: der Weg dorthin zeigt, wo der Strom abreisst.
+        const davor = new Map<string, Kante>();
+        const gesehen = new Set([p]);
+        const schlange = [p];
+        let treffer: string | null = null;
+        for (let i = 0; i < schlange.length && treffer === null; i++) {
+          const pin = schlange[i]!;
+          if (quellen.has(pin)) { treffer = pin; break; }
+          for (const k of kanten) {
+            const weiter = k.von === pin ? k.nach : k.nach === pin ? k.von : null;
+            if (!weiter || gesehen.has(weiter)) continue;
+            gesehen.add(weiter);
+            davor.set(weiter, k);
+            schlange.push(weiter);
+          }
+        }
+        if (treffer === null) continue;
+        const weg2: Kante[] = [];
+        for (let pin = treffer; pin !== p; ) {
+          const k = davor.get(pin)!;
+          weg2.unshift(k);
+          pin = k.von === pin ? k.nach : k.von;
+        }
+        const offen = weg2.find(k => !k.zu);
+        if (offen) {
+          const bmkVon = (pin: string) => teile.find(t => t.id === pin.split(':')[0])?.bmk ?? pin.split(':')[0];
+          return { satz: pinNamen(offen.von) + '–' + pinNamen(offen.nach) + ' ist offen: Kontakt von ' + bmkVon(offen.von) + ' nicht geschlossen.',
+            ziele: [offen.von] };
+        }
+      }
+      return null;
+    }
+
     const aderstroeme = (projekt: Projekt, ergebnis: Ergebnis): Map<string, number | null> => {
       const strom = new Map<string, number | null>();
       const last = new Map<string, Punkt>();
@@ -1461,7 +1523,7 @@ const TemperaturalarmModell = (() => {
       const soll = vorlage.adern[Number(ader.id.slice(1)) - 1];
       return soll && soll[0] === ader.von ? soll[1] : null;
     };
-    return { ...vorlage, zeitAngaben, zeitLaeuft, takt, signalAn, kontakte, schutzteile, motorwerte, motorBestromt, durchgang, diagnose, grenze, vorlagenZiel, fabrik, pinTeile, pinNamen, pinKoordinaten, rechnen, schritt, spannung, aderstroeme, adernMitPotential, stromweg, leiterKennzeichen, istProjekt, istPin, istGeraet };
+    return { ...vorlage, zeitAngaben, zeitLaeuft, takt, signalAn, kontakte, schutzteile, motorwerte, motorBestromt, durchgang, diagnose, warumOhne, grenze, vorlagenZiel, fabrik, pinTeile, pinNamen, pinKoordinaten, rechnen, schritt, spannung, aderstroeme, adernMitPotential, stromweg, leiterKennzeichen, istProjekt, istPin, istGeraet };
   }
   const bauteilId = (id: unknown) => typeof id === 'string' && /^[A-Z][A-Za-z0-9]{0,20}$/.test(id);
   const istText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
