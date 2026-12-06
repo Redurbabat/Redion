@@ -180,6 +180,13 @@ const Temperaturalarm = (() => {
     const bearbeitbar = () => !!projekt.entwurf && !projekt.entwurf.lernkopie;
     const teilGewahlt = () => modell.teile.find(t => t.id === teilAuswahl)
       ?? modell.teile.find(t => t.bmk === auswahl);
+    // Ein Verbraucher ist ein Gerät mit Melder: Motor, Lampe, Hupe, Summer, Glocke oder Schützspule.
+    const verbraucherBmk = (bmk: string) => modell.signale.some(s => s.id === bmk
+      || modell.teile.some(t => t.bmk === bmk && t.id === s.id));
+    // Liegt ein Bauteil auf dem hervorgehobenen Stromweg? Dann bleibt es sichtbar.
+    const teilAufPfad = (teil: { id: string; bmk: string; klemmen: string[] }) => teil.bmk === auswahl
+      || teil.klemmen.some(nr => projekt.adern.some(a => fokusAdern.has(a.id)
+        && (a.von === teil.id + ':' + nr || a.nach === teil.id + ':' + nr)));
     const gruppeZeigen = (id: string) => {
       const t = modell.teile.find(k => k.id === id);
       if (!t) return;
@@ -1192,7 +1199,10 @@ const Temperaturalarm = (() => {
     function flaecheMalen() {
       const bild = ui('.ta-bild');
       bild.dataset.eingepasst = String(eingepasst.has(ansicht));
-      fokusAdern = modus === 'verdrahten' && auswahl && !markiert && !ersterPin && !werkstatt.fehlerAktiv(projekt)
+      // Im Modus Bedienen und Messen zählt nur ein Verbraucher (Motor, Lampe, Hupe, Schützspule) als Auswahl.
+      const nurVerbraucher = planBedienen || modus === 'messen';
+      fokusAdern = (modus === 'verdrahten' || modus === 'messen') && auswahl && !markiert && !ersterPin
+        && !werkstatt.fehlerAktiv(projekt) && (!nurVerbraucher || verbraucherBmk(auswahl))
         ? modell.stromweg(projekt, ergebnis, auswahl, stroeme, planBedienen ? teilAuswahl : null) : new Set<string>();
       bild.innerHTML = istGrafik() ? stromBild() : ansicht === 'verdrahtung' ? verdrahtungBild() : grundrissBild();
       const zeile = markiert && bild.querySelector<HTMLElement>(`tr[data-ader="${markiert}"]`);
@@ -2063,7 +2073,7 @@ const Temperaturalarm = (() => {
       return [x + rasterweite(teil.bmk) * pins.indexOf(pin), y + 69];
     }
 
-    function leitungsweg(a: Ader): { d: string; spitze?: Punkt } {
+    function leitungsweg(a: Ader): { d: string; spitze?: Punkt; richtung?: Punkt } {
       const [x, y] = koordinaten(a.von);
       const [u, v] = koordinaten(a.nach ?? a.ziel);
       if (!a.nach) {
@@ -2072,7 +2082,7 @@ const Temperaturalarm = (() => {
         const d = a.abgezogen
           ? `M${x} ${y} V${spitze[1]} H${spitze[0]}`
           : `M${x} ${y} V${y + 16 * richtung} L${spitze[0]} ${spitze[1]}`;
-        return { d, spitze };
+        return { d, spitze, richtung: a.abgezogen ? [Math.sign(spitze[0] - x) || 1, 0] : [18, 16 * richtung] };
       }
       if (projekt.entwurf && ansicht === 'stromlauf') {
         return { d: pfadOrthogonal(a).map(([px, py], i) => (i ? 'L' : 'M') + px + ' ' + py).join(' ') };
@@ -2138,11 +2148,24 @@ const Temperaturalarm = (() => {
 
     const ausrichtungsLinien = () => `${ausrichtung.x === undefined ? '' : `<path d="M${ausrichtung.x} 0V490"/>`}
       ${ausrichtung.y === undefined ? '' : `<path d="M0 ${ausrichtung.y}H820"/>`}`;
+    // Unterbrechungszeichen: zwei kurze Querstriche quer zur Ader, kurz vor dem offenen Ende.
+    function unterbrechung([x, y]: Punkt, [rx, ry]: Punkt): string {
+      const laenge = Math.hypot(rx, ry);
+      const [ux, uy] = [rx / laenge, ry / laenge];
+      const [px, py] = [-uy, ux];
+      const [cx, cy] = [x - ux * 7, y - uy * 7];
+      const strich = (versatz: number) => {
+        const [bx, by] = [cx + ux * versatz, cy + uy * versatz];
+        return `M${(bx + px * 5).toFixed(1)} ${(by + py * 5).toFixed(1)}L${(bx - px * 5).toFixed(1)} ${(by - py * 5).toFixed(1)}`;
+      };
+      return `<path class="ta-unterbrechung" d="${strich(-2.2)}${strich(2.2)}"/>`;
+    }
+
     function aenderSvg(a: Ader): string {
       const strom = stroeme.get(a.id);
       const aktiv = (strom ?? 0) > 0;
       const potential = strom === 0 && spannungsAdern.has(a.id);
-      const { d, spitze } = leitungsweg(a);
+      const { d, spitze, richtung } = leitungsweg(a);
       const fehler = (offen && a.id === markiert) || a.id === fehlerHinweis;
       const abgeblendet = fokusAdern.size > 0 && !fokusAdern.has(a.id);
       const zeichen = leiterVon(a);
@@ -2150,8 +2173,9 @@ const Temperaturalarm = (() => {
         ${attrs('ader', a.id, 'Ader ' + a.id.slice(1) + (zeichen ? ' · ' + zeichen : '') + ' · ' + modell.pinNamen(a.von) + (a.nach ? ' zu ' + modell.pinNamen(a.nach) : ' · lose') + (a.farbe ? ' · ' + a.farbe : '') + (aktiv ? ' · Strom fliesst' : ''), markiert === a.id)}>
         <title>${esc(modell.pinNamen(a.von))} → ${a.nach ? esc(modell.pinNamen(a.nach)) : 'Offen'} · ${wert(strom, 'A')}${zeichen ? ' · ' + zeichen : ''}${potential ? ' · Spannung zum Bezugspunkt' : ''}</title>
         <path class="ta-adertreffer" d="${d}"/>${markiert === a.id ? `<path class="ta-aderauswahl" d="${d}"/>` : ''}
+        ${potential ? `<path class="ta-potentialsaum" d="${d}"/>` : ''}
         ${farbigeAder(a, d)}<path class="ta-aderlinie" d="${d}"/>
-        ${spitze ? `<circle class="ta-loses-ende" cx="${spitze[0]}" cy="${spitze[1]}" r="3"/>` : ''}${aktiv ? `<path class="ta-fluss ta-fluss-kontur" d="${d}"/><path class="ta-fluss" d="${d}"/>` : ''}</g>`;
+        ${spitze ? `<circle class="ta-loses-ende" cx="${spitze[0]}" cy="${spitze[1]}" r="3"/>${richtung ? unterbrechung(spitze, richtung) : ''}` : ''}${aktiv ? `<path class="ta-fluss ta-fluss-kontur" d="${d}"/><path class="ta-fluss" d="${d}"/>` : ''}</g>`;
     }
 
     function aderEtiketten(kennzeichen: boolean, nummern: boolean): string {
@@ -2309,7 +2333,8 @@ const Temperaturalarm = (() => {
       const beschriftung = projekt.entwurf && definition
         ? 'kontakt' in definition ? definition.name : geratename !== definition.name ? geratename : '' : '';
       const breitesSymbol = ['motorbrett', 'drehstromquelle', 'fi'].includes(t.katalog ?? '');
-      return `<g class="ta-symbol${auswahl === t.bmk ? ' markiert' : ''}${teilAuswahl === t.id ? ' ta-teilfokus' : ''}${gruppe.has(t.bmk) ? ' ta-gruppiert' : ''}${aktiv ? ' aktiv' : ''}"
+      const abgeblendet = fokusAdern.size > 0 && !teilAufPfad(t);
+      return `<g class="ta-symbol${auswahl === t.bmk ? ' markiert' : ''}${teilAuswahl === t.id ? ' ta-teilfokus' : ''}${gruppe.has(t.bmk) ? ' ta-gruppiert' : ''}${aktiv ? ' aktiv' : ''}${abgeblendet ? ' abgeblendet' : ''}"
         data-teil="${t.id}" transform="translate(${x} ${y}) rotate(${t.drehung ?? 0})"
         ${planBedienen && bedienung ? attrs('bedienen', t.id, bedienung.name + ' bedienen', !!stellungen[t.id]) : bearbeitbar() ? attrs('teil', t.id, t.bmk + ' · ' + modell.geraete[t.bmk] + ' auswählen', gruppenmodus ? gruppe.has(t.bmk) : teilAuswahl === t.id)
           : bedienung ? attrs('bedienen', t.id, bedienung.name + ' bedienen') : attrs('geraet', t.bmk, t.bmk + ' · ' + modell.geraete[t.bmk], auswahl === t.bmk)}>
@@ -2632,15 +2657,17 @@ const Temperaturalarm = (() => {
           <p>${esc(modell.pinNamen(ader.von))} → ${ader.nach ? esc(modell.pinNamen(ader.nach)) : 'Offen'}
             ${ansicht === 'installation' && !projekt.kabel.some(k => kabelAdern(k).includes(ader)) ? ' · Kein Kabelweg zugeordnet' : ''}</p></div>
           <strong class="ta-wert${(strom ?? 0) > 0 ? ' ta-stromwert' : ''}">${esc(wert(strom, 'A'))}</strong>`
-        : pfad ? `<div><b>Stromweg · ${esc(pfad)}</b><span>${esc(modell.geraete[pfad] ?? pfad)}</span></div>`
+        : pfad ? `<div><b>${planBedienen ? 'Strompfad von ' : 'Stromweg · '}${esc(pfad)}</b><span>${esc(modell.geraete[pfad] ?? pfad)}</span></div>`
         : '';
       const leiste = ui('.ta-planstatus');
       const meldung = ui('.ta-planmeldung');
       leiste.hidden = !inhalt;
       if (meldung.innerHTML !== inhalt) meldung.innerHTML = inhalt;
       const leeren = ui('[data-aktion="plan-auswahl-leeren"]');
-      leeren.hidden = !!messung && !ersterPin;
-      const name = messung ? 'Messpunkte zurücksetzen' : 'Auswahl aufheben';
+      // Im Messmodus gilt der Knopf den Messpunkten, solange keiner gesetzt ist; eine Hervorhebung wird mit ihm aufgehoben.
+      const hervorhebung = fokusAdern.size > 0 && !ersterPin;
+      leeren.hidden = !!messung && !ersterPin && !hervorhebung;
+      const name = messung && !hervorhebung ? 'Messpunkte zurücksetzen' : 'Auswahl aufheben';
       leeren.setAttribute('aria-label', name);
       leeren.title = name;
       multimeterMalen(messung);
@@ -2889,9 +2916,11 @@ const Temperaturalarm = (() => {
       scroll.scrollTop = scrollOben;
       const legende = ui('.ta-legende');
       const anweisung = anleitung();
+      const muster = (inhalt: string) => `<svg class="ta-legende-muster" viewBox="0 0 30 12" aria-hidden="true" focusable="false">${inhalt}</svg>`;
       const legendeHtml = (istGrafik() ? `<div class="ta-stromlegende" aria-label="Stromlegende">
-        <span><i class="ta-legende-strom"></i>Strom fliesst</span>
-        <span title="Spannung zum simulierten Bezugspunkt, ohne Aderstrom"><i class="ta-legende-potential"></i>Nur Spannung</span>
+        <span>${muster('<path class="ta-legende-base" d="M2 6H28"/><path class="ta-fluss ta-fluss-kontur" d="M2 6H28"/><path class="ta-fluss" d="M2 6H28"/>')}Strom fliesst</span>
+        <span title="Spannung zum simulierten Bezugspunkt, ohne Aderstrom">${muster('<path class="ta-legende-base" d="M2 6H28"/><path class="ta-potentialsaum" d="M2 6H28"/>')}Spannung ohne Strom</span>
+        <span title="Die Ader ist an dieser Stelle unterbrochen">${muster('<path class="ta-legende-base" d="M2 6H20"/><circle class="ta-loses-ende" cx="22" cy="6" r="3"/><path class="ta-unterbrechung" d="M11 1.5L11 10.5M14 1.5L14 10.5"/>')}Offener Stromkreis</span>
         <span><i class="ta-legende-inaktiv"></i>Inaktiv</span>
       </div>` : '') + (anweisung ? `<div>${esc(anweisung)}</div>` : '');
       if (legende.innerHTML !== legendeHtml) legende.innerHTML = legendeHtml;
