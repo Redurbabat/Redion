@@ -921,3 +921,92 @@
   .ta-katalog .ta-katalog-vorschau :is(h3, p) { grid-column: 2; }
   .ta-katalog .ta-vorschau-zeichen { grid-column: 1; grid-row: 1 / span 3; }
 }
+
+
+/* Schnellzeichenmodus: Palette und Messstatus dürfen die Klemmenposition beim
+   Verdrahten nicht verschieben. Suchleiste einzeilig, auch auf kleinen Fenstern. */
+.ta-labor[data-schnellzeichnen="true"] .ta-schnellwahl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 54px;
+  box-sizing: border-box;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--ta-line);
+  background: var(--bg-card, var(--bg));
+}
+.ta-labor .ta-schnellwahl[hidden] { display: none; }
+.ta-schnellsuche {
+  flex: 0 0 clamp(110px, 22%, 205px);
+  width: clamp(110px, 22%, 205px);
+  min-width: 0;
+  height: 42px;
+  box-sizing: border-box;
+  padding: 6px 9px;
+  border: 1px solid var(--ta-line);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: .85rem;
+}
+.ta-schnelltreffer {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  gap: 5px;
+  min-width: 0;
+  height: 44px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+.ta-labor .ta-schnelltreffer button {
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 5px 9px;
+  white-space: nowrap;
+  font-size: .82rem;
+}
+.ta-schnelltreffer b { color: var(--ta-blue); margin-inline-end: 3px; }
+.ta-labor[data-schnellzeichnen="true"] .ta-planbereich {
+  display: flex;
+  flex-direction: column;
+}
+.ta-labor[data-schnellzeichnen="true"] .ta-planbereich > .ta-plaene { order: 0; min-width: 0; }
+.ta-labor[data-schnellzeichnen="true"] .ta-planbereich > .ta-planstatus {
+  order: 1;
+  border: 0;
+  border-top: 1px solid var(--ta-line);
+  padding: 5px 8px;
+  min-height: 44px;
+}
+.ta-labor[data-schnellzeichnen="true"] .ta-planmeldung {
+  flex-direction: row;
+  align-items: center;
+  padding-block: 0;
+  gap: 8px;
+}
+.ta-labor[data-schnellzeichnen="true"] .ta-neue-ader {
+  box-shadow: none;
+  border-radius: 0;
+  border-top: 1px solid var(--ta-line);
+  overflow-x: auto;
+}
+.ta-labor[data-schnellzeichnen="true"] .ta-bild[data-gezoomt="true"] {
+  max-height: max(280px, calc(100dvh - 230px));
+}
+.ta-labor[data-schnellzeichnen="true"] .ta-werkzeuggruppe [data-aktion="schnellzeichnen"][aria-pressed="true"] {
+  color: var(--ta-blue);
+  background: color-mix(in srgb, var(--ta-blue) 12%, var(--bg));
+  border-color: var(--ta-blue);
+}
+@media (pointer: coarse) {
+  .ta-labor .ta-schnelltreffer button { min-height: 44px; }
+  .ta-labor[data-schnellzeichnen="true"] .ta-schnellsuche { min-height: 44px; }
+}
+@container ta-labor (max-width: 580px) {
+  .ta-schnellsuche { flex-basis: 118px; width: 118px; }
+  .ta-labor[data-schnellzeichnen="true"] .ta-schnellwahl { gap: 4px; padding-inline: 4px; }
+}
