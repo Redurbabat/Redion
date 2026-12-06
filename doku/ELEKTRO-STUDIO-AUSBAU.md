@@ -45,6 +45,14 @@ Entscheidung nach Redurs Rückmeldung: Der bisherige Schaltplaneditor (Planflaec
 
 Physische Geräteansicht, Grundriss, vollständige Übernahme der Werkstatt-Mess- und Lernfunktionen sowie Migration alter Projekte bleiben offen.
 
+## Phase 6 – Messprotokoll und Gerätebedienung im gemeinsamen CAD
+
+- Die mobile Spannungsmessung liegt oberhalb des Schaltplans und der Messknopf in der scrollbaren Ansichtsnavigation. Der Workspace-Editor-Lauf 47696937726 bestand die Desktop- und Handy-Browserprüfung vor den nachfolgenden Erweiterungen. Die Build-Ausgaben wurden im Commit 2859917 aktualisiert.
+- Das Spannungsmessprotokoll hält bis zu 100 Momentaufnahmen mit Klemmen, Zeit und Schaltzustand in der Editorsitzung. CSV-Export und Entfernen einzelner Einträge; keine automatische dauerhafte Speicherung. Der doppelte Variablenname im CSV-Browsertest wurde korrigiert.
+- Neue Ansicht Geräte: modellhafte Fronten mit den Anschlussnummern der vorhandenen CAD-Bauteile, Live-Zustand und verfügbaren U/I-Werten. Schaltbare Geräte verwenden dieselben Schalterstellungen und denselben Solver wie der Schaltplan. Taster teilen die Halte-/Loslasslogik für Maus, Touch und Tastatur; Fokuswechsel löst den Taster.
+- Gerätebedienung ist keine zweite Zeichnung, keine Herstellerabbildung und keine frei platzierbare mechanische Installationswand. Physischer Grundriss, Geräteplatzierung, Bestandsmigration, weitere Messgeräte und Lernaufgaben bleiben offen.
+- Browsertest und Screenshot-Aufnahme für die Gerätebedienung ergänzt. Die neuen Änderungen benötigen einen erfolgreichen Build und Testlauf.
+
 ## Weiterer Ausbau (nicht als erledigt zählen)
 
 | Priorität | Arbeitspaket | Abnahme |
