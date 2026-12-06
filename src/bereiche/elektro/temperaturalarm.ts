@@ -276,7 +276,7 @@ const Temperaturalarm = (() => {
       <div class="ta-ansichtsbereich">
         <div class="ta-ansichten" role="group" aria-label="Ansichten">
           ${Object.entries(ansichten).map(([id, a]) => aktion('ansicht', symbol(a.icon) + '<span>' + a.label + '</span>', id,
-            `aria-pressed="${id === ansicht}"`)).join('')}
+            `aria-pressed="${id === ansicht}"${id === ansicht ? ' aria-current="page"' : ''}`)).join('')}
         </div>
         <label class="ta-ansichtwahl">Ansicht
           <select data-feld="ansicht">${Object.entries(ansichten).map(([id, a]) =>
@@ -2557,7 +2557,7 @@ const Temperaturalarm = (() => {
         '.ta-werkzeuggruppe': neu + direkt + (ansicht === 'geraete'
           ? aktion('anschlussseite', anschlussseite ? 'Gerätefront' : 'Anschlussseite', '', `aria-pressed="${anschlussseite}"`) : ''),
         '.ta-weitere-werkzeuge': `<div class="ta-menuegruppe">${fach}${mehr}
-            ${ansicht === 'stromlauf' && bearbeitbar() ? aktion('palette', 'Bauteilpalette', '', `aria-pressed="${paletteOffen}"`) : ''}
+            ${ansicht === 'stromlauf' && bearbeitbar() ? aktion('palette', 'Bauteilpalette', '', `aria-pressed="${paletteOffen}" title="Bauteilpalette (Alt+1)"`) : ''}
           </div>
           ${istGrafik() ? `<div class="ta-menuegruppe">
             ${aktion('leiter-sichtbar', 'Aderkennzeichen', '', `aria-pressed="${beschriften}"`)}
@@ -2568,7 +2568,7 @@ const Temperaturalarm = (() => {
             ${aktion('vergleich', vergleich ? 'Vergleich schliessen' : 'Zweite Ansicht', '', `aria-pressed="${!!vergleich}"`)}
           </div>`,
         '.ta-verlauf': format + fokus + aktion('inspektor', symbol('panelR', 16) + '<span>Anschlüsse</span>', '',
-          `class="ta-anschlussknopf" aria-label="Anschlüsse" title="Anschlüsse und Messwerte" aria-expanded="${inspektorOffen}"`),
+          `class="ta-anschlussknopf" aria-label="Anschlüsse" title="Anschlüsse und Messwerte (Alt+2)" aria-expanded="${inspektorOffen}"`),
         '.ta-gruppenleiste': gruppenLeiste
       };
     }
@@ -2874,7 +2874,7 @@ const Temperaturalarm = (() => {
         : '<p>Betätige einen Schalter, um die Zustandsänderungen zu sehen.</p>'}`;
       if (folge.innerHTML !== folgeHtml) folge.innerHTML = folgeHtml;
       wurzel.querySelectorAll<HTMLElement>('[data-aktion="ansicht"]').forEach(e =>
-        e.setAttribute('aria-pressed', String(e.dataset.id === ansicht)));
+        { const aktiv = e.dataset.id === ansicht; e.setAttribute('aria-pressed', String(aktiv)); if (aktiv) e.setAttribute('aria-current', 'page'); else e.removeAttribute('aria-current'); });
       ansichtFeld.value = ansicht;
       for (const [selector, html] of Object.entries(werkzeuge())) {
         const feld = ui(selector);
@@ -3693,6 +3693,25 @@ const Temperaturalarm = (() => {
     zeichenflaeche.addEventListener('pointerup', ziehBeenden);
     zeichenflaeche.addEventListener('pointercancel', ziehBeenden);
     wurzel.addEventListener('keydown', e => {
+      const seitenTaste = e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey
+        && (e.code === 'Digit1' || e.code === 'Digit2');
+      if (seitenTaste && !(e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable], dialog'))) {
+        e.preventDefault();
+        if (e.code === 'Digit1') {
+          if (ansicht !== 'stromlauf' || !bearbeitbar()) return;
+          paletteOffen = !paletteOffen;
+          palettenTeil = null;
+          aktualisieren(false);
+          if (paletteOffen) ui('.ta-katalog-suche').focus({ preventScroll: true });
+          else ui('.ta-haupt').focus({ preventScroll: true });
+        } else {
+          inspektorOffen = !inspektorOffen;
+          aktualisieren(false);
+          if (inspektorOffen) ui('.ta-inspektor').focus({ preventScroll: true });
+          else ui('.ta-haupt').focus({ preventScroll: true });
+        }
+        return;
+      }
       if (e.key === 'Escape' && ersterPin && modus === 'verdrahten' && !(e.target as Element).closest('dialog')) {
         ersterPin = zielPin = null; ecken = []; aktualisieren(false); e.preventDefault(); return;
       }

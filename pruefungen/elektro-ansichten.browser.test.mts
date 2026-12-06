@@ -66,7 +66,8 @@ try {
     await labor.getByRole('heading', { level: 1, name: /Stern/ }).waitFor();
     if (mobil) {
       const wahl = labor.getByRole('combobox', { name: 'Ansicht', exact: true });
-      assert.equal(await ansichten.isVisible(), false);
+      // Seit der Oberflächenarbeit (elektro-oberflaeche) bleibt die Knopfleiste auch am Telefon sichtbar.
+      assert.equal(await ansichten.isVisible(), true);
       assert.equal(await wahl.locator('option').count(), 5);
       assert.equal(await wahl.locator('option:checked').textContent(), 'Stromlaufschema');
     } else {

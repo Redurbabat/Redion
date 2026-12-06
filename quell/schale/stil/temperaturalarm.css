@@ -10,6 +10,10 @@
   --ta-flaeche: var(--bg-subtle, var(--bg-hover, #f1f4f8));
   --ta-ende: #d46145;
   --ta-inset: clamp(10px, 1.55vw, 22px);
+  --ta-abstand-1: 4px;
+  --ta-abstand-2: 8px;
+  --ta-abstand-3: 12px;
+  --ta-abstand-4: 16px;
   container: ta-labor / inline-size;
   color: var(--text);
   max-width: 1600px;
@@ -39,15 +43,18 @@
 }
 .ta-labor button[aria-pressed="true"] { background: color-mix(in srgb, var(--ta-blue) 11%, var(--bg)); }
 .ta-labor button:disabled { opacity: .55; cursor: default; }
-.ta-labor :focus-visible { outline: 2px solid var(--ta-blue); outline-offset: 3px; }
+.ta-labor :focus-visible { outline: 2px solid var(--ta-blue); outline-offset: 2px; }
+@media (pointer: coarse) {
+  .ta-labor .ta-ansichten button, .ta-labor .ta-werkzeuge button { min-height: var(--touch-min, 44px); }
+}
 .ta-reihe, .ta-bauteile, .ta-signale, .ta-simulation { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .ta-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 16px;
-  margin-bottom: 8px;
+  gap: var(--ta-abstand-1) var(--ta-abstand-4);
+  margin-bottom: var(--ta-abstand-2);
 }
 .ta-identitaet { flex: 1 1 320px; min-width: 0; }
 .ta-projekttitel { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -162,7 +169,7 @@
 .ta-schaltfolge h2 { margin: 0; font-size: .95rem; }
 .ta-schaltfolge :is(ol,p) { margin-block: 6px 0; }
 .ta-schaltfolge li + li { margin-block-start: 5px; }
-.ta-ansichtsbereich { position: sticky; top: 0; z-index: 4; padding-block: 2px 6px; background: var(--bg); }
+.ta-ansichtsbereich { position: sticky; top: 0; z-index: 4; display: grid; gap: var(--ta-abstand-2); padding-block: var(--ta-abstand-1) var(--ta-abstand-2); background: var(--bg); }
 .ta-ansichtwahl { display: none; }
 .ta-ansichten {
   display: grid;
@@ -180,22 +187,22 @@
   gap: 7px;
   min-width: 0;
   min-height: 44px;
-  padding: 6px;
+  padding: 6px var(--ta-abstand-2);
   background: transparent;
   border-color: transparent;
-  font-size: clamp(.77rem, 1.18vw, .95rem);
+  font-size: clamp(.875rem, 1.18vw, .95rem);
   overflow-wrap: anywhere;
 }
 .ta-ansichten svg, .ta-werkzeuge svg, .ta-header svg, .ta-projektmenue svg { flex: none; }
-.ta-labor .ta-ansichten button[aria-pressed="true"] {
+.ta-labor .ta-ansichten button[aria-pressed="true"], .ta-labor .ta-ansichten button[aria-current="page"] {
   border-color: transparent;
   background: color-mix(in srgb, var(--ta-blue) 12%, var(--bg));
   color: var(--ta-blue);
-  box-shadow: inset 0 -2px var(--ta-blue);
-  font-weight: 680;
+  box-shadow: inset 0 -3px var(--ta-blue);
+  font-weight: 700;
 }
 .ta-labor .ta-ansichten button:hover { border-color: var(--ta-line); }
-.ta-labor .ta-ansichten button[aria-pressed="true"]:hover { border-color: var(--ta-blue); }
+.ta-labor .ta-ansichten button[aria-pressed="true"]:hover, .ta-labor .ta-ansichten button[aria-current="page"]:hover { border-color: var(--ta-blue); }
 .ta-arbeit { display: grid; align-items: start; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 @container ta-labor (min-width: 821px) {
   .ta-arbeit.ta-mit-inspektor { grid-template-columns: minmax(0, 1fr) minmax(215px, .29fr); }
@@ -244,8 +251,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 5px 10px;
-  padding: 4px 7px;
+  gap: var(--ta-abstand-1) var(--ta-abstand-3);
+  padding: var(--ta-abstand-1) var(--ta-abstand-2);
   border-bottom: 1px solid var(--ta-zeichnungsrand);
   background: var(--bg-card, var(--bg));
   border-radius: 10px 10px 0 0;
@@ -258,7 +265,7 @@
 .ta-menuegruppe + .ta-menuegruppe { border-top: 1px solid var(--ta-line); padding-top: 7px; }
 .ta-gruppenleiste { flex-basis: 100%; }
 .ta-gruppenleiste:empty { display: none; }
-.ta-werkzeuge button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: .86rem; padding-inline: 9px; }
+.ta-werkzeuge button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: .875rem; padding-inline: 9px; }
 .ta-labor .ta-werkzeuggruppe button { background: transparent; border-color: transparent; }
 .ta-labor .ta-werkzeuggruppe button:hover { background: var(--ta-flaeche); }
 .ta-labor .ta-werkzeuggruppe button[aria-pressed="true"] {
@@ -488,17 +495,19 @@
 }
 
 @container ta-labor (max-width: 580px) {
-  .ta-header { gap: 6px; margin-bottom: 8px; }
+  .ta-header { gap: var(--ta-abstand-2); margin-bottom: var(--ta-abstand-2); }
   .ta-kopfaktionen { width: 100%; }
   .ta-kopfaktionen > button, .ta-labor .ta-kopfaktionen details[data-werkstattmenue] summary { padding-inline: 7px; }
   .ta-kopfaktionen details[data-werkstattmenue], .ta-werkzeugoptionen details[data-werkstattmenue] { position: static; }
   .ta-menuefeld { width: min(355px, 100%); }
   .ta-header-aktionen { width: 100%; }
   .ta-header-aktionen button { flex: 1 1 auto; justify-content: center; }
-  .ta-ansichten { display: none; }
-  .ta-ansichtwahl { display: flex; align-items: center; gap: 8px; color: var(--ta-dim); font-size: .88rem; }
-  .ta-labor .ta-ansichtwahl select { flex: 1; min-width: 0; appearance: auto; color: var(--ta-blue); font-weight: 650; }
-  .ta-werkzeuge { padding: 7px; gap: 5px; }
+  .ta-ansichtsbereich { display: flex; align-items: center; gap: var(--ta-abstand-2); }
+  .ta-ansichten { flex: 1 1 0; min-width: 0; display: flex; justify-content: flex-start; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+  .ta-ansichten > button { flex: 0 0 auto; }
+  .ta-ansichtwahl { flex: 0 0 auto; display: flex; align-items: center; gap: var(--ta-abstand-1); color: var(--ta-dim); font-size: .875rem; }
+  .ta-labor .ta-ansichtwahl select { flex: none; width: 8.25rem; max-width: 42vw; min-width: 0; appearance: auto; color: var(--ta-blue); font-weight: 650; }
+  .ta-werkzeuge { padding: var(--ta-abstand-2); gap: var(--ta-abstand-1); }
   .ta-werkzeugoptionen { margin-inline-start: 0; }
   .ta-labor :is(.ta-einpassen, .ta-fokusknopf, .ta-anschlussknopf) { min-width: 44px; padding: 6px; }
   :is(.ta-einpassen, .ta-fokusknopf, .ta-anschlussknopf) span { display: none; }
