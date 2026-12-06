@@ -133,9 +133,9 @@ try {
     await click('Rote Messspitze setzen');
     await plan.locator('.ta-pin[data-id="G1:L"]').press('Enter');
     await messung.getByText('230 V', { exact: true }).waitFor();
-    await click('Messwert speichern');
+    await click('Messwert übernehmen');
     const verlauf = labor.getByRole('region', { name: 'Messprotokoll', exact: true });
-    const gespeicherteMessung = verlauf.getByRole('button', { name: /G1:L ↔ G1:N · 230 V/ });
+    const gespeicherteMessung = verlauf.getByRole('button', { name: /G1:L ↔ G1:N/ });
     await gespeicherteMessung.waitFor();
     await click('Messpunkte zurücksetzen');
     await gespeicherteMessung.click();
@@ -161,8 +161,8 @@ try {
     await dialog.getByRole('button', { name: 'Beispiel als Projekt öffnen' }).click();
     await click('Fehlersuche als Lernkopie öffnen');
     for (const pin of ['G1:L1', 'G1:L2']) await plan.locator(`.ta-pin[data-id="${pin}"]`).press('Enter');
-    await click('Messwert speichern');
-    await verlauf.getByRole('button', { name: /G1:L1 ↔ G1:L2 · (?:398(?:[.,]\d+)?|400) V/ }).waitFor();
+    await click('Messwert übernehmen');
+    await verlauf.getByRole('button', { name: /G1:L1 ↔ G1:L2/ }).waitFor();
     assert.deepEqual(fehler, []);
     await context.close();
     console.log((mobil ? 'Handy' : 'Desktop') + ': Übernahme, Schalten, Aderverfolgung, Etiketten, Kontaktspiegel und Fehlersuche geprüft.');

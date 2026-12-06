@@ -718,3 +718,10 @@
 /* Gerätewerte: Hinweis unter jedem Feld im Teildialog, Werte mit Einheit im Inspektor. */
 .ta-dialog small.ta-hinweis { color: var(--ta-dim); margin-top: -8px; line-height: 1.35; }
 .ta-inspektor .ta-geraetewerte { font-weight: 600; font-variant-numeric: tabular-nums; margin: 0 0 6px; }
+
+/* Messprotokoll als Tabelle (E-Etappe 4, Paket B): Zeilen mit Entfernen-Knopf */
+.ta-messtabelle { width: 100%; border-collapse: collapse; font-size: 0.92em; margin: 6px 0 10px; }
+.ta-messtabelle caption { text-align: left; font-weight: 600; padding-bottom: 4px; }
+.ta-messtabelle th, .ta-messtabelle td { padding: 6px 8px; text-align: left; vertical-align: middle;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+.ta-messtabelle td button { min-height: var(--touch-min, 44px); min-width: var(--touch-min, 44px); }
