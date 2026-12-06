@@ -2074,16 +2074,55 @@ const TemperaturalarmModell = (() => {
   // Etappe 8, Punkt 44: Die Projektdatei trägt Zeichnung, Verdrahtung, Werte, Messungen und Übungsdaten.
   // Die eigenen Geräte, die das Projekt nutzt, stehen zusätzlich als `eigeneGeraete` darin. Das Feld ist
   // optional: Version 1 bleibt, und alte Dateien ohne das Feld laden unverändert.
-  function eigeneGeraeteVon(p: Projekt): EigenesGeraet[] {
+  // Etappe 10: Die gespeicherten Stände eines Projekts (Etappe 8, Punkt 42) reisen als optionales Feld `staende`
+  // mit. Ein Stand hat ein Projekt-Abbild; dessen eigene Geräte gehören ebenfalls zur Datei.
+  const STAENDE_MAX = 20;
+  const STAND_NAME_MAX = 60;
+  type Stand = { id: string; name: string; zeit: string; projekt: Projekt };
+  const gueltigeZeit = (z: unknown): z is string => typeof z === 'string' && !Number.isNaN(Date.parse(z));
+  const istStand = (s: unknown): s is Stand => {
+    if (!struktur(s)) return false;
+    return typeof s.id === 'string' && s.id.length > 0 && s.id.length <= 80
+      && typeof s.name === 'string' && s.name.trim().length > 0 && s.name.length <= STAND_NAME_MAX
+      && gueltigeZeit(s.zeit) && istProjekt(s.projekt);
+  };
+  // Liest das optionale Feld `staende`. Ungültige Einträge und Doppel werden verworfen und in den Meldungen
+  // genannt; war das Feld selbst keine Liste, bleibt es leer. Zu viele: die jüngsten STAENDE_MAX bleiben.
+  function staendeAusDatei(roh: unknown, meldungen: string[]): Stand[] {
+    if (roh === undefined) return [];
+    if (!Array.isArray(roh)) {
+      meldungen.push('Die gespeicherten Stände in der Datei sind nicht lesbar und wurden nicht übernommen.');
+      return [];
+    }
+    const ids = new Set<string>();
+    const gut: Stand[] = [];
+    for (const s of roh) {
+      if (!istStand(s) || ids.has(s.id)) continue;
+      ids.add(s.id);
+      gut.push(s);
+    }
+    const verworfen = roh.length - gut.length;
+    if (verworfen) meldungen.push(`${verworfen} von ${roh.length} gespeicherten Ständen waren ungültig oder doppelt und wurden nicht übernommen.`);
+    if (gut.length > STAENDE_MAX) {
+      meldungen.push(`Es wurden nur die jüngsten ${STAENDE_MAX} von ${gut.length} gespeicherten Ständen übernommen.`);
+      return gut.slice(-STAENDE_MAX);
+    }
+    return gut;
+  }
+  function eigeneGeraeteVon(p: Projekt, staende: Stand[] = []): EigenesGeraet[] {
     const gefunden = new Map<string, EigenesGeraet>();
-    for (const t of p.entwurf?.teile ?? []) if (t.eigen && !gefunden.has(t.eigen.id)) gefunden.set(t.eigen.id, structuredClone(t.eigen));
+    for (const q of [p, ...staende.map(s => s.projekt)]) {
+      for (const t of q.entwurf?.teile ?? []) if (t.eigen && !gefunden.has(t.eigen.id)) gefunden.set(t.eigen.id, structuredClone(t.eigen));
+    }
     return [...gefunden.values()];
   }
   // Grosse Anhänge: der Grundriss ist als Bild im Projekt (plan.hintergrund, höchstens 1,5 MB, Prüfung in istProjekt);
   // die Datei selbst ist durch die 16-MB-Grenze der Oberfläche begrenzt. Keine neue Anhangsform.
-  const exportieren = (p: Projekt): string => {
-    const geraete = eigeneGeraeteVon(p);
-    return JSON.stringify({ format: dateiArt, version: 1, projekt: p, ...(geraete.length ? { eigeneGeraete: geraete } : {}) }, null, 2);
+  const exportieren = (p: Projekt, staende: Stand[] = []): string => {
+    const geraete = eigeneGeraeteVon(p, staende);
+    const liste = staende.filter(istStand);
+    return JSON.stringify({ format: dateiArt, version: 1, projekt: p, ...(geraete.length ? { eigeneGeraete: geraete } : {}),
+      ...(liste.length ? { staende: liste } : {}) }, null, 2);
   };
   function importieren(text: string, id: string): Projekt | null {
     try {
@@ -2098,7 +2137,7 @@ const TemperaturalarmModell = (() => {
   const kanonisch = (wert: unknown): string => JSON.stringify(wert, (_schluessel, v: unknown) => v && typeof v === 'object' && !Array.isArray(v)
     ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v);
   type PaketVorhanden = { geraete: EigenesGeraet[]; projektIds: string[]; neueId: () => string };
-  type Paket = { projekt: Projekt; neueGeraete: EigenesGeraet[]; meldungen: string[] };
+  type Paket = { projekt: Projekt; staende: Stand[]; neueGeraete: EigenesGeraet[]; meldungen: string[] };
   // Liest eine Projektdatei ein. Vorhandene Geräte werden nie überschrieben: ein Gerät mit gleicher Kennung und
   // anderem Inhalt wird unter neuer Kennung angelegt und im Projekt umgebogen. Eine belegte Projektkennung wird
   // nie ersetzt: das Projekt kommt unter `id` als Kopie an (mit Meldung), die bestehende Kennung bleibt.
@@ -2110,12 +2149,15 @@ const TemperaturalarmModell = (() => {
       if (vorhanden.projektIds.includes(id)) return null;
       const meldungen: string[] = [];
       const projekt: Projekt = { ...datei.projekt, id };
+      // Etappe 10: Stände bekommen die neue Projekt-Kennung, damit «Als Kopie öffnen» am neuen Projekt hängt.
+      const staende = staendeAusDatei(datei.staende, meldungen).map(s => ({ ...s, projekt: { ...s.projekt, id } }));
       if (vorhanden.projektIds.includes(datei.projekt.id))
         meldungen.push('Die Kennung des Projekts ist schon vergeben. Es wurde als Kopie mit neuer Kennung importiert.');
-      const belegt = new Set([...vorhanden.geraete.map(g => g.id), ...eigeneGeraeteVon(projekt).map(g => g.id)]);
+      const alleGeraete = eigeneGeraeteVon(projekt, staende);
+      const belegt = new Set([...vorhanden.geraete.map(g => g.id), ...alleGeraete.map(g => g.id)]);
       const neueGeraete: EigenesGeraet[] = [];
       const umbiegen = new Map<string, string>();
-      for (const g of eigeneGeraeteVon(projekt)) {
+      for (const g of alleGeraete) {
         const bisher = vorhanden.geraete.find(v => v.id === g.id);
         if (bisher && kanonisch(bisher) === kanonisch(g)) continue;
         if (!bisher) { neueGeraete.push(g); continue; }
@@ -2126,11 +2168,17 @@ const TemperaturalarmModell = (() => {
         neueGeraete.push({ ...g, id: neu });
         meldungen.push(`Das eigene Gerät «${g.name}» gibt es schon mit anderem Inhalt. Es wurde als neues Gerät angelegt.`);
       }
-      if (umbiegen.size && projekt.entwurf) {
-        projekt.entwurf = { ...projekt.entwurf, teile: projekt.entwurf.teile.map(t =>
-          t.eigen && umbiegen.has(t.eigen.id) ? { ...t, eigen: { ...t.eigen, id: umbiegen.get(t.eigen.id)! } } : t) };
-      }
-      return { projekt, neueGeraete, meldungen };
+      // Dieselbe Umbiegung für das Projekt und für die Stände, sonst zeigt ein Stand auf ein fremdes Gerät.
+      const umbiegeProjekt = (q: Projekt): Projekt => umbiegen.size && q.entwurf
+        ? { ...q, entwurf: { ...q.entwurf, teile: q.entwurf.teile.map(t =>
+          t.eigen && umbiegen.has(t.eigen.id) ? { ...t, eigen: { ...t.eigen, id: umbiegen.get(t.eigen.id)! } } : t) } }
+        : q;
+      return {
+        projekt: umbiegeProjekt(projekt),
+        staende: staende.map(s => ({ ...s, projekt: umbiegeProjekt(s.projekt) })),
+        neueGeraete,
+        meldungen,
+      };
     } catch {
       return null;
     }
@@ -2331,5 +2379,5 @@ const TemperaturalarmModell = (() => {
   };
   const fuerProjekt = (p: Projekt) => p.entwurf ? fuer('eigen', entwurfsvorlage(p)) : modelle[vorlagenCode(p)];
   return { ...modelle.alarm, modelle, codes, aufgabeVon, istAufgabe, istModus, istProjekt, fuerProjekt, klemmenLeisten, klemmenNummerieren, klemmeVerschieben, klemmeLeisteSetzen, klemmeBruecke,
-    katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, uebungsreihe, amperemeterEinsetzen, fehlerarten, fehlerStellen, kontaktPins, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, importierePaket, eigeneGeraeteVon, listenNamen, listeZeilen, listeCsv, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen, austauschErsatz, austauschPlan, austauschen };
+    katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, uebungsreihe, amperemeterEinsetzen, fehlerarten, fehlerStellen, kontaktPins, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, importierePaket, eigeneGeraeteVon, STAENDE_MAX, STAND_NAME_MAX, istStand, listenNamen, listeZeilen, listeCsv, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen, austauschErsatz, austauschPlan, austauschen };
 })();

@@ -664,6 +664,18 @@ Endpunkte einer Referenzstrecke und deren tatsächliche Länge in Metern.
 `entwurf.teile[].eigen` enthält eine Kopie des verwendeten Bibliotheksgeräts
 mit Anschlussnamen, Symbol und optionalem Bild.
 
+Optional trägt die Datei das Feld `staende`: die gespeicherten Stände des
+Projekts («Stand speichern …»), jeweils mit `id`, `name` (höchstens 60 Zeichen),
+`zeit` und einer Kopie des Projekts als `projekt`. Höchstens 20 Stände. Fehlt
+das Feld, lädt die Datei unverändert und ohne Stände. Beim Einlesen wird jeder
+Eintrag geprüft wie ein gespeicherter Stand. Ungültige oder doppelte Einträge
+werden verworfen und in der Meldung genannt; ist das Feld keine Liste, wird nur
+das Feld verworfen, nicht die Datei. Das Projekt kommt als Kopie mit neuer
+Kennung an, und die Stände bekommen dieselbe neue Kennung in ihrem Projekt-Abbild
+sowie die umgebogenen Kennungen eigener Geräte. Die Stände werden unter der
+neuen Kennung im Speicher abgelegt; Stände anderer Projekte bleiben unberührt.
+Eigene Geräte, die nur ein Stand nutzt, kommen über `eigeneGeraete` mit in die Datei.
+
 Eine geführte Fehlersuche liegt in `entwurf.auftrag.fehlersuche`. Sie bindet die
 Unterbrechung an eine Ader-ID und legt Messarten, Klemmen und Hinweise fest.
 Die Lernkopie speichert Messwerte und die vermutete Ader in

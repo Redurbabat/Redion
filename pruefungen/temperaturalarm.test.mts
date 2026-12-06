@@ -1226,3 +1226,60 @@ test('Punkt 45: eine leere Zeichnung liefert nur die Kopfzeile', () => {
   assert.equal(zeilenVon(m.listeCsv(leer, 'stueckliste')).length, 1);
   assert.equal(zeilenVon(m.listeCsv(leer, 'klemmen')).length, 1);
 });
+
+// Etappe 10: die gespeicherten Stände reisen als optionales Feld `staende` mit der Projektdatei.
+const standVon = (id: string, projektId: string, name = 'Aufgabe') => ({
+  id, name, zeit: '2026-12-01T10:00:00.000Z', projekt: m.fabrik(projektId, 'fertig'),
+});
+const paketVon = (datei: object) => m.importierePaket(JSON.stringify(datei), 'neu-kopie', { geraete: [], projektIds: [], neueId: () => 'eig-neu' });
+
+test('Etappe 10 · Stände: Export ohne Stände bleibt wie bisher, mit Ständen kommt das Feld dazu', () => {
+  const p = m.fabrik('stand-original', 'fertig');
+  assert.equal('staende' in JSON.parse(m.exportieren(p)), false, 'ohne Stände kein Feld');
+  const mit = JSON.parse(m.exportieren(p, [standVon('s-1', 'stand-original')]));
+  assert.equal(mit.staende.length, 1);
+  assert.equal(mit.staende[0].id, 's-1');
+});
+
+test('Etappe 10 · Stände: alte Datei ohne Feld lädt ohne Meldung', () => {
+  const paket = paketVon({ format: 'redion-elektro-uebung', version: 1, projekt: m.fabrik('alt-datei', 'fertig') });
+  assert.ok(paket);
+  assert.equal(paket.staende.length, 0);
+  assert.equal(paket.meldungen.length, 0);
+});
+
+test('Etappe 10 · Stände: ungültige und doppelte Einträge werden verworfen und genannt', () => {
+  const gut = standVon('s-gut', 'stand-original');
+  const doppelt = standVon('s-gut', 'stand-original', 'Zweimal');
+  const leer = { ...standVon('s-leer', 'stand-original'), name: '   ' };
+  const paket = paketVon({ format: 'redion-elektro-uebung', version: 1, projekt: m.fabrik('stand-original', 'fertig'),
+    staende: [gut, doppelt, leer] });
+  assert.ok(paket);
+  assert.equal(JSON.stringify(paket.staende.map((s: { id: string }) => s.id)), '["s-gut"]');
+  assert.ok(paket.meldungen.some((t: string) => t.includes('2 von 3 gespeicherten Ständen')), paket.meldungen.join(' | '));
+  assert.equal(paket.projekt.id, 'neu-kopie', 'das Projekt selbst bleibt erhalten');
+});
+
+test('Etappe 10 · Stände: ein Feld, das keine Liste ist, verwirft nur das Feld', () => {
+  const paket = paketVon({ format: 'redion-elektro-uebung', version: 1, projekt: m.fabrik('stand-original', 'fertig'), staende: 'kaputt' });
+  assert.ok(paket, 'die Datei wird nicht abgelehnt');
+  assert.equal(paket.staende.length, 0);
+  assert.ok(paket.meldungen.some((t: string) => t.includes('nicht lesbar')), paket.meldungen.join(' | '));
+});
+
+test('Etappe 10 · Stände: mehr als STAENDE_MAX behalten die jüngsten und nennen es', () => {
+  const liste = Array.from({ length: m.STAENDE_MAX + 2 }, (_, i) => standVon('s-' + i, 'stand-original', 'Stand ' + i));
+  const paket = paketVon({ format: 'redion-elektro-uebung', version: 1, projekt: m.fabrik('stand-original', 'fertig'), staende: liste });
+  assert.ok(paket);
+  assert.equal(paket.staende.length, m.STAENDE_MAX);
+  assert.equal(paket.staende[0]?.id, 's-2', 'die ältesten fallen weg');
+  assert.ok(paket.meldungen.some((t: string) => t.includes('jüngsten ' + m.STAENDE_MAX)), paket.meldungen.join(' | '));
+});
+
+test('Etappe 10 · Stände: Projekt-Kennung der Stände wird auf die neue Kennung umgeschrieben', () => {
+  const paket = paketVon({ format: 'redion-elektro-uebung', version: 1, projekt: m.fabrik('stand-original', 'fertig'),
+    staende: [standVon('s-1', 'stand-original')] });
+  assert.ok(paket);
+  assert.equal(paket.staende[0]?.projekt.id, 'neu-kopie');
+  assert.equal(m.istStand(paket.staende[0]), true);
+});

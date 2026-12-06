@@ -94,18 +94,11 @@ const Temperaturalarm = (() => {
   // Projekt selbst klein, istProjekt und das Dateiformat ändern sich nicht, und ein Stand berührt den
   // Arbeitsstand nie. Export und Import holen sie über `staendeVon(id)`.
   const staendeSchluessel = (projektId: string) => 'elektro:staende:v1:' + projektId;
-  const STAENDE_MAX = 20;
-  const STAND_NAME_MAX = 60;
-  type Stand = { id: string; name: string; zeit: string; projekt: Projekt };
+  // Etappe 10: Grenzen und Prüfung des Standes liegen im Modell, weil die Projektdatei sie ebenfalls braucht.
+  const { STAENDE_MAX, STAND_NAME_MAX, istStand } = werkstatt;
+  type Stand = NonNullable<Parameters<typeof werkstatt.exportieren>[1]>[number];
   type Notsicherung = { id: string; zeit: string; projekt: Projekt; uebernommen: boolean };
   const gueltigeZeit = (z: unknown): z is string => typeof z === 'string' && !Number.isNaN(Date.parse(z));
-  const istStand = (s: unknown): s is Stand => {
-    if (typeof s !== 'object' || !s) return false;
-    const o = s as Record<string, unknown>;
-    return typeof o.id === 'string' && o.id.length > 0 && o.id.length <= 80
-      && typeof o.name === 'string' && o.name.trim().length > 0 && o.name.length <= STAND_NAME_MAX
-      && gueltigeZeit(o.zeit) && werkstatt.istProjekt(o.projekt);
-  };
   const istNotsicherung = (n: unknown): n is Notsicherung => {
     if (typeof n !== 'object' || !n) return false;
     const o = n as Record<string, unknown>;
@@ -137,6 +130,11 @@ const Temperaturalarm = (() => {
   };
   async function geraeteSichern(neue: NonNullable<ReturnType<typeof werkstatt.importierePaket>>['neueGeraete']) {
     if (neue.length) await Store.metaListeAendern(speicherGeraete, (liste: unknown[]) => liste.filter(werkstatt.istEigenesGeraet).concat(neue));
+  }
+  // Etappe 10: die Stände des importierten Projekts kommen unter SEINER neuen Kennung in den Meta-Speicher.
+  // Andere Projekte und deren Stände bleiben unberührt.
+  async function staendeSichern(projektId: string, staende: Stand[]) {
+    if (staende.length) await Store.metaListeAendern(staendeSchluessel(projektId), (alt: unknown[]) => alt.filter(istStand).concat(staende));
   }
 
   function zeichnen(wrap: HTMLElement, ziel?: Aufgabe, eingang?: Projekt, eingangsMeldung?: string, gewaehlt?: { projekt: string; ansicht: Ansicht }) {
@@ -4880,7 +4878,7 @@ const Temperaturalarm = (() => {
         case 'prueffall-neu': auftragDialog(werkstatt.faelleVon(projekt.entwurf?.auftrag).length); return;
         case 'export': {
           const name = titel(projekt).replace(/[^a-z0-9äöüéà -]/gi, '-').trim() || 'elektro-uebung';
-          const datei = new Blob([werkstatt.exportieren(projekt)], { type: 'application/json' });
+          const datei = new Blob([werkstatt.exportieren(projekt, staendeVon(projekt.id))], { type: 'application/json' });
           if (datei.size > projektDateiLimit) { lauftext('Die Projektdatei ist grösser als 16 MB.'); return; }
           const erweitert = typeof (globalThis as { RedionNativeDateien?: unknown }).RedionNativeDateien !== 'undefined';
           void dateien.speichern(datei, name + (erweitert ? '.redion-elektro' : '.redion-elektro.json'))
@@ -5767,6 +5765,7 @@ const Temperaturalarm = (() => {
         const paket = await leseProjektDatei(datei, vorhandenesZumImport());
         // Erst die eigenen Geräte sichern, dann das Projekt: scheitert das Sichern, bleibt das Projekt unangetastet.
         await geraeteSichern(paket.neueGeraete);
+        await staendeSichern(paket.projekt.id, paket.staende);
         if (!wurzel.isConnected) return;
         eigeneKopie(paket.projekt, ['Projekt als neue Kopie importiert.', ...paket.meldungen].join(' '));
         aktualisieren();
@@ -5851,6 +5850,7 @@ const Temperaturalarm = (() => {
   async function importDatei(datei: File): Promise<void> {
     const paket = await leseProjektDatei(datei, vorhandenesZumImport());
     await geraeteSichern(paket.neueGeraete);
+    await staendeSichern(paket.projekt.id, paket.staende);
     oeffne(werkstatt.aufgabeVon(paket.projekt), paket.projekt, paket.meldungen.join(' ') || undefined);
   }
   function schaltplanUebernehmen(plan: WerkstattQuellplan, geometrie: WerkstattQuellplanGeometrie) {

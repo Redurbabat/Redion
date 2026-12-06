@@ -131,10 +131,78 @@ try {
     await dialog().getByRole('button', { name: 'Löschen', exact: true }).click();
     await dialog().getByRole('button', { name: 'Ja, löschen', exact: true }).click();
     await dialog().getByText('Noch keine Stände gespeichert.').waitFor();
+    await dialog().getByRole('button', { name: 'Schliessen', exact: true }).click();
+    await dialog().waitFor({ state: 'hidden' });
+
+    // Etappe 10, Punkte 1–4: Die Stände reisen mit der Projektdatei. Projekt, zwei Stände, exportieren,
+    // importieren (als Kopie mit neuer Kennung) – beide Stände sind in der Kopie da, einer lässt sich öffnen.
+    await click('Leeres Projekt');
+    await umbenennen('Rundlauf');
+    await projektklick('Stand speichern …');
+    await dialog().getByRole('button', { name: 'Aufgabe', exact: true }).click();
+    await dialog().getByRole('button', { name: 'Stand speichern', exact: true }).click();
+    await labor.getByText('Stand «Aufgabe» gespeichert.').waitFor();
+    await umbenennen('Rundlauf 2');
+    await projektklick('Stand speichern …');
+    await dialog().getByRole('button', { name: 'Meine Lösung', exact: true }).click();
+    await dialog().getByRole('button', { name: 'Stand speichern', exact: true }).click();
+    await labor.getByText('Stand «Meine Lösung» gespeichert.').waitFor();
+
+    const [gesichertDownload] = await Promise.all([page.waitForEvent('download'), projektklick('Projekt exportieren')]);
+    const gesichert = JSON.parse(await readFile(await gesichertDownload.path() ?? '', 'utf8'));
+    assert.equal(gesichert.staende?.length, 2, 'Die Projektdatei trägt beide Stände (Feld staende).');
+    const urprungsId: string = gesichert.projekt.id;
+    assert.ok(gesichert.staende.every((s: { projekt: { id: string } }) => s.projekt.id === urprungsId), 'Die Stände zeigen auf das Original.');
+
+    // Alte Datei ohne Feld staende lädt weiter und zeigt keine Stände.
+    const alt = { ...gesichert };
+    delete alt.staende;
+    await click('Leeres Projekt');
+    await page.locator('[data-feld="import"]').first().setInputFiles({
+      name: 'alt.redion-elektro.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(alt), 'utf8')
+    });
+    await labor.getByText('Projekt als neue Kopie importiert.').waitFor();
+    await projektklick('Gespeicherte Stände');
+    await dialog().getByText('Noch keine Stände gespeichert.').waitFor();
+    await dialog().getByRole('button', { name: 'Schliessen', exact: true }).click();
+
+    // Ungültige Einträge werden verworfen und genannt, die gültigen bleiben.
+    const teilweise = { ...gesichert, staende: [...gesichert.staende, { id: 'kaputt', name: '', zeit: 'x', projekt: {} }] };
+    await click('Leeres Projekt');
+    await page.locator('[data-feld="import"]').first().setInputFiles({
+      name: 'teilweise.redion-elektro.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(teilweise), 'utf8')
+    });
+    await labor.getByText(/1 von 3 gespeicherten Ständen waren ungültig/).waitFor();
+    await projektklick('Gespeicherte Stände');
+    await dialog().locator('.ta-stand-name', { hasText: 'Aufgabe' }).waitFor();
+    await dialog().getByRole('button', { name: 'Schliessen', exact: true }).click();
+
+    // Der Rundlauf: Projekt neu laden, dann die vollständige Datei als Kopie importieren.
+    await click('Leeres Projekt');
+    await page.locator('[data-feld="import"]').first().setInputFiles({
+      name: 'rundlauf.redion-elektro.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(gesichert), 'utf8')
+    });
+    await labor.getByText('Projekt als neue Kopie importiert.').waitFor();
+    await projektklick('Gespeicherte Stände');
+    await dialog().locator('.ta-stand-name', { hasText: 'Aufgabe' }).waitFor();
+    await dialog().locator('.ta-stand-name', { hasText: 'Meine Lösung' }).waitFor();
+    await dialog().getByRole('button', { name: 'Schliessen', exact: true }).click();
+
+    // Die Kopie hat eine neue Kennung, und ihre Stände zeigen auf diese Kennung.
+    const [kopieDownload] = await Promise.all([page.waitForEvent('download'), projektklick('Projekt exportieren')]);
+    const zurueck = JSON.parse(await readFile(await kopieDownload.path() ?? '', 'utf8'));
+    assert.notEqual(zurueck.projekt.id, urprungsId, 'die Kopie hat eine neue Kennung');
+    assert.equal(zurueck.staende?.length, 2, 'die Kopie trägt beide Stände weiter');
+    assert.ok(zurueck.staende.every((s: { projekt: { id: string } }) => s.projekt.id === zurueck.projekt.id), 'die Stände der Kopie zeigen auf die neue Kennung');
+
+    // Einen Stand als Kopie öffnen: er lässt sich wiederherstellen.
+    await projektklick('Gespeicherte Stände');
+    await dialog().locator('[data-stand]', { hasText: 'Aufgabe' }).getByRole('button', { name: 'Als Kopie öffnen', exact: true }).click();
+    await labor.getByRole('heading', { name: 'Rundlauf · Aufgabe', exact: true }).waitFor();
 
     assert.deepEqual(fehler, []);
     await context.close();
-    console.log(breite + ' px: Notsicherung (wiederherstellen, verwerfen mit Rückfrage) und Stände (speichern, als Kopie öffnen, löschen mit Rückfrage) geprüft.');
+    console.log(breite + ' px: Notsicherung, Stände (speichern, als Kopie öffnen, löschen mit Rückfrage) und Rundlauf der Projektdatei mit Ständen geprüft.');
   }
 } finally {
   await browser.close();
