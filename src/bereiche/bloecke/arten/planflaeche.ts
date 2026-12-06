@@ -859,12 +859,15 @@ const Planflaeche = (() => {
       '<div class="sp-geraetekarten"></div>';
     const geraeteKarten = geraetePanel.querySelector<HTMLElement>('.sp-geraetekarten')!;
     let geraeteSignatur = '';
+    type StudioTeil = ReturnType<typeof Schaltplan.neuerPlan>['teile'][number];
+    const studioTeile = (): StudioTeil[] => z.plan.teile;
     const istTaster = (zeichen: string): boolean => zeichen === 'taster-schliesser' || zeichen === 'taster-oeffner';
     const geraeteAktualisieren = (): void => {
       if (geraetePanel.hidden) return;
       const gueltig = z.simulation && z.ergebnis?.ok && z.ergebnis.konvergiert !== false;
+      const nachId = new Map(studioTeile().map(t => [t.id, t]));
       geraeteKarten.querySelectorAll<HTMLElement>('[data-studio-geraet]').forEach(karte => {
-        const t = z.plan.teile.find(t => t.id === karte.dataset.studioGeraet);
+        const t = nachId.get(karte.dataset.studioGeraet || '');
         if (!t) return;
         const {st, vh} = schaltart(t.zeichen);
         const nr = gueltig ? z.ergebnis?.stellungen?.[t.id] ?? z.stellungen[t.id] ?? 0 : 0;
@@ -876,7 +879,7 @@ const Planflaeche = (() => {
         if (text.textContent !== zustand) text.textContent = zustand;
         karte.classList.toggle('sp-geraet-aktiv', !!mess?.fliesst);
         const werte = karte.querySelector<HTMLElement>('[data-geraet-werte]')!;
-        const glieder = gueltig ? Object.entries(z.ergebnis?.teilwerte[t.id] ?? {}) : [];
+        const glieder = gueltig ? Object.entries((z.ergebnis?.teilwerte[t.id] ?? {}) as Record<string, { Ubetrag: number; Ibetrag: number }>) : [];
         const wertzeile = (m: { Ubetrag: number; Ibetrag: number }): string =>
           messwertText(m.Ubetrag, 'V') + ' · ' + messwertText(m.Ibetrag, 'A');
         const werttext = glieder.length > 1 ? glieder.map(([k, m]) => k + ': ' + wertzeile(m)).join(' / ')
@@ -892,7 +895,7 @@ const Planflaeche = (() => {
     };
     const geraeteMalen = (): void => {
       if (geraetePanel.hidden) return;
-      const daten = z.plan.teile.map(t => ({
+      const daten = studioTeile().map(t => ({
         id: t.id, bmk: t.bmk || t.id, zeichen: t.zeichen,
         name: t.beschriftung || Register.fachzeichen.holen(t.zeichen)?.name || t.zeichen,
         klemmen: Schaltplan.anschluesseVon(t).map(k => ({ nr: k.nr, anzeige: k.anzeige }))
@@ -918,17 +921,17 @@ const Planflaeche = (() => {
       const b = (e.target as Element).closest<HTMLButtonElement>('button');
       if (!b || z.zieht) return;
       if (b.dataset.geraetZeigen) {
-        const t = z.plan.teile.find(t => t.id === b.dataset.geraetZeigen);
+        const t = studioTeile().find(t => t.id === b.dataset.geraetZeigen);
         if (t) pruefFokussieren(t);
       } else if (b.dataset.geraetSchalten && z.simulation && !spannungsmodus) {
-        const t = z.plan.teile.find(t => t.id === b.dataset.geraetSchalten);
+        const t = studioTeile().find(t => t.id === b.dataset.geraetSchalten);
         if (t && !istTaster(t.zeichen)) schalte(t.id);
       }
     });
     geraetePanel.addEventListener('pointerdown', e => {
       const b = (e.target as Element).closest<HTMLButtonElement>('[data-geraet-schalten]');
       if (!b || b.disabled || !z.simulation || spannungsmodus || z.zieht || e.button !== 0) return;
-      const t = z.plan.teile.find(t => t.id === b.dataset.geraetSchalten);
+      const t = studioTeile().find(t => t.id === b.dataset.geraetSchalten);
       if (t && istTaster(t.zeichen)) {
         e.preventDefault();
         tasterHalten(t.id, e.pointerId);
@@ -938,10 +941,14 @@ const Planflaeche = (() => {
     geraetePanel.addEventListener('keydown', e => {
       if (e.repeat || ![' ', 'Enter'].includes(e.key) || !z.simulation || spannungsmodus) return;
       const b = (e.target as Element).closest<HTMLButtonElement>('[data-geraet-schalten]');
-      const t = z.plan.teile.find(t => t.id === b?.dataset.geraetSchalten);
+      const t = studioTeile().find(t => t.id === b?.dataset.geraetSchalten);
       if (!b || b.disabled || !t || !istTaster(t.zeichen)) return;
       e.preventDefault();
       tasterHalten(t.id, null, e.key);
+    });
+
+    geraetePanel.addEventListener('focusout', e => {
+      if ((e.target as Element).matches('[data-geraet-schalten]')) tasterLoslassen?.();
     });
 
     const ansichtLeiste = document.createElement('nav');
@@ -969,6 +976,7 @@ const Planflaeche = (() => {
     ansichtLeiste.addEventListener('click', e => {
       const id = (e.target as Element).closest<HTMLButtonElement>('[data-studio-ansicht]')?.dataset.studioAnsicht;
       if (!id || z.zieht || !['plan', 'geraete', 'bauteile', 'netze', 'diagnose'].includes(id)) return;
+      tasterLoslassen?.();
       studioAnsicht = id as typeof studioAnsicht;
       netzFokus.clear();
       if (id === 'plan' || id === 'geraete') {
