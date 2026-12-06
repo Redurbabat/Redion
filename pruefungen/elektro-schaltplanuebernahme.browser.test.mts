@@ -76,8 +76,17 @@ try {
     await spannung.locator('output').getByText('230 V ~ (Effektivwert)', { exact: true }).waitFor();
     assert.equal(await editor.locator('svg.sp-flaeche .sp-messpunkt-rot').count(), 1);
     assert.equal(await editor.locator('svg.sp-flaeche .sp-messpunkt-schwarz').count(), 1);
-    await studioBild('Spannungsmessung');
-    await spannung.getByRole('button', { name: 'Messspitzen zurücksetzen' }).click();
+    // Sichtbarer Ausschnitt statt eines Element-Screenshots mit leeren Bereichen.
+    const panelOben = await spannung.boundingBox();
+    const planOben = await editor.locator('svg.sp-flaeche').boundingBox();
+    assert.ok(panelOben && planOben && panelOben.y < planOben.y, 'Das Messgerät muss vor der Zeichenfläche liegen.');
+    const reset = spannung.getByRole('button', { name: 'Messspitzen zurücksetzen' });
+    await reset.scrollIntoViewIfNeeded();
+    await reset.click({ trial: true });
+    if (process.env.REDION_SCREENSHOTS) {
+      await page.screenshot({ path: join(process.env.REDION_SCREENSHOTS, 'Studio-Spannungsmessung' + (mobil ? '-Handy.png' : '-Desktop.png')), animations: 'disabled' });
+    }
+    await reset.click();
     await spannung.locator('output').getByText('Zwei Klemmen wählen', { exact: true }).waitFor();
     assert.equal(await page.locator('.ta-labor').count(), 0);
     await editor.locator('.sp-start').click();
