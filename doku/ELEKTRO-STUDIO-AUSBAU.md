@@ -1,6 +1,6 @@
 # Elektro Studio – Ausbau und Abnahme
 
-Stand: 6. Dezember 2026. Basis: PR #288 (e0905ed). Weiterentwicklung der vorhandenen Werkstatt, keine neue konkurrierende Zeichenfläche. Schweizer Lernmodell, keine Freigabe oder Messung realer Installationen.
+Stand: 6. Dezember 2026. Basis: PR #288 (e0905ed). Ziel: ein einziger Elektro-Studio-Editor auf Basis der vorhandenen Planflaeche (Fachzeichnen). Die Werkstatt bleibt nur bis zur verifizierten Übernahme ihrer Funktionen und Bestandsprojekte verfügbar. Schweizer Lernmodell, keine Freigabe oder Messung realer Installationen.
 
 ## Phase 1 – im Entwicklungszweig geändert
 
@@ -24,6 +24,16 @@ Stand: 6. Dezember 2026. Basis: PR #288 (e0905ed). Weiterentwicklung der vorhand
 - Virtuelle PE-Verbindungsprüfung am Drehstrom-Motorenklemmenbrett: prüft die Verdrahtung über Adern, Knoten und Reihenklemmen bei ausgeschalteter Modellversorgung. Erkennt Unterbrechung, Fehlverbindung zu anderen Quell-/Motorklemmen und mehrdeutige Quellenzuordnung. Kein realer PE-Widerstand, keine NIN-Freigabe.
 - Messkurzbefehle für U-, V- und W-Wicklung; Durchgangsanzeige meldet ungültige Rechenzustände.
 - Modell- und Desktop-/Mobil-Browsertests ergänzt, noch nicht als ausgeführt belegt.
+
+## Phase 4 – Zusammenführung: CAD bleibt die Hauptfläche
+
+Entscheidung nach Redurs Rückmeldung: Der bisherige Schaltplaneditor (Planflaeche/Schaltplan) ist die Basis, nicht die Werkstatt-Zeichenfläche. Keine Zwangskonvertierung in die kleinere Werkstattfläche, kein Verlust von Fachzeichen, Ebenen, Freihand oder Leitungsgeometrie.
+
+- Schnellzeichnen wurde zunächst in der Bestandswerkstatt ergänzt; es ist nicht die künftige Hauptfläche.
+- In der Planflaeche ist jetzt ein Spannungsmessmodus eingebaut: rote und schwarze Messspitze an beliebigen vorhandenen Klemmen, Auswahl im SVG oder per Liste; Messanzeige unter dem Plan, weiterhin dieselbe Zeichnung und derselbe Stromfluss-Solver. AC: Betrag der Zeigerdifferenz, DC: vorzeichenbehaftete Differenz. Ungültige/nicht konvergierte Zustände liefern keinen Messwert.
+- Browser-Testfall zur Messung in derselben CAD-Fläche und Rechenfälle für 230 V, 230√3 V, DC-Polarität und ungültige Zustände ergänzt. Ausführung noch nachzuweisen.
+
+**Migration (offen):** Schaltplan bleibt kanonische Geometrie und Netzliste. Weitere Werkstattansichten und Messgeräte als Projektsichten/Adapter daran binden. Zusätzliche Daten für Gerätepositionen, Grundriss, Übungen und Messprotokolle ohne doppelte elektrische Topologie speichern. Bestehende Werkstattprojekte vollständig und reversibel migrieren, auch eigene Geräte und Lernkopien; Unterschiede der Symbolregister und Klemmenzuordnung prüfen. Erst nach verifizierter Migration und Funktionsparität die zweite Oberfläche und ihren separaten Einstieg entfernen. Bis dahin keine Bestandsdaten löschen. Ein neues Etikett oder ein Wechselknopf allein ist keine Zusammenführung.
 
 ## Weiterer Ausbau (nicht als erledigt zählen)
 
