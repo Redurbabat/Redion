@@ -131,6 +131,11 @@ const Temperaturalarm = (() => {
     let modus: 'verdrahten' | 'messen' | 'durchgang' = werkstatt.fehlerAktiv(projekt) ? 'messen' : 'verdrahten';
     let versorgt = true;
     let ecken: Punkt[] = [];
+    // Umschalttaste beim Zeichnen: Einrasten (Raster, rechtwinkliger Knick) aus.
+    let freieLinie = false;
+    // Mehrfachauswahl von Adern (Strg/Cmd- oder Umschalt-Klick) und die Vorgaben der Leiste „Neue Ader“.
+    let aderGruppe = new Set<string>();
+    let neuesKennzeichen: LeiterKennzeichen | undefined;
     let vergleichPin: string | null = null;
     let ersterPin: string | null = null;
     let zweiterPin: string | null = null;
@@ -312,6 +317,7 @@ const Temperaturalarm = (() => {
         <div class="ta-haupt" tabindex="-1" aria-label="Plan und Werkzeuge">
           <div class="ta-werkzeuge">
             <div class="ta-werkzeuggruppe" role="group" aria-label="Direkte Werkzeuge"></div>
+            <div class="ta-neue-ader" role="toolbar" aria-label="Neue Ader" hidden></div>
             <div class="ta-werkzeugoptionen">
               <details class="ta-werkzeugmenue" data-werkstattmenue>
                 <summary>Werkzeuge</summary>
@@ -481,6 +487,50 @@ const Temperaturalarm = (() => {
         return undefined;
       });
       form.querySelector<HTMLSelectElement>('select[name="leiter"]')!.value = auswahl;
+    }
+
+    // Mehrfachauswahl: eine Änderung für alle gewählten Adern, als EIN Rückgängig-Schritt.
+    function aderGruppeFarbeDialog() {
+      const ids = aderGruppeIds();
+      if (!ids.length || !bearbeitbar()) return;
+      const gewaehlt = projekt.adern.filter(a => ids.includes(a.id));
+      const gemeinsam = gewaehlt.every(a => a.farbe === gewaehlt[0]!.farbe) ? gewaehlt[0]!.farbe : undefined;
+      const farben = [undefined, ...Object.keys(werkstatt.aderfarben).filter(werkstatt.istAderfarbe)];
+      const optionen = farben.map(farbe => `<label><input type="radio" name="farbe"
+        value="${farbe ?? ''}" ${farbe === gemeinsam ? 'checked' : ''}>${farbpunkt(farbe)}<span>${farbe ?? 'Automatisch'}</span><b aria-hidden="true">✓</b></label>`).join('');
+      dialog(`Farbe für ${ids.length} Adern`, `<div class="ta-farbpalette">${optionen}</div>`, 'Farbe übernehmen', daten => {
+        const wert = daten.get('farbe');
+        if (wert !== '' && !werkstatt.istAderfarbe(wert)) return 'Wähle eine Aderfarbe.';
+        const farbe = werkstatt.istAderfarbe(wert) ? wert : undefined;
+        setzen({ ...projekt, adern: projekt.adern.map(a => {
+          if (!ids.includes(a.id)) return a;
+          const { farbe: _bisher, ...basis } = a;
+          return farbe ? { ...basis, farbe } : basis;
+        }) });
+        hinweis = `Farbe für ${ids.length} Adern geändert.`;
+        return undefined;
+      });
+    }
+
+    function aderGruppeKennzeichenDialog() {
+      const ids = aderGruppeIds();
+      if (!ids.length || !bearbeitbar()) return;
+      const optionen = Object.entries(werkstatt.leiter).map(([zeichen, name]) =>
+        `<option value="${zeichen}">${zeichen} · ${esc(name)}</option>`).join('');
+      dialog(`Kennzeichen für ${ids.length} Adern`, `<label>Aderkennzeichen <select name="leiter">
+          <option value="auto">Automatisch</option>
+          <option value="leer">Ohne Kennzeichen</option>${optionen}
+        </select></label>`, 'Kennzeichen übernehmen', daten => {
+        const art = daten.get('leiter');
+        if (art !== 'auto' && art !== 'leer' && !werkstatt.istKennzeichen(art)) return 'Wähle ein Aderkennzeichen.';
+        setzen({ ...projekt, adern: projekt.adern.map(a => {
+          if (!ids.includes(a.id)) return a;
+          const { kennzeichen: _bisher, ...basis } = a;
+          return art === 'auto' ? basis : { ...basis, kennzeichen: art === 'leer' ? null : art };
+        }) });
+        hinweis = `Aderkennzeichen für ${ids.length} Adern gespeichert.`;
+        return undefined;
+      });
     }
 
     function eigenesGeraetDialog() {
@@ -1260,18 +1310,20 @@ const Temperaturalarm = (() => {
       }
     }
 
-    function ziehPosition(svg: SVGSVGElement, event: PointerEvent, start: Punkt, cx: number, cy: number, id: string, teil: boolean): Punkt {
+    // Nachbarn (bei einem Knickpunkt die Enden seiner Abschnitte) rasten ab 8 Einheiten Abstand nicht ein.
+    function ziehPosition(svg: SVGSVGElement, event: PointerEvent, start: Punkt, cx: number, cy: number, id: string, teil: boolean, nachbarn?: Punkt[]): Punkt {
       const matrix = svg.getScreenCTM();
       if (!matrix) return start;
       const inverse = matrix.inverse();
       const a = new DOMPoint(cx, cy).matrixTransform(inverse), b = new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse);
-      const maxX = ansicht === 'geraete' && !teil ? Math.max(80, 790 - geraetPins(id).length * rasterweite(id)) : 770;
+      const maxX = ansicht === 'geraete' && !teil && !nachbarn ? Math.max(80, 790 - geraetPins(id).length * rasterweite(id)) : 770;
       const x = Math.max(50, Math.min(maxX, Math.round((start[0] + b.x - a.x) / 10) * 10));
-      const y = Math.max(65, Math.min(ansicht === 'geraete' ? 390 : 420, Math.round((start[1] + b.y - a.y) / 10) * 10));
-      const andere = teil ? modell.teile.filter(t => t.id !== id).map(t => t.punkt)
-        : geraete().filter(g => g !== id).map(g => ansicht === 'geraete' ? geraetePosition(g) : projekt.orte[g]!);
-      const gx = andere.find(p => Math.abs(p[0] - x) <= 6)?.[0];
-      const gy = andere.find(p => Math.abs(p[1] - y) <= 6)?.[1];
+      const y = Math.max(65, Math.min(ansicht === 'geraete' && !nachbarn ? 390 : 420, Math.round((start[1] + b.y - a.y) / 10) * 10));
+      const andere = nachbarn ?? (teil ? modell.teile.filter(t => t.id !== id).map(t => t.punkt)
+        : geraete().filter(g => g !== id).map(g => ansicht === 'geraete' ? geraetePosition(g) : projekt.orte[g]!));
+      const tole = nachbarn ? 8 : 6;
+      const gx = andere.find(p => Math.abs(p[0] - x) <= tole)?.[0];
+      const gy = andere.find(p => Math.abs(p[1] - y) <= tole)?.[1];
       ausrichtung = { ...(gx === undefined ? {} : { x: gx }), ...(gy === undefined ? {} : { y: gy }) };
       return [gx ?? x, gy ?? y];
     }
@@ -1328,7 +1380,12 @@ const Temperaturalarm = (() => {
         bild.setPointerCapture(event.pointerId);
         z.bewegt = true;
       }
-      const punkt = ziehPosition(svg, event, z.start, z.cx, z.cy, z.id, z.teil);
+      const a0 = z.knick === null ? undefined : gespeicherteAder();
+      const nachbarn = a0?.wegpunkte && z.knick !== null ? [
+        z.knick === 0 ? koordinaten(a0.von) : a0.wegpunkte[z.knick - 1]!,
+        z.knick === a0.wegpunkte.length - 1 ? koordinaten(a0.nach ?? a0.ziel) : a0.wegpunkte[z.knick + 1]!,
+      ] : undefined;
+      const punkt = ziehPosition(svg, event, z.start, z.cx, z.cy, z.id, z.teil, nachbarn);
       if (z.knick === null) projekt = lageProjekt(z.basis, z.id, z.teil, punkt);
       else {
         const a = gespeicherteAder();
@@ -1918,7 +1975,7 @@ const Temperaturalarm = (() => {
         sichtWiederherstellen = sichtFokus.get(next) ?? [0, 0];
       }
       if (ansicht !== next) {
-        ecken = [];
+        ecken = []; aderGruppe.clear();
         planBedienen = false;
         if (vergleich === next) vergleich = ansicht === 'verdrahtung' ? 'stromlauf' : ansicht;
         gruppe.clear();
@@ -1940,7 +1997,7 @@ const Temperaturalarm = (() => {
       planBedienen = false;
       projekt = p;
       schaltfolge = [];
-      ecken = []; vergleichPin = null;
+      ecken = []; vergleichPin = null; aderGruppe.clear();
       zeitspur = []; zeitBasis = performance.now(); zeitVersatz = 0;
       messspitze = null;
       messprotokollOffen = false;
@@ -2014,9 +2071,10 @@ const Temperaturalarm = (() => {
         markiert = alt.id;
       } else {
         const id = werkstatt.naechsteAder(projekt);
-        const wegpunkte = ecken.length ? ecken : automatischeKnicke(ersterPin, pin);
+        const wegpunkte = verbindungsKnicke(ersterPin, koordinaten(pin), pin);
         setzen({ ...projekt, adern: projekt.adern.concat({
-          id, von: ersterPin, nach: pin, ziel: pin, ...(neueAderfarbe ? { farbe: neueAderfarbe } : {}), ...(wegpunkte.length ? { wegpunkte } : {})
+          id, von: ersterPin, nach: pin, ziel: pin, ...(neueAderfarbe ? { farbe: neueAderfarbe } : {}),
+          ...(neuesKennzeichen ? { kennzeichen: neuesKennzeichen } : {}), ...(wegpunkte.length ? { wegpunkte } : {})
         }) });
         markiert = id;
       }
@@ -2037,12 +2095,14 @@ const Temperaturalarm = (() => {
       markiert = offen = null;
     }
 
-    function punktBei(svg: SVGSVGElement, event: MouseEvent): Punkt | null {
+    // Mit Umschalttaste (frei) ohne Raster: die Position wird nicht eingerastet.
+    function punktBei(svg: SVGSVGElement, event: MouseEvent, frei = false): Punkt | null {
       const matrix = svg.getScreenCTM();
       if (!matrix) return null;
       const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-      const x = Math.max(50, Math.min(770, Math.round(p.x / 10) * 10));
-      const y = Math.max(65, Math.min(410, Math.round(p.y / 10) * 10));
+      const runde = (wert: number) => frei ? Math.round(wert * 10) / 10 : Math.round(wert / 10) * 10;
+      const x = Math.max(50, Math.min(770, runde(p.x)));
+      const y = Math.max(65, Math.min(410, runde(p.y)));
       return [x, y];
     }
 
@@ -2179,10 +2239,11 @@ const Temperaturalarm = (() => {
       const fehler = (offen && a.id === markiert) || a.id === fehlerHinweis;
       const abgeblendet = fokusAdern.size > 0 && !fokusAdern.has(a.id);
       const zeichen = leiterVon(a);
-      return `<g class="ta-ader${aktiv ? ' aktiv' : ''}${potential ? ' potential' : ''}${!a.nach ? ' lose' : ''}${markiert === a.id ? ' markiert' : ''}${fehler ? ' fehler' : ''}${abgeblendet ? ' abgeblendet' : ''}"
-        ${attrs('ader', a.id, 'Ader ' + a.id.slice(1) + (zeichen ? ' · ' + zeichen : '') + ' · ' + modell.pinNamen(a.von) + (a.nach ? ' zu ' + modell.pinNamen(a.nach) : ' · lose') + (a.farbe ? ' · ' + a.farbe : '') + (aktiv ? ' · Strom fliesst' : ''), markiert === a.id)}>
+      const gruppiert = aderGruppe.has(a.id);
+      return `<g class="ta-ader${aktiv ? ' aktiv' : ''}${potential ? ' potential' : ''}${!a.nach ? ' lose' : ''}${markiert === a.id ? ' markiert' : ''}${gruppiert ? ' gruppiert' : ''}${fehler ? ' fehler' : ''}${abgeblendet ? ' abgeblendet' : ''}"
+        ${attrs('ader', a.id, 'Ader ' + a.id.slice(1) + (zeichen ? ' · ' + zeichen : '') + ' · ' + modell.pinNamen(a.von) + (a.nach ? ' zu ' + modell.pinNamen(a.nach) : ' · lose') + (a.farbe ? ' · ' + a.farbe : '') + (aktiv ? ' · Strom fliesst' : '') + (gruppiert ? ' · in der Mehrfachauswahl' : ''), markiert === a.id)}>
         <title>${esc(modell.pinNamen(a.von))} → ${a.nach ? esc(modell.pinNamen(a.nach)) : 'Offen'} · ${wert(strom, 'A')}${zeichen ? ' · ' + zeichen : ''}${potential ? ' · Spannung zum Bezugspunkt' : ''}</title>
-        <path class="ta-adertreffer" d="${d}"/>${markiert === a.id ? `<path class="ta-aderauswahl" d="${d}"/>` : ''}
+        <path class="ta-adertreffer" d="${d}"/>${markiert === a.id || gruppiert ? `<path class="ta-aderauswahl" d="${d}"/>` : ''}
         ${potential ? `<path class="ta-potentialsaum" d="${d}"/>` : ''}
         ${farbigeAder(a, d)}<path class="ta-aderlinie" d="${d}"/>
         ${spitze ? `<circle class="ta-loses-ende" cx="${spitze[0]}" cy="${spitze[1]}" r="3"/>${richtung ? unterbrechung(spitze, richtung) : ''}` : ''}${aktiv ? `<path class="ta-fluss ta-fluss-kontur" d="${d}"/><path class="ta-fluss" d="${d}"/>` : ''}</g>`;
@@ -2234,6 +2295,22 @@ const Temperaturalarm = (() => {
         && !projekt.adern.some(a => (a.von === von && a.nach === pin) || (a.von === pin && a.nach === von));
     }
 
+    // Ein L-Knick vom Punkt p zum Ziel m: der erste Abschnitt läuft in die Richtung der grösseren Bewegung.
+    function rechtwinkligerKnick(p: Punkt, m: Punkt): Punkt[] {
+      const dx = Math.abs(m[0] - p[0]), dy = Math.abs(m[1] - p[1]);
+      if (dx === 0 || dy === 0) return [];
+      return dx >= dy ? [[m[0], p[1]]] : [[p[0], m[1]]];
+    }
+
+    // Die Knickpunkte einer Ader von `von` bis zum Ziel. Mit Umschalttaste nur die gesetzten Ecken.
+    function verbindungsKnicke(von: string, ziel: Punkt, pin: string | null): Punkt[] {
+      const letzter = ecken.at(-1) ?? koordinaten(von);
+      if (freieLinie) return pin && !ecken.length ? automatischeKnicke(von, pin) : [...ecken];
+      if (ecken.length) return [...ecken, ...rechtwinkligerKnick(letzter, ziel)].slice(0, 100);
+      const auto = pin ? automatischeKnicke(von, pin) : [];
+      return auto.length ? auto : rechtwinkligerKnick(letzter, ziel);
+    }
+
     function anschlussVorschau(pin: string | null, maus?: Punkt | null) {
       const vorschau = wurzel.querySelector('.ta-drahtvorschau');
       if (!vorschau) return;
@@ -2244,7 +2321,7 @@ const Temperaturalarm = (() => {
       }
       const [x, y] = koordinaten(von);
       const [u, v] = pin ? koordinaten(pin) : maus!;
-      const wegpunkte = ersterPin ? (ecken.length || !pin ? ecken : automatischeKnicke(von, pin)) : gespeicherteAder()?.wegpunkte;
+      const wegpunkte = ersterPin ? verbindungsKnicke(von, [u, v], pin) : gespeicherteAder()?.wegpunkte;
       const d = werkstatt.orthogonal([x, y], [u, v], wegpunkte)
         .map(([a, b], i) => (i ? 'L' : 'M') + a + ' ' + b).join(' ');
       const px = Math.min(749, Math.max(71, u));
@@ -2541,6 +2618,31 @@ const Temperaturalarm = (() => {
           <td>${wert(stroeme.get(a.id), 'A')}</td></tr>`).join('')}</tbody></table></div>`;
     }
 
+    // Die Leiste „Neue Ader“: nur während eine Ader gezeichnet wird.
+    const neueAderOffen = () => !!ersterPin && modus === 'verdrahten' && bearbeitbar() && ansicht === 'stromlauf';
+    const aderGruppeIds = () => [...aderGruppe].filter(id => projekt.adern.some(a => a.id === id));
+    function neueAderLeiste(): string {
+      if (!neueAderOffen()) return '';
+      const nummer = werkstatt.naechsteAder(projekt).slice(1);
+      const farben = Object.keys(werkstatt.aderfarben).filter(werkstatt.istAderfarbe);
+      return `<span class="ta-neue-ader-nummer">Ader ${esc(nummer)}</span>
+        <label>Aderfarbe <select name="farbe">
+          <option value="">Automatisch</option>${farben.map(f => `<option value="${esc(f)}"${f === neueAderfarbe ? ' selected' : ''}>${esc(f)}</option>`).join('')}
+        </select></label>
+        <label>Kennzeichen <select name="kennzeichen">
+          <option value="">Automatisch</option>${Object.entries(werkstatt.leiter).map(([zeichen, name]) =>
+            `<option value="${zeichen}"${zeichen === neuesKennzeichen ? ' selected' : ''}>${zeichen} · ${esc(name)}</option>`).join('')}
+        </select></label>`;
+    }
+    function aderGruppeLeiste(): string {
+      const ids = aderGruppeIds();
+      if (!ids.length) return '';
+      return `<div class="ta-gruppenwerkzeuge ta-adergruppe" role="group" aria-label="Ausgewählte Adern">
+        <span>${ids.length === 1 ? '1 Ader ausgewählt' : ids.length + ' Adern ausgewählt'}</span>
+        ${bearbeitbar() ? aktion('ader-gruppe-farbe', 'Farbe …') + aktion('ader-gruppe-kennzeichen', 'Kennzeichen …') : ''}
+      </div>`;
+    }
+
     function werkzeuge() {
       const undo = aktion('undo', symbol('undo', 16), '', `aria-label="Rückgängig" title="Rückgängig" ${rueck.length ? '' : 'disabled'}`)
         + (projekt.entwurf ? aktion('redo', symbol('redo', 16), '', `aria-label="Wiederholen" title="Wiederholen" ${vor.length ? '' : 'disabled'}`) : '');
@@ -2630,7 +2732,8 @@ const Temperaturalarm = (() => {
           </div>`,
         '.ta-verlauf': format + fokus + aktion('inspektor', symbol('panelR', 16) + '<span>Anschlüsse</span>', '',
           `class="ta-anschlussknopf" aria-label="Anschlüsse" title="Anschlüsse und Messwerte (Alt+2)" aria-expanded="${inspektorOffen}"`),
-        '.ta-gruppenleiste': gruppenLeiste
+        '.ta-gruppenleiste': gruppenLeiste + aderGruppeLeiste(),
+        '.ta-neue-ader': neueAderLeiste()
       };
     }
 
@@ -2697,8 +2800,10 @@ const Temperaturalarm = (() => {
         : '';
       const leiste = ui('.ta-planstatus');
       const meldung = ui('.ta-planmeldung');
-      leiste.hidden = !inhalt;
-      if (meldung.innerHTML !== inhalt) meldung.innerHTML = inhalt;
+      const mehrfach = aderGruppeIds().length;
+      const text = inhalt || (mehrfach ? '<div><b>Mehrfachauswahl</b><span>Esc hebt die Auswahl auf</span></div>' : '');
+      leiste.hidden = !text;
+      if (meldung.innerHTML !== text) meldung.innerHTML = text;
       const leeren = ui('[data-aktion="plan-auswahl-leeren"]');
       // Im Messmodus gilt der Knopf den Messpunkten, solange keiner gesetzt ist; eine Hervorhebung wird mit ihm aufgehoben.
       const hervorhebung = fokusAdern.size > 0 && !ersterPin;
@@ -2711,6 +2816,7 @@ const Temperaturalarm = (() => {
 
     function planAuswahlLeeren() {
       auswahl = teilAuswahl = markiert = offen = ersterPin = zweiterPin = zielPin = null;
+      aderGruppe.clear();
       messspitze = null;
       aktualisieren(false);
       const ziel = modus === 'verdrahten'
@@ -2948,6 +3054,7 @@ const Temperaturalarm = (() => {
         const feld = ui(selector);
         if (feld.innerHTML !== html) feld.innerHTML = html;
       }
+      ui('.ta-neue-ader').hidden = !neueAderOffen();
       ui('.ta-arbeit').classList.toggle('ta-mit-inspektor', inspektorOffen);
       paletteMalen();
       flaecheMalen();
@@ -3003,6 +3110,7 @@ const Temperaturalarm = (() => {
 
     wurzel.addEventListener('click', (event) => {
       if (!(event.target instanceof Element)) return;
+      freieLinie = event.shiftKey;
       if (event.target.closest('.ta-bild') && gruppenklickUnterdrueckt && event.detail !== 0) {
         gruppenklickUnterdrueckt = false;
         return;
@@ -3046,8 +3154,16 @@ const Temperaturalarm = (() => {
       }
       if (ersterPin && modus === 'verdrahten' && ansicht === 'stromlauf' && !planBedienen && !knotenEin
           && !ziel && event.target.closest('.ta-bild svg') && ecken.length < 100) {
-        const punkt = punktBei(event.target.closest<SVGSVGElement>('svg')!, event);
-        if (punkt) { ecken.push(punkt); anschlussVorschau(null, punkt); }
+        const punkt = punktBei(event.target.closest<SVGSVGElement>('svg')!, event, event.shiftKey);
+        if (punkt) {
+          // Die Ecke wird rechtwinklig angesetzt: erst der L-Knick, dann die Ecke selbst.
+          freieLinie = event.shiftKey;
+          const letzter = ecken.at(-1) ?? koordinaten(ersterPin);
+          const neu = freieLinie || (punkt[0] === letzter[0] && punkt[1] === letzter[1]) ? [punkt]
+            : [...rechtwinkligerKnick(letzter, punkt), punkt];
+          if (ecken.length + neu.length <= 100) ecken.push(...neu);
+          anschlussVorschau(null, punkt);
+        }
         return;
       }
       switch (ziel?.dataset.aktion) {
@@ -3397,6 +3513,8 @@ const Temperaturalarm = (() => {
         }
         case 'pin': if (!planBedienen) pinKlick(id); break;
         case 'ader-farbe': aderfarbeDialog(id); return;
+        case 'ader-gruppe-farbe': aderGruppeFarbeDialog(); return;
+        case 'ader-gruppe-kennzeichen': aderGruppeKennzeichenDialog(); return;
         case 'ader-kennzeichen': aderKennzeichenDialog(id); return;
         case 'leiter-sichtbar': beschriften = !beschriften; break;
         case 'adernummern': adernummern = !adernummern; break;
@@ -3404,6 +3522,12 @@ const Temperaturalarm = (() => {
         case 'ader': {
           const a = projekt.adern.find(k => k.id === id);
           if (!a) return;
+          // Strg/Cmd- oder Umschalt-Klick nimmt die Ader in die Mehrfachauswahl auf oder wieder heraus.
+          if (!ersterPin && (event.ctrlKey || event.metaKey || event.shiftKey) && bearbeitbar() && ansicht === 'stromlauf') {
+            if (aderGruppe.has(a.id)) aderGruppe.delete(a.id);
+            else aderGruppe.add(a.id);
+            break;
+          }
           if (ersterPin && a.nach && modus === 'verdrahten' && !knotenEin && bearbeitbar() && ansicht === 'stromlauf' && ziel?.closest('.ta-bild')) {
             const start = ersterPin;
             const punkt = punktBei(ziel.closest<SVGSVGElement>('svg')!, event);
@@ -3726,6 +3850,15 @@ const Temperaturalarm = (() => {
         vergleichMalen();
       }
     });
+    // Die Vorgaben der Leiste „Neue Ader“ gelten für die Ader, die gerade entsteht, und bleiben danach.
+    ui('.ta-neue-ader').addEventListener('change', e => {
+      const feld = e.target as HTMLSelectElement;
+      if (feld.name === 'farbe') neueAderfarbe = werkstatt.istAderfarbe(feld.value) ? feld.value : undefined;
+      if (feld.name === 'kennzeichen') neuesKennzeichen = werkstatt.istKennzeichen(feld.value) ? feld.value : undefined;
+      const name = feld.name;
+      aktualisieren(false);
+      ui(`.ta-neue-ader select[name="${name}"]`).focus({ preventScroll: true });
+    });
     ui('.ta-katalog-suche').addEventListener('input', paletteMalen);
     ui('.ta-katalog-liste').addEventListener('dragstart', e => {
       const b = (e.target as Element).closest<HTMLButtonElement>('button[data-aktion="palette-teil"]');
@@ -3752,7 +3885,8 @@ const Temperaturalarm = (() => {
       const pin = (e.target as Element).closest<SVGElement>('.ta-anschlussziel')?.dataset.id ?? null;
       zielPin = pin;
       const svg = (e.target as Element).closest<SVGSVGElement>('.ta-plan');
-      anschlussVorschau(pin, svg && ersterPin && ansicht === 'stromlauf' && modus === 'verdrahten' ? punktBei(svg, e) : null);
+      freieLinie = e.shiftKey;
+      anschlussVorschau(pin, svg && ersterPin && ansicht === 'stromlauf' && modus === 'verdrahten' ? punktBei(svg, e, e.shiftKey) : null);
     });
     zeichenflaeche.addEventListener('pointerleave', () => {
       zielPin = null;
@@ -3784,6 +3918,9 @@ const Temperaturalarm = (() => {
       }
       if (e.key === 'Escape' && ersterPin && modus === 'verdrahten' && !(e.target as Element).closest('dialog')) {
         ersterPin = zielPin = null; ecken = []; aktualisieren(false); e.preventDefault(); return;
+      }
+      if (e.key === 'Escape' && aderGruppe.size && !(e.target as Element).closest('dialog')) {
+        aderGruppe.clear(); aktualisieren(false); e.preventDefault(); return;
       }
       const offenesMenue = e.key === 'Escape' ? menues.find(menue => menue.open) : undefined;
       if (offenesMenue) {

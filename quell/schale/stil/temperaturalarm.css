@@ -274,6 +274,14 @@
 .ta-menuegruppe + .ta-menuegruppe { border-top: 1px solid var(--ta-line); padding-top: 7px; }
 .ta-gruppenleiste { flex-basis: 100%; }
 .ta-gruppenleiste:empty { display: none; }
+/* Leiste „Neue Ader“: eine Zeile von 44 px, schwebend durch Schatten statt Rahmen. */
+.ta-neue-ader { flex-basis: 100%; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px;
+  min-height: var(--touch-min, 44px); padding-inline: 6px; border-radius: 12px; background: var(--bg-card, var(--bg));
+  box-shadow: 0 4px 14px rgb(0 0 0 / .16); }
+.ta-neue-ader[hidden] { display: none; }
+.ta-neue-ader label { display: inline-flex; align-items: center; gap: 4px; min-width: 0; font-size: .875rem; white-space: nowrap; }
+.ta-neue-ader select { min-height: var(--touch-min, 44px); min-width: 0; max-width: 11rem; }
+.ta-neue-ader-nummer { padding-inline: 4px; color: var(--ta-blue); font-weight: 650; white-space: nowrap; }
 .ta-werkzeuge button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: .875rem; padding-inline: 9px; }
 .ta-labor .ta-werkzeuggruppe button { background: transparent; border-color: transparent; }
 .ta-labor .ta-werkzeuggruppe button:hover { background: var(--ta-flaeche); }
