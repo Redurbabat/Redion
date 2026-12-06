@@ -35,6 +35,12 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.20.0'
       - uses: actions/download-artifact@v4
         with:
           name: redion-zeichnen-setup
@@ -42,6 +48,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          digest=$(sha256sum Redion-Zeichnen-Windows-x64.exe | cut -d ' ' -f 1)
+          block=$(node windows/powershell-block.mts --repo "$GH_REPO" --tag "$GITHUB_REF_NAME" --datei Redion-Zeichnen-Windows-x64.exe --sha256 "$digest")
+          notes=$(mktemp)
+          cat > "$notes" <<EOF
+          Windows-x64-Setup mit Adervorschau, Abzweigungen, gekoppelten Ansichten, Übungsvorschau, Zeitachse und A4-Querblättern. Unsignierte Vorabversion.
+
+          SHA-256 des Setups: \`$digest\`
+
+          Update mit PowerShell (kopieren und einfügen, prüft die Prüfsumme vor dem Start):
+
+          $block
+          EOF
           gh release create "$GITHUB_REF_NAME" Redion-Zeichnen-Windows-x64.exe --verify-tag --prerelease --latest=false \
             --title "Elektro-Werkstatt · Zeichnen und Übungsblätter" \
-            --notes "Windows-x64-Setup mit Adervorschau, Abzweigungen, gekoppelten Ansichten, Übungsvorschau, Zeitachse und A4-Querblättern. Unsignierte Vorabversion."
+            --notes-file "$notes"
