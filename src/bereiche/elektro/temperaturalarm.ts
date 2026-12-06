@@ -125,6 +125,8 @@ const Temperaturalarm = (() => {
     let fehlerHinweis: string | null = null;
     let paletteOffen = false;
     let palettenTeil: string | null = null;
+    // Etappe 5, Punkt 6: das Bauteil, dessen Vorschau-Karte gerade gezeigt wird (Fokus oder Zeiger).
+    let palettenVorschau: string | null = null;
     let zielPin: string | null = null;
     let letzterSymbolklick: { id: string; zeit: number; x: number; y: number } | null = null;
     let auswahl: Geraet | null = null;
@@ -365,6 +367,7 @@ const Temperaturalarm = (() => {
           </div>
           <input type="search" class="ta-katalog-suche" placeholder="Bauteile suchen" aria-label="Bauteile suchen">
           <div class="ta-katalog-liste"></div>
+          <div class="ta-katalog-vorschau" hidden></div>
         </aside>
         <div class="ta-haupt" tabindex="-1" aria-label="Plan und Werkzeuge">
           <div class="ta-werkzeuge">
@@ -654,6 +657,51 @@ const Temperaturalarm = (() => {
       return undefined;
     }
 
+    // Etappe 5, Punkt 6: Schweizer Begriffe und Synonyme, die der Name nicht trägt.
+    type Palettenteil = { id: string; name: string; zeichen: string; kuerzel: string; suchtext: string; nr: string;
+      eigen: ReturnType<typeof eigeneGeraete>[number] | null };
+    const katalogSuchworte: Record<string, string> = {
+      schuetz: 'Schütz Schuetz Relais Schaltschütz', relais: 'Hilfsrelais',
+      zeitrelais: 'Zeitschalter Verzögerung', treppenautomat: 'Minuterie Treppenhausautomat Zeitschalter Treppenlicht',
+      stromstoss: 'Impulsrelais', wechsler: 'Wechselschalter Schema 3 Wechsel',
+      schalter: 'Ausschalter Einschalter Lichtschalter', fi: 'FI RCD Fehlerstromschutz Fehlerstromschalter',
+      leitungsschutz: 'LS Sicherungsautomat', sicherung: 'Schmelzsicherung', motorschutz: 'Thermorelais',
+      reihenklemme: 'Klemme Klemmen', lampe: 'Leuchte Licht', taster: 'Drucktaster Klingeltaster'
+    };
+    // Gross/Klein und Umlaute egal: „Schütz" findet „schuetz".
+    const suchNorm = (text: string) => text.toLocaleLowerCase('de-CH')
+      .replace(/ß/g, 'ss').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')
+      .replace(/\s+/g, ' ').trim();
+    // Ab drei Buchstaben zählt jede Stelle; kürzer nur der Anfang eines Wortes (FI, LS).
+    const suchTrifft = (text: string, frage: string) => {
+      const n = suchNorm(text), f = suchNorm(frage);
+      return f.length >= 3 ? n.includes(f) : n.split(/[\s/()-]+/).some(w => w.startsWith(f));
+    };
+    // Ein Platz auf dem Plan, an dem noch kein Teil steht (wie beim Dialog „Bauteil hinzufügen").
+    function freierPlatz(): Punkt {
+      const belegt = modell.teile.map(t => t.punkt);
+      const punkte = Array.from({ length: 24 }, (_, i): Punkt => [90 + (i % 6) * 120, 90 + Math.floor(i / 6) * 100]);
+      return punkte.find(([x, y]) => !belegt.some(([u, v]) => Math.abs(x - u) < 75 && Math.abs(y - v) < 75)) ?? [410, 245];
+    }
+    // Vorschau-Karte: Schaltzeichen als SVG, Kennbuchstabe und Klemmen.
+    function vorschauMalen(gewaehlt: Palettenteil | undefined) {
+      const kasten = ui('.ta-katalog-vorschau');
+      if (!gewaehlt) { kasten.hidden = true; if (kasten.innerHTML) kasten.innerHTML = ''; return; }
+      const art = gewaehlt.eigen ? undefined : werkstatt.istKatalog(gewaehlt.id) ? gewaehlt.id : undefined;
+      const klemmen = gewaehlt.nr.split(' ').filter(Boolean);
+      const probe = {
+        id: 'vorschau', bmk: 'X', zeichen: gewaehlt.zeichen, punkt: [0, 0] as Punkt, klemmen,
+        ...(art ? { katalog: art } : {}), ...(gewaehlt.eigen ? { eigen: gewaehlt.eigen } : {})
+      } as typeof modell.teile[number];
+      const html = `<section role="region" aria-label="${esc('Vorschau ' + gewaehlt.name)}">
+        <h3>${esc(gewaehlt.name)}</h3>
+        <svg class="ta-vorschau-zeichen" viewBox="-70 -42 140 84" aria-hidden="true" focusable="false">${zeichenSvg(probe, true)}</svg>
+        <p>Kennbuchstabe <b>${esc(gewaehlt.kuerzel)}</b></p>
+        <p>Klemmen <span>${klemmen.length ? klemmen.map(k => esc(k)).join(', ') : 'keine'}</span></p>
+      </section>`;
+      kasten.hidden = false;
+      if (kasten.innerHTML !== html) kasten.innerHTML = html;
+    }
     function paletteMalen() {
       const palette = ui('.ta-katalog');
       const sichtbar = paletteOffen && bearbeitbar() && ansicht === 'stromlauf';
@@ -661,16 +709,71 @@ const Temperaturalarm = (() => {
       arbeit.classList.toggle('ta-mit-katalog', sichtbar);
       palette.hidden = !sichtbar;
       if (!sichtbar) return;
-      const filter = wurzel.querySelector<HTMLInputElement>('.ta-katalog-suche')!.value.trim().toLocaleLowerCase('de-CH');
-      const teile = Object.entries(werkstatt.katalog).map(([id, art]) => ({
-        id, name: art.name, zeichen: art.zeichen, kuerzel: art.praefix
-      })).concat(eigeneGeraete().map(g => ({ id: 'eigen:' + g.id, name: g.name, zeichen: g.basis, kuerzel: g.symbol })));
+      const frage = wurzel.querySelector<HTMLInputElement>('.ta-katalog-suche')!.value.trim();
+      const teile: Palettenteil[] = [
+        ...Object.entries(werkstatt.katalog).map(([id, art]): Palettenteil => ({
+          id, name: art.name, zeichen: art.zeichen, kuerzel: art.praefix, nr: art.nr, eigen: null,
+          suchtext: [art.name, art.zeichen, art.praefix, katalogSuchworte[id] ?? ''].join(' ')
+        })),
+        ...eigeneGeraete().map((g): Palettenteil => ({
+          id: 'eigen:' + g.id, name: g.name, zeichen: g.basis, kuerzel: g.symbol, nr: g.klemmen.join(' '), eigen: g,
+          suchtext: [g.name, g.basis, g.symbol].join(' ')
+        })),
+      ];
+      const treffer = teile.filter(t => !frage || suchTrifft(t.suchtext, frage));
       const liste = ui('.ta-katalog-liste');
-      const inhalt = teile.filter(t => !filter || [t.name, t.zeichen, t.kuerzel].some(w => w.toLocaleLowerCase('de-CH').includes(filter)))
-        .map(t => aktion('palette-teil', '<b>' + esc(t.kuerzel) + '</b><span>' + esc(t.name) + '</span>', esc(t.id),
+      const inhalt = treffer.map(t => aktion('palette-teil', '<b>' + esc(t.kuerzel) + '</b><span>' + esc(t.name) + '</span>', esc(t.id),
           `draggable="true" aria-label="${esc(t.name)}" aria-pressed="${palettenTeil === t.id}"`)).join('')
         || '<p>Keine passenden Bauteile.</p>';
       if (liste.innerHTML !== inhalt) liste.innerHTML = inhalt;
+      vorschauMalen(treffer.find(t => t.id === palettenVorschau));
+    }
+    // Etappe 5, Punkt 6: ein Treffer wird eingesetzt (Enter), auf einen freien Platz des Plans.
+    function palettenTeilEinsetzen(id: string) {
+      if (!bearbeitbar()) return;
+      platzierePalettenTeil(id, freierPlatz());
+      aktualisieren();
+      if (!wurzel.querySelector('dialog[open]')) ui('.ta-katalog-suche').focus({ preventScroll: true });
+    }
+    // Etappe 5, Punkt 7: Ansagen in der bestehenden Meldungszeile; der Fokus bleibt am Bauteil.
+    function fokusTeil(teilId: string) {
+      wurzel.querySelector<SVGElement>(`.ta-plan [data-teil="${teilId}"]`)?.focus({ preventScroll: true });
+    }
+    // Ein Schritt je Taste; jede Bewegung ist ein Rückgängig-Schritt (über schreiben).
+    function teilVerschieben(teilId: string, [dx, dy]: Punkt) {
+      const e = projekt.entwurf;
+      const t = e?.teile.find(k => k.id === teilId);
+      if (!e || !t) return;
+      teilAuswahl = teilId;
+      const neu: Punkt = [Math.max(50, Math.min(770, t.punkt[0] + dx)), Math.max(65, Math.min(420, t.punkt[1] + dy))];
+      if (neu[0] === t.punkt[0] && neu[1] === t.punkt[1]) { lauftext(`${t.bmk} steht am Rand des Plans.`); return; }
+      schreiben({ ...e, teile: e.teile.map(k => k.id === teilId ? { ...k, punkt: neu } : k) });
+      aktualisieren();
+      const richtung = dx > 0 ? 'nach rechts' : dx < 0 ? 'nach links' : dy > 0 ? 'nach unten' : 'nach oben';
+      lauftext(`${t.bmk} ${richtung} verschoben.`);
+      fokusTeil(teilId);
+    }
+    function teilDrehen(teilId: string) {
+      const e = projekt.entwurf;
+      const t = e?.teile.find(k => k.id === teilId);
+      if (!e || !t) return;
+      teilAuswahl = teilId;
+      schreiben({ ...e, teile: e.teile.map(k => k.id === teilId ? { ...k, drehung: ((k.drehung ?? 0) + 90) % 360 } : k) });
+      aktualisieren();
+      lauftext(`${t.bmk} um 90° gedreht.`);
+      fokusTeil(teilId);
+    }
+    // Etappe 5, Punkt 7: Mitte und Klemmen des gezogenen Teils gegen die aller anderen Teile (Toleranz 4 px).
+    function fuehrungenFuer(id: string): { x: number[]; y: number[] } {
+      const punkte = (t: typeof modell.teile[number]) => [t.punkt, ...t.klemmen.map(nr => modell.pinKoordinaten(t.id + ':' + nr))];
+      const eigene = modell.teile.filter(t => t.id === id).flatMap(punkte);
+      const andere = modell.teile.filter(t => t.id !== id).flatMap(punkte);
+      const x = new Set<number>(), y = new Set<number>();
+      for (const [ex, ey] of eigene) for (const [ax, ay] of andere) {
+        if (Math.abs(ex - ax) <= 4) x.add(ax);
+        if (Math.abs(ey - ay) <= 4) y.add(ay);
+      }
+      return { x: [...x], y: [...y] };
     }
 
     function platzierePalettenTeil(art: string, punkt: Punkt) {
@@ -697,10 +800,7 @@ const Temperaturalarm = (() => {
         const eigen = eigene.find(g => art === 'eigen:' + g.id);
         if (!eigen && !werkstatt.istKatalog(art)) return 'Wähle ein Bauteil aus.';
         const dazu = String(daten.get('relais') ?? '') || null;
-        const belegt = modell.teile.map(t => t.punkt);
-        const punkte = Array.from({ length: 24 }, (_, i): Punkt => [90 + (i % 6) * 120, 90 + Math.floor(i / 6) * 100]);
-        const frei = punkte.find(([x, y]) => !belegt.some(([u, v]) => Math.abs(x - u) < 75 && Math.abs(y - v) < 75));
-        return katalogEinsetzen(String(art), dazu, planPunkt ?? frei ?? [410, 245]);
+        return katalogEinsetzen(String(art), dazu, planPunkt ?? freierPlatz());
       });
       const art = form.querySelector<HTMLSelectElement>('[name="art"]')!;
       if (vorwahl) art.value = vorwahl;
@@ -781,7 +881,8 @@ const Temperaturalarm = (() => {
     let zeichenwerkzeug: Zeichenwerkzeug | null = null;
     let linienStart: Punkt | null = null;
     let knickEinfuegen = false;
-    let ausrichtung: { x?: number; y?: number } = {};
+    // Führungslinien beim Ziehen: die Fluchtlinien aus dem Snap und die der Mitte/Klemmen (Etappe 5, Punkt 7).
+    let ausrichtung: { x?: number; y?: number; fuehrung?: { x: number[]; y: number[] } } = {};
     let zieh: { pointer: number; id: string; teil: boolean; knick: number | null; cx: number; cy: number; basis: Projekt; start: Punkt; bewegt: boolean } | null = null;
     let scrollGeste: { pointer: number; x: number; y: number; bewegt: boolean } | null = null;
 
@@ -1482,6 +1583,7 @@ const Temperaturalarm = (() => {
         ausrichtung = {};
       }
       modell = werkstatt.fuerProjekt(projekt);
+      if (z.knick === null && z.teil) ausrichtung = { ...ausrichtung, fuehrung: fuehrungenFuer(z.id) };
       ziehVorschau(svg);
     }
 
@@ -2350,8 +2452,11 @@ const Temperaturalarm = (() => {
         ${attrs('knick', String(i), 'Knickpunkt ' + (i + 1))}><circle class="ta-pintreffer" r="14"/><rect x="-4" y="-4" width="8" height="8" rx="2"/></g>`).join('');
     }
 
-    const ausrichtungsLinien = () => `${ausrichtung.x === undefined ? '' : `<path d="M${ausrichtung.x} 0V490"/>`}
-      ${ausrichtung.y === undefined ? '' : `<path d="M0 ${ausrichtung.y}H820"/>`}`;
+    // Führungslinien (Klasse ta-fuehrungslinie): Snap-Linien und die Fluchtlinien von Mitte und Klemmen.
+    const ausrichtungsLinien = () => `${ausrichtung.x === undefined ? '' : `<path class="ta-fuehrungslinie" d="M${ausrichtung.x} 0V490"/>`}
+      ${ausrichtung.y === undefined ? '' : `<path class="ta-fuehrungslinie" d="M0 ${ausrichtung.y}H820"/>`}
+      ${(ausrichtung.fuehrung?.x ?? []).map(x => `<path class="ta-fuehrungslinie" d="M${x} 0V490"/>`).join('')}
+      ${(ausrichtung.fuehrung?.y ?? []).map(y => `<path class="ta-fuehrungslinie" d="M0 ${y}H820"/>`).join('')}`;
     // Unterbrechungszeichen: zwei kurze Querstriche quer zur Ader, kurz vor dem offenen Ende.
     function unterbrechung([x, y]: Punkt, [rx, ry]: Punkt): string {
       const laenge = Math.hypot(rx, ry);
@@ -2535,7 +2640,8 @@ const Temperaturalarm = (() => {
         ${text ? `<text x="${klemmenleiste ? 10 : ansicht === 'geraete' ? 0 : 11}" y="${ansicht === 'geraete' && !klemmenleiste ? 20 : 4}" ${ansicht === 'geraete' && !klemmenleiste ? 'text-anchor="middle"' : ''}>${esc(label.split(':').at(-1)!)}</text>` : ''}</g>`;
     }
 
-    function zeichenSvg(t: typeof modell.teile[number]): string {
+    // nurZeichen: nur das Schaltzeichen ohne Plan-Griffe, für die Vorschau in der Palette.
+    function zeichenSvg(t: typeof modell.teile[number], nurZeichen = false): string {
       const [x, y] = t.punkt;
       const st = ergebnis.stellungen[t.id] ?? 0;
       const aktiv = istAn(t.id);
@@ -2591,6 +2697,7 @@ const Temperaturalarm = (() => {
             + (['schalter', 'taster', 'wechsler'].includes(t.eigen.basis) ? `<circle cx="24" cy="-10" r="2" class="${st ? 'ta-eigen-ein' : ''}"/>` : '');
         }
       }
+      if (nurZeichen) return bild;
       if (t.id === 'K2Tk') bild += '<path d="M-13 -14a12 12 0 0 0 0 24 M-27 -2H-8"/>';
       if (t.katalog === 'treppenautomat') {
         const rest = Math.ceil(uhren[t.bmk] ?? 0);
@@ -2740,7 +2847,7 @@ const Temperaturalarm = (() => {
         ${projekt.adern.map(aenderSvg).join('')}
         <g class="ta-kreuzungen">${kreuzungsSvg()}</g>${bearbeiteteKnicke()}
         ${real && !anschlussseite ? [...sichtbar].map(id => gehaeuseSvg(id, bedienungen.get(id), direktBedienbar)).join('') : ''}
-        ${real ? '' : modell.teile.filter(t => sichtbar.has(t.bmk)).map(zeichenSvg).join('')}
+        ${real ? '' : modell.teile.filter(t => sichtbar.has(t.bmk)).map(t => zeichenSvg(t)).join('')}
         ${Object.keys(modell.knoten).map(p => pinSvg(p, false)).join('')}
         ${[...modell.pinTeile].filter(([, t]) => sichtbar.has(t.bmk)).map(([p]) => pinSvg(p, true)).join('')}
         <g class="ta-aderetiketten" aria-hidden="true">${aderEtiketten(zeigenKennzeichen, zeigenNummern)}</g>
@@ -4330,6 +4437,39 @@ const Temperaturalarm = (() => {
       ui(`.ta-neue-ader select[name="${name}"]`).focus({ preventScroll: true });
     });
     ui('.ta-katalog-suche').addEventListener('input', paletteMalen);
+    // Etappe 5, Punkt 6: Pfeile wandern durch die Treffer, Enter fügt ein, Escape leert die Suche.
+    const vorschauWaehlen = (ziel: EventTarget | null) => {
+      const id = (ziel instanceof Element ? ziel.closest<HTMLButtonElement>('button[data-aktion="palette-teil"]') : null)?.dataset.id;
+      if (id && id !== palettenVorschau) { palettenVorschau = id; paletteMalen(); }
+    };
+    ui('.ta-katalog-liste').addEventListener('focusin', e => vorschauWaehlen(e.target));
+    ui('.ta-katalog-liste').addEventListener('pointerover', e => vorschauWaehlen(e.target));
+    ui('.ta-katalog').addEventListener('keydown', e => {
+      const ziel = e.target instanceof Element ? e.target : null;
+      const suche = ziel?.matches('.ta-katalog-suche') ?? false;
+      const knopf = ziel?.closest<HTMLButtonElement>('button[data-aktion="palette-teil"]') ?? null;
+      if (!suche && !knopf) return;
+      e.stopPropagation();
+      const knoepfe = Array.from(ui('.ta-katalog-liste').querySelectorAll<HTMLButtonElement>('button[data-aktion="palette-teil"]'));
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const i = knopf ? knoepfe.indexOf(knopf) : -1;
+        const weiter = e.key === 'ArrowDown' ? i + 1 : i - 1;
+        if (weiter < 0) ui('.ta-katalog-suche').focus({ preventScroll: true });
+        else knoepfe[Math.min(weiter, knoepfe.length - 1)]?.focus();
+      } else if (e.key === 'Enter' && !e.repeat) {
+        e.preventDefault();
+        const id = (knopf ?? knoepfe[0])?.dataset.id;
+        if (id) palettenTeilEinsetzen(id);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        const feld = wurzel.querySelector<HTMLInputElement>('.ta-katalog-suche')!;
+        feld.value = '';
+        palettenVorschau = null;
+        paletteMalen();
+        feld.focus({ preventScroll: true });
+      }
+    });
     ui('.ta-katalog-liste').addEventListener('dragstart', e => {
       const b = (e.target as Element).closest<HTMLButtonElement>('button[data-aktion="palette-teil"]');
       if (!b?.dataset.id || !e.dataTransfer) return;
@@ -4395,6 +4535,31 @@ const Temperaturalarm = (() => {
         hinweis = (messspitze === 'rot' ? 'Rote' : 'Schwarze') + ' Messspitze: Klemme anklicken.';
         aktualisieren(false);
         return;
+      }
+      // Etappe 5, Punkt 7: Bauteil auf dem Plan mit der Tastatur verschieben (Pfeile; Umschalt: fünf Felder) und drehen (R).
+      if (modus !== 'messen' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && bearbeitbar() && ansicht === 'stromlauf'
+        && e.target instanceof Element && e.target.closest('.ta-plan')
+        && !e.target.closest('input, textarea, select, [contenteditable], dialog')) {
+        const teilId = e.target.closest('[data-teil]')?.getAttribute('data-teil') ?? teilAuswahl;
+        const schritt = e.shiftKey ? 100 : 20;
+        const richtung: Record<string, Punkt> = { ArrowLeft: [-schritt, 0], ArrowRight: [schritt, 0], ArrowUp: [0, -schritt], ArrowDown: [0, schritt] };
+        if (teilId && (richtung[e.key] || e.key === 'r' || e.key === 'R')) {
+          e.preventDefault();
+          if (richtung[e.key]) teilVerschieben(teilId, richtung[e.key]!);
+          else teilDrehen(teilId);
+          return;
+        }
+      }
+      // Etappe 5, Punkt 7: Strg+Z nimmt den letzten Schritt des Plans zurück (derselbe Weg wie der Knopf).
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z' && bearbeitbar() && ansicht === 'stromlauf'
+        && !(e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable], dialog'))) {
+        const zurueck = wurzel.querySelector<HTMLButtonElement>('[data-aktion="undo"]');
+        if (zurueck && !zurueck.disabled) {
+          e.preventDefault();
+          e.stopPropagation();
+          zurueck.click();
+          return;
+        }
       }
       if (e.key === 'Escape' && ersterPin && modus === 'verdrahten' && !(e.target as Element).closest('dialog')) {
         ersterPin = zielPin = null; ecken = []; aktualisieren(false); e.preventDefault(); return;

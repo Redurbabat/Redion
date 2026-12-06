@@ -244,6 +244,12 @@
 .ta-katalog-liste b { flex: 0 0 2rem; color: var(--ta-blue); text-align: center; }
 .ta-katalog-liste span { overflow-wrap: anywhere; font-size: .83rem; }
 .ta-katalog-liste p { color: var(--ta-dim); font-size: .84rem; }
+.ta-katalog-vorschau { margin-top: 8px; padding: 8px; border: 1px solid var(--ta-line); border-radius: 8px; background: var(--bg); }
+.ta-katalog-vorschau h3 { margin: 0 0 4px; font-size: .88rem; overflow-wrap: anywhere; }
+.ta-katalog-vorschau p { margin: 4px 0 0; color: var(--ta-dim); font-size: .84rem; overflow-wrap: anywhere; }
+.ta-vorschau-zeichen { display: block; width: 100%; max-width: 160px; height: auto; margin-inline: auto; overflow: visible; }
+.ta-vorschau-zeichen path, .ta-vorschau-zeichen > circle { stroke: var(--text); stroke-width: 1.6; fill: none; }
+.ta-vorschau-zeichen text { fill: var(--text); font-size: 12px; }
 @container ta-labor (min-width: 970px) {
   .ta-arbeit.ta-mit-katalog { grid-template-columns: minmax(174px, .24fr) minmax(0, 1fr); }
   .ta-arbeit.ta-mit-katalog.ta-mit-inspektor { grid-template-columns: minmax(174px, .24fr) minmax(0, 1fr) minmax(206px, .29fr); }
@@ -599,6 +605,7 @@
 .ta-verbindungspunkt { fill: var(--text); pointer-events: none; }
 .ta-ausrichtung, .ta-kreuzung { pointer-events: none; }
 .ta-ausrichtung path { fill: none; stroke: var(--ta-blue); stroke-width: 1; stroke-dasharray: 3 4; }
+.ta-fuehrungslinie { fill: none; stroke: var(--ta-blue); stroke-width: 1; stroke-dasharray: 3 4; }
 .ta-kreuzungsabstand { fill: none; stroke: var(--bg); stroke-width: 7; }
 .ta-kreuzung .ta-aderlinie { fill: none; }
 .ta-tueroeffnung { fill: none; stroke: var(--bg); stroke-width: 8; }
