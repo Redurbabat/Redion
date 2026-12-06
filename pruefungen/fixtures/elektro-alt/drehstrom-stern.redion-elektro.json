@@ -1,0 +1,364 @@
+{
+  "format": "redion-elektro-uebung",
+  "version": 1,
+  "projekt": {
+    "id": "drehstrom-stern",
+    "aufgabe": "eigen",
+    "art": "fertig",
+    "adern": [
+      {
+        "id": "a1",
+        "von": "G1:L1",
+        "nach": "M1:U1",
+        "ziel": "M1:U1",
+        "wegpunkte": [
+          [
+            291,
+            175
+          ],
+          [
+            285,
+            175
+          ]
+        ]
+      },
+      {
+        "id": "a2",
+        "von": "G1:L2",
+        "nach": "M1:V1",
+        "ziel": "M1:V1",
+        "wegpunkte": [
+          [
+            318,
+            194
+          ],
+          [
+            330,
+            194
+          ]
+        ]
+      },
+      {
+        "id": "a3",
+        "von": "G1:L3",
+        "nach": "M1:W1",
+        "ziel": "M1:W1",
+        "wegpunkte": [
+          [
+            345,
+            215
+          ],
+          [
+            375,
+            215
+          ]
+        ]
+      },
+      {
+        "id": "a4",
+        "von": "G1:PE",
+        "nach": "M1:PE",
+        "ziel": "M1:PE",
+        "wegpunkte": [
+          [
+            399,
+            160
+          ],
+          [
+            455,
+            160
+          ],
+          [
+            455,
+            405
+          ],
+          [
+            285,
+            405
+          ]
+        ]
+      },
+      {
+        "id": "a5",
+        "von": "M1:W2",
+        "nach": "M1:U2",
+        "ziel": "M1:U2"
+      },
+      {
+        "id": "a6",
+        "von": "M1:U2",
+        "nach": "M1:V2",
+        "ziel": "M1:V2"
+      }
+    ],
+    "orte": {
+      "G1": [
+        345,
+        105
+      ],
+      "M1": [
+        345,
+        313
+      ]
+    },
+    "kabel": [],
+    "entwurf": {
+      "name": "Drehstrommotor in Stern",
+      "teile": [
+        {
+          "id": "G1",
+          "bmk": "G1",
+          "zeichen": "drehstromquelle",
+          "klemmen": [
+            "L1",
+            "L2",
+            "L3",
+            "N",
+            "PE"
+          ],
+          "punkt": [
+            345,
+            105
+          ],
+          "werte": {
+            "U": 230
+          },
+          "katalog": "drehstromquelle"
+        },
+        {
+          "id": "M1",
+          "bmk": "M1",
+          "zeichen": "motor-klemmenbrett",
+          "klemmen": [
+            "U1",
+            "V1",
+            "W1",
+            "W2",
+            "U2",
+            "V2",
+            "PE"
+          ],
+          "punkt": [
+            345,
+            313
+          ],
+          "katalog": "motorbrett"
+        }
+      ],
+      "namen": {
+        "G1": "Drehstromquelle 3 × 400/230 V",
+        "M1": "Motorenklemmenbrett"
+      },
+      "knoten": {},
+      "front": {
+        "G1": [
+          345,
+          105
+        ],
+        "M1": [
+          345,
+          313
+        ]
+      },
+      "raeume": [
+        "Technikraum",
+        "Arbeitsraum"
+      ],
+      "plan": {
+        "marken": []
+      },
+      "auftrag": {
+        "text": "Verbinde W2, U2 und V2. Miss danach die Spannung an einer Wicklung.",
+        "muster": [
+          {
+            "id": "a1",
+            "von": "G1:L1",
+            "nach": "M1:U1",
+            "ziel": "M1:U1",
+            "wegpunkte": [
+              [
+                291,
+                175
+              ],
+              [
+                285,
+                175
+              ]
+            ]
+          },
+          {
+            "id": "a2",
+            "von": "G1:L2",
+            "nach": "M1:V1",
+            "ziel": "M1:V1",
+            "wegpunkte": [
+              [
+                318,
+                194
+              ],
+              [
+                330,
+                194
+              ]
+            ]
+          },
+          {
+            "id": "a3",
+            "von": "G1:L3",
+            "nach": "M1:W1",
+            "ziel": "M1:W1",
+            "wegpunkte": [
+              [
+                345,
+                215
+              ],
+              [
+                375,
+                215
+              ]
+            ]
+          },
+          {
+            "id": "a4",
+            "von": "G1:PE",
+            "nach": "M1:PE",
+            "ziel": "M1:PE",
+            "wegpunkte": [
+              [
+                399,
+                160
+              ],
+              [
+                455,
+                160
+              ],
+              [
+                455,
+                405
+              ],
+              [
+                285,
+                405
+              ]
+            ]
+          },
+          {
+            "id": "a5",
+            "von": "M1:W2",
+            "nach": "M1:U2",
+            "ziel": "M1:U2"
+          },
+          {
+            "id": "a6",
+            "von": "M1:U2",
+            "nach": "M1:V2",
+            "ziel": "M1:V2"
+          }
+        ],
+        "start": [
+          {
+            "id": "a1",
+            "von": "G1:L1",
+            "nach": "M1:U1",
+            "ziel": "M1:U1",
+            "wegpunkte": [
+              [
+                291,
+                175
+              ],
+              [
+                285,
+                175
+              ]
+            ]
+          },
+          {
+            "id": "a2",
+            "von": "G1:L2",
+            "nach": "M1:V1",
+            "ziel": "M1:V1",
+            "wegpunkte": [
+              [
+                318,
+                194
+              ],
+              [
+                330,
+                194
+              ]
+            ]
+          },
+          {
+            "id": "a3",
+            "von": "G1:L3",
+            "nach": "M1:W1",
+            "ziel": "M1:W1",
+            "wegpunkte": [
+              [
+                345,
+                215
+              ],
+              [
+                375,
+                215
+              ]
+            ]
+          },
+          {
+            "id": "a4",
+            "von": "G1:PE",
+            "nach": "M1:PE",
+            "ziel": "M1:PE",
+            "wegpunkte": [
+              [
+                399,
+                160
+              ],
+              [
+                455,
+                160
+              ],
+              [
+                455,
+                405
+              ],
+              [
+                285,
+                405
+              ]
+            ]
+          }
+        ],
+        "prueffaelle": [
+          {
+            "name": "Drei Wicklungen bestromt",
+            "signal": "M1",
+            "aktiv": true,
+            "temperatur": 20,
+            "sekunden": 0,
+            "stellungen": {},
+            "bruecken": "Stern"
+          }
+        ],
+        "fehlersuche": {
+          "ader": "a2",
+          "text": "Der Motor erhält nicht alle drei Aussenleiter. Finde die Unterbrechung.",
+          "schritte": [
+            {
+              "art": "messen",
+              "von": "G1:L1",
+              "nach": "G1:L2",
+              "hinweis": "Prüfe die Versorgung zwischen L1 und L2."
+            },
+            {
+              "art": "durchgang",
+              "von": "G1:L2",
+              "nach": "M1:V1",
+              "hinweis": "Schalte die Versorgung aus und prüfe den Weg von L2 zur Motorklemme V1."
+            }
+          ]
+        }
+      }
+    }
+  }
+}
