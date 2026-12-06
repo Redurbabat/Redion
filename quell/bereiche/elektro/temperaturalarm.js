@@ -73,6 +73,8 @@ const Temperaturalarm = (() => {
         let lernvorschau = null;
         let lernBauteil = null;
         let lernMarkierung = null;
+        let hinweisZiele = new Set();
+        let warumAuswahl = null;
         let sichtWiederherstellen = null;
         let temperatur = 20;
         let stellungen = {};
@@ -114,6 +116,9 @@ const Temperaturalarm = (() => {
         let ersterPin = null;
         let zweiterPin = null;
         let messspitze = null;
+        let stromzange = false;
+        let zangenAder = null;
+        let zangenVerlauf = [];
         let messprotokollOffen = false;
         let platzieren = false;
         let weg = null;
@@ -174,6 +179,35 @@ const Temperaturalarm = (() => {
                 return;
             geraetKlick(t.bmk);
             teilAuswahl = t.id;
+        };
+        const zeigeStelle = (ziele, text) => {
+            const pins = ziele.filter(id => modell.istPin(id));
+            const adern = projekt.adern.filter(a => ziele.includes(a.id));
+            const bauteile = ziele.filter(id => !modell.istPin(id) && modell.teile.some(t => t.bmk === id));
+            if (!pins.length && !adern.length && !bauteile.length)
+                return;
+            if (!istGrafik() && ansicht !== 'verdrahtung')
+                perspektive('stromlauf');
+            hinweisZiele = new Set([...pins, ...adern.map(a => a.id), ...bauteile]);
+            const ersteAder = adern[0];
+            lernMarkierung = pins[0] ?? null;
+            if (ersteAder) {
+                markiert = ersteAder.id;
+                ersterPin = zweiterPin = null;
+            }
+            const ziel = pins[0] ?? ersteAder?.von;
+            if (ziel)
+                auswahl = modell.pinTeile.get(ziel)?.bmk ?? auswahl;
+            else if (bauteile[0]) {
+                auswahl = bauteile[0];
+                teilAuswahl = modell.teile.find(t => t.bmk === bauteile[0])?.id ?? null;
+            }
+            hinweis = text;
+            aktualisieren(false);
+            const erstes = ziele.find(id => hinweisZiele.has(id));
+            const el = erstes ? wurzel.querySelector(`.ta-bild [data-aktion][data-id="${erstes}"]`) : null;
+            el?.scrollIntoView({ block: 'center', inline: 'center' });
+            el?.focus({ preventScroll: true });
         };
         const geraetAktiv = (id) => {
             const teil = modell.teile.find(t => t.bmk === id);
@@ -321,6 +355,7 @@ const Temperaturalarm = (() => {
             <div class="ta-gruppenleiste"></div>
           </div>
           <div class="ta-messgeraet" role="group" aria-label="Virtuelles Multimeter" hidden></div>
+          <div class="ta-messanzeige" aria-live="polite" hidden></div>
           <section class="ta-messverlauf" aria-label="Messprotokoll" hidden></section>
           <div class="ta-planbereich">
             <div class="ta-planstatus" hidden>
@@ -1791,12 +1826,33 @@ const Temperaturalarm = (() => {
           <label>Hinweis für Lernende <input name="hinweis-${i}" maxlength="150" value="${esc(s?.hinweis ?? '')}"></label>
           <button type="button" data-messung-entfernen>Messschritt entfernen</button>
         </fieldset>`;
+            const artAktiv = alt?.art ?? 'unterbrochen';
+            const adernOptionen = (aktiv) => adern.map(a => `<option value="${a.id}" ${a.id === aktiv ? 'selected' : ''}>${esc(aderName(a))}</option>`).join('');
+            const kontaktOptionen = (aktiv) => werkstatt.kontaktPins(projekt).map(pin => `<option value="${esc(pin)}" ${pin === aktiv ? 'selected' : ''}>${esc(modell.pinNamen(pin))}</option>`).join('');
             const form = dialog('Fehlersuche bearbeiten', `
         <label>Aufgabenstellung <textarea name="text" rows="3" maxlength="1000">${esc(alt?.text ?? '')}</textarea></label>
-        <label>Unterbrochene Ader <select name="ader">${adern.map(a => `<option value="${a.id}" ${a.id === alt?.ader ? 'selected' : ''}>${esc(aderName(a))}</option>`).join('')}</select></label>
+        <label>Fehlerart <select name="art">
+          <option value="unterbrochen" ${artAktiv === 'unterbrochen' ? 'selected' : ''}>Unterbrochene Ader</option>
+          <option value="vertauscht" ${artAktiv === 'vertauscht' ? 'selected' : ''}>Vertauschte Klemmen</option>
+          <option value="kontakt" ${artAktiv === 'kontakt' ? 'selected' : ''}>Defekter Kontakt</option></select></label>
+        <label data-fehler-feld="unterbrochen vertauscht">Betroffene Ader <select name="ader">${adernOptionen(alt?.ader)}</select></label>
+        <label data-fehler-feld="vertauscht">Zweite vertauschte Ader <select name="tausch">${adernOptionen(alt?.tausch?.[1])}</select></label>
+        <label data-fehler-feld="kontakt">Kontakt, der nie schliesst <select name="kontakt">${kontaktOptionen(alt?.kontakt)}</select></label>
+        <label data-fehler-feld="kontakt">Ader am Kontakt <select name="kontakt-ader">${adernOptionen(alt?.ader)}</select></label>
         <div data-messfolge-liste>${(alt?.schritte ?? [undefined]).map((s, i) => block(i, s)).join('')}</div>
         <button type="button" data-messung-neu>Messschritt hinzufügen</button>`, 'Fehlersuche speichern', daten => {
-                const adr = String(daten.get('ader') ?? '');
+                const art = String(daten.get('art') ?? 'unterbrochen');
+                if (art !== 'unterbrochen' && art !== 'vertauscht' && art !== 'kontakt')
+                    return 'Wähle eine Fehlerart.';
+                const adr = String(daten.get(art === 'kontakt' ? 'kontakt-ader' : 'ader') ?? '');
+                const zweite = String(daten.get('tausch') ?? '');
+                const kontakt = String(daten.get('kontakt') ?? '');
+                if (art === 'kontakt' && !projekt.adern.some(a => a.id === adr && (a.von === kontakt || a.nach === kontakt)))
+                    return 'Wähle die Ader, die an diesem Kontakt liegt.';
+                if (art === 'vertauscht' && (!zweite || zweite === adr))
+                    return 'Wähle zwei verschiedene Adern für die Vertauschung.';
+                if (art === 'kontakt' && !kontakt)
+                    return 'Wähle den Kontakt, der nie schliesst.';
                 const schritte = [...form.querySelectorAll('[data-messfolge]')].map(feld => {
                     const i = feld.dataset.messfolge;
                     return {
@@ -1808,11 +1864,20 @@ const Temperaturalarm = (() => {
                 if (!schritte.length || schritte.some(s => s.von === s.nach))
                     return 'Lege mindestens einen Messschritt mit zwei verschiedenen Klemmen an.';
                 schreiben({ ...e, auftrag: { ...(e.auftrag ?? { text: '' }), fehlersuche: {
-                            ader: adr, schritte, text: String(daten.get('text') ?? '').trim(), adern: structuredClone(projekt.adern)
+                            ader: adr, schritte, text: String(daten.get('text') ?? '').trim(), adern: structuredClone(projekt.adern),
+                            art,
+                            ...(art === 'vertauscht' ? { tausch: [adr, zweite] } : {}),
+                            ...(art === 'kontakt' ? { kontakt } : {})
                         } } });
                 hinweis = 'Fehlersuche gespeichert. Öffne eine Lernkopie, um sie durchzuspielen.';
                 return undefined;
             });
+            const artFeld = form.querySelector('select[name="art"]');
+            const artFelderZeigen = () => form.querySelectorAll('[data-fehler-feld]').forEach(feld => {
+                feld.hidden = !feld.dataset.fehlerFeld.split(' ').includes(artFeld.value);
+            });
+            artFeld.addEventListener('change', artFelderZeigen);
+            artFelderZeigen();
             const liste = form.querySelector('[data-messfolge-liste]');
             const neu = form.querySelector('[data-messung-neu]');
             let n = alt?.schritte.length ?? 1;
@@ -1857,13 +1922,20 @@ const Temperaturalarm = (() => {
             const e = projekt.entwurf, fall = werkstatt.fehlerAktiv(projekt);
             if (!e?.diagnoseStand || !fall || e.diagnoseStand.messungen.length !== fall.schritte.length)
                 return;
+            const art = fall.art ?? 'unterbrochen';
+            const frage = art === 'kontakt' ? 'Welcher Kontakt schliesst nie?'
+                : art === 'vertauscht' ? 'Welche Ader ist vertauscht?' : 'Welche Ader ist unterbrochen?';
+            const optionen = art === 'kontakt'
+                ? werkstatt.kontaktPins(projekt).map(pin => `<option value="${esc(pin)}" ${pin === e.diagnoseStand?.vermutung ? 'selected' : ''}>${esc(modell.pinNamen(pin))}</option>`)
+                : projekt.adern.filter(a => a.nach).map(a => `<option value="${a.id}" ${a.id === e.diagnoseStand?.vermutung ? 'selected' : ''}>${esc(aderName(a))}</option>`);
             dialog('Diagnose abgeben', `
-        <label>Welche Ader ist unterbrochen? <select name="ader">${projekt.adern.filter(a => a.nach).map(a => `<option value="${a.id}" ${a.id === e.diagnoseStand?.vermutung ? 'selected' : ''}>${esc(aderName(a))}</option>`).join('')}</select></label>
+        <label>${frage} <select name="ader">${optionen.join('')}</select></label>
       `, 'Diagnose prüfen', daten => {
                 const vermutung = String(daten.get('ader') ?? '');
                 schreiben({ ...e, diagnoseStand: { ...e.diagnoseStand, vermutung } });
-                hinweis = vermutung === fall.ader ? 'Die Diagnose stimmt. Das Messprotokoll bleibt in der Lernkopie.'
-                    : 'Diese Ader ist nicht unterbrochen. Vergleiche deine Messungen und prüfe erneut.';
+                hinweis = werkstatt.fehlerStellen(fall).includes(vermutung) ? 'Die Diagnose stimmt. Das Messprotokoll bleibt in der Lernkopie.'
+                    : art === 'unterbrochen' ? 'Diese Ader ist nicht unterbrochen. Vergleiche deine Messungen und prüfe erneut.'
+                        : 'Das ist nicht die Fehlerstelle. Vergleiche deine Messungen und prüfe erneut.';
             });
         }
         function diagnoseLeiste() {
@@ -2163,6 +2235,9 @@ const Temperaturalarm = (() => {
             zeitBasis = performance.now();
             zeitVersatz = 0;
             messspitze = null;
+            stromzange = false;
+            zangenAder = null;
+            zangenVerlauf = [];
             messprotokollOffen = false;
             leiterFilter = null;
             zuletztMerken(p);
@@ -2408,6 +2483,15 @@ const Temperaturalarm = (() => {
             };
             return `<path class="ta-unterbrechung" d="${strich(-2.2)}${strich(2.2)}"/>`;
         }
+        function messspitzeSvg(farbe, name) {
+            const rot = farbe === 'rot';
+            return `<g class="ta-messspitze ta-messspitze-${farbe}" pointer-events="none"><title>${rot ? 'Rote' : 'Schwarze'} Messspitze an ${esc(name)}</title><path class="ta-messleitung" d="M8 -9 Q16 -22 28 -30"/><path class="ta-messspitze-stift" d="M1 -1l7-8"/><text class="ta-messspitze-zeichen" x="30" y="-34" text-anchor="middle">${rot ? '+' : 'COM'}</text></g>`;
+        }
+        function zangeSvg(a) {
+            const [x, y] = modell.pinKoordinaten(a.von);
+            const [u, v] = a.nach ? modell.pinKoordinaten(a.nach) : [x, y];
+            return `<g class="ta-stromzange" transform="translate(${Math.round((x + u) / 2)} ${Math.round((y + v) / 2)})" pointer-events="none" aria-hidden="true"><circle r="10"/><path d="M-5 -3h10M-5 3h10"/></g>`;
+        }
         function aenderSvg(a) {
             const strom = stroeme.get(a.id);
             const aktiv = (strom ?? 0) > 0;
@@ -2417,13 +2501,13 @@ const Temperaturalarm = (() => {
             const abgeblendet = fokusAdern.size > 0 && !fokusAdern.has(a.id);
             const zeichen = leiterVon(a);
             const gruppiert = aderGruppe.has(a.id);
-            return `<g class="ta-ader${aktiv ? ' aktiv' : ''}${potential ? ' potential' : ''}${!a.nach ? ' lose' : ''}${a.bruecke ? ' ta-bruecke' : ''}${markiert === a.id ? ' markiert' : ''}${gruppiert ? ' gruppiert' : ''}${fehler ? ' fehler' : ''}${abgeblendet ? ' abgeblendet' : ''}"
+            return `<g class="ta-ader${aktiv ? ' aktiv' : ''}${potential ? ' potential' : ''}${!a.nach ? ' lose' : ''}${a.bruecke ? ' ta-bruecke' : ''}${markiert === a.id ? ' markiert' : ''}${gruppiert ? ' gruppiert' : ''}${fehler ? ' fehler' : ''}${hinweisZiele.has(a.id) ? ' ta-hinweisziel' : ''}${abgeblendet ? ' abgeblendet' : ''}"
         ${attrs('ader', a.id, 'Ader ' + a.id.slice(1) + (zeichen ? ' · ' + zeichen : '') + ' · ' + modell.pinNamen(a.von) + (a.nach ? ' zu ' + modell.pinNamen(a.nach) : ' · lose') + (a.farbe ? ' · ' + a.farbe : '') + (aktiv ? ' · Strom fliesst' : '') + (gruppiert ? ' · in der Mehrfachauswahl' : ''), markiert === a.id)}>
         <title>${esc(modell.pinNamen(a.von))} → ${a.nach ? esc(modell.pinNamen(a.nach)) : 'Offen'} · ${wert(strom, 'A')}${zeichen ? ' · ' + zeichen : ''}${potential ? ' · Spannung zum Bezugspunkt' : ''}</title>
         <path class="ta-adertreffer" d="${d}"/>${markiert === a.id || gruppiert ? `<path class="ta-aderauswahl" d="${d}"/>` : ''}
         ${potential ? `<path class="ta-potentialsaum" d="${d}"/>` : ''}
         ${farbigeAder(a, d)}<path class="ta-aderlinie" d="${d}"/>
-        ${spitze ? `<circle class="ta-loses-ende" cx="${spitze[0]}" cy="${spitze[1]}" r="3"/>${richtung ? unterbrechung(spitze, richtung) : ''}` : ''}${aktiv ? `<path class="ta-fluss ta-fluss-kontur" d="${d}"/><path class="ta-fluss" d="${d}"/>` : ''}</g>`;
+        ${spitze ? `<circle class="ta-loses-ende" cx="${spitze[0]}" cy="${spitze[1]}" r="3"/>${richtung ? unterbrechung(spitze, richtung) : ''}` : ''}${aktiv ? `<path class="ta-fluss ta-fluss-kontur" d="${d}"/><path class="ta-fluss" d="${d}"/>` : ''}${stromzange && modus === 'messen' && zangenAder === a.id ? zangeSvg(a) : ''}</g>`;
         }
         function kabelBezeichnungen() {
             const namen = new Map();
@@ -2557,11 +2641,11 @@ const Temperaturalarm = (() => {
             const messspitze = modus === 'verdrahten' ? '' : ersterPin === pin ? ' ta-rot' : zweiterPin === pin ? ' ta-schwarz' : '';
             const a = gespeicherteAder();
             const aderEnde = a && (a.von === pin || a.nach === pin);
-            return `<g class="ta-pin${gewaehlterPin ? ' markiert' : ''}${offen === pin || lernMarkierung === pin ? ' fehler' : ''}${anschlussMoeglich(pin) ? ' ta-anschlussziel' : ''}${aderEnde ? ' ta-aderende' : ''}${messspitze}"
+            return `<g class="ta-pin${gewaehlterPin ? ' markiert' : ''}${offen === pin || lernMarkierung === pin ? ' fehler' : ''}${hinweisZiele.has(pin) ? ' ta-hinweisziel' : ''}${anschlussMoeglich(pin) ? ' ta-anschlussziel' : ''}${aderEnde ? ' ta-aderende' : ''}${messspitze}"
         transform="translate(${x} ${y})" ${attrs('pin', pin, label, gewaehlterPin)}>
         <title>${esc(label)}</title><circle class="ta-pintreffer" r="15"/><circle class="ta-klemme" r="${text ? 5 : 4}"/>${verbindungspunkt(pin, text) ? '<circle class="ta-verbindungspunkt" r="3.5"/>' : ''}
         ${ansicht === 'geraete' && anschlussseite && text ? `<path class="ta-klemmschlitz" d="M-3 2l6-4"/>${projekt.adern.filter(w => w.nach && (w.von === pin || w.nach === pin)).slice(0, 2).map((w, i) => `<g pointer-events="none" transform="translate(${i * 5 - 2} -5)"><rect x="-2" y="-7" width="4" height="7" fill="#b5bbc0"/><rect x="-2" y="-13" width="4" height="7" fill="${w.farbe ? werkstatt.aderfarben[w.farbe] : '#737d83'}"/></g>`).join('')}` : ''}
-        ${messspitze ? `<g class="ta-spitzenkopf" pointer-events="none"><path d="M1 -1l6-7" stroke="#aeb7bd"/><path d="M7 -8l8-9" stroke="${ersterPin === pin ? '#d84245' : '#32363b'}" stroke-width="5"/></g>` : ''}
+        ${messspitze ? messspitzeSvg(ersterPin === pin ? 'rot' : 'schwarz', label) : ''}
         ${text ? `<text x="${klemmenleiste ? 10 : ansicht === 'geraete' ? 0 : 11}" y="${ansicht === 'geraete' && !klemmenleiste ? 20 : 4}" ${ansicht === 'geraete' && !klemmenleiste ? 'text-anchor="middle"' : ''}>${esc(label.split(':').at(-1))}</text>` : ''}</g>`;
         }
         function zeichenSvg(t) {
@@ -3058,6 +3142,11 @@ const Temperaturalarm = (() => {
                 return wert(modell.spannung(projekt, ergebnis, ersterPin, zweiterPin), 'V');
             return modell.durchgang(projekt, ergebnis, ersterPin, zweiterPin) ? 'Durchgang' : 'Unterbrochen';
         }
+        function schaltzustand() {
+            const bedient = modell.bedienung.filter(b => !!stellungen[b.id]).map(b => b.id + ' gedrückt');
+            const relais = Object.entries(ergebnis.spulen).filter(([, an]) => an).map(([id]) => id + ' angezogen');
+            return [...bedient, ...relais].join(', ').slice(0, 120) || 'alles in Ruhe';
+        }
         function protokollEintraege() {
             const schritte = werkstatt.fehlerAktiv(projekt)?.schritte ?? [];
             const diagnose = projekt.entwurf?.diagnoseStand?.messungen.map((wert, i) => ({
@@ -3065,27 +3154,80 @@ const Temperaturalarm = (() => {
             })) ?? [];
             return [...(projekt.messungen ?? []), ...diagnose];
         }
+        function zangeAnlegen(ader) {
+            if (!versorgt) {
+                hinweis = 'Schalte die Versorgung ein, um Strom zu messen.';
+                return;
+            }
+            const eintrag = { ader: ader.id, leiter: leiterVon(ader), strom: stroeme.get(ader.id) ?? null };
+            zangenAder = ader.id;
+            zangenVerlauf = [...zangenVerlauf.filter(z => z.ader !== ader.id), eintrag].slice(-5);
+            hinweis = `${eintrag.leiter ?? 'Ader ' + ader.id.slice(1)}: ${wert(eintrag.strom, 'A')}`;
+        }
+        function messanzeigeInhalt() {
+            const zange = modus === 'messen' && stromzange;
+            if (zange && !versorgt)
+                return '<p class="ta-anzeige-wert">Schalte die Versorgung ein, um Strom zu messen.</p>';
+            const gewaehlt = zangenVerlauf.find(z => z.ader === zangenAder);
+            const ergebnis = messErgebnis();
+            const hauptwert = zange
+                ? (gewaehlt ? `${gewaehlt.leiter ?? 'Ader ' + gewaehlt.ader.slice(1)}: ${wert(gewaehlt.strom, 'A')}` : 'Ader mit der Stromzange anklicken')
+                : ergebnis === 'Unterbrochen' ? 'OL · Unterbrochen' : (ergebnis || 'Spitzen setzen');
+            const spitzen = `rot: ${ersterPin ? esc(modell.pinNamen(ersterPin)) : '—'} · schwarz: ${zweiterPin ? esc(modell.pinNamen(zweiterPin)) : '—'}`;
+            const tabelle = zange && zangenVerlauf.length ? `<table class="ta-zangen"><caption>Gemessene Leiter</caption>
+        <thead><tr><th scope="col">Leiter</th><th scope="col">Ader</th><th scope="col">Strom</th></tr></thead>
+        <tbody>${zangenVerlauf.map(z => `<tr><td>${esc(z.leiter ?? '—')}</td><td>${esc(z.ader.slice(1))}</td><td>${esc(wert(z.strom, 'A'))}</td></tr>`).join('')}</tbody>
+        </table>${aktion('zangen-leeren', 'Vergleich leeren')}` : '';
+            return `<p class="ta-anzeige-wert">${esc(hauptwert)}</p><p class="ta-anzeige-spitzen">${spitzen}</p>${tabelle}`;
+        }
         function multimeterMalen(aktiv) {
             const geraet = ui('.ta-messgeraet');
             const verlauf = ui('.ta-messverlauf');
+            const anzeige = ui('.ta-messanzeige');
             geraet.hidden = !aktiv;
             verlauf.hidden = !aktiv || !messprotokollOffen;
+            anzeige.hidden = !aktiv;
+            if (aktiv) {
+                const inhalt = messanzeigeInhalt();
+                if (anzeige.innerHTML !== inhalt)
+                    anzeige.innerHTML = inhalt;
+            }
             if (!aktiv)
                 return;
             const messbar = !!ersterPin && !!zweiterPin && ersterPin !== zweiterPin && !(modus === 'durchgang' && versorgt);
+            const zangenKnopf = modus === 'messen' ? aktion('stromzange', 'Stromzange', '', `aria-pressed="${stromzange}"`) : '';
             const bild = `${aktion('messspitze', 'Rot', 'rot', `aria-label="Rote Messspitze setzen" aria-pressed="${messspitze === 'rot'}"`)}
         ${aktion('messspitze', 'Schwarz', 'schwarz', `aria-label="Schwarze Messspitze setzen" aria-pressed="${messspitze === 'schwarz'}"`)}
-        ${aktion('messung-merken', 'Messwert speichern', '', messbar ? '' : 'disabled')}
+        ${zangenKnopf}
+        ${aktion('messung-merken', 'Messwert übernehmen', '', messbar ? '' : 'disabled')}
         ${aktion('messverlauf', 'Messprotokoll', '', `aria-expanded="${messprotokollOffen}"`)}`;
             if (geraet.innerHTML !== bild)
                 geraet.innerHTML = bild;
             if (!messprotokollOffen)
                 return;
             const liste = protokollEintraege();
+            const eigene = projekt.messungen?.length ?? 0;
             const name = (pin) => modell.istPin(pin) ? modell.pinNamen(pin) : pin;
-            const inhalt = `<h2>Messprotokoll</h2>${liste.length ? `<ol>${liste.map((m, i) => '<li>' + aktion('messung-zeigen', esc(name(m.von) + ' ↔ ' + name(m.nach) + ' · ' +
-                (typeof m.wert === 'boolean' ? (m.wert ? 'Durchgang' : 'Unterbrochen') : wert(m.wert, 'V'))), String(i), modell.istPin(m.von) && modell.istPin(m.nach) ? '' : 'disabled') + '</li>').join('')}</ol>`
-                : '<p>Speichere eine Messung, um sie hier wiederzufinden.</p>'}`;
+            const zeilen = liste.map((m, i) => {
+                const nr = i + 1;
+                const wertText = typeof m.wert === 'boolean' ? (m.wert ? 'Durchgang' : 'Unterbrochen') : wert(m.wert, 'V');
+                const zeit = m.zeit ? new Date(m.zeit).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }) : '';
+                const zustand = [m.zustand ?? '', zeit].filter(Boolean).join(' · ') || '–';
+                const aktionZelle = i < eigene
+                    ? aktion('messung-entfernen', 'Entfernen', String(i), `aria-label="Messung ${nr} entfernen"`)
+                    : '<span>Teil der Diagnose</span>';
+                return `<tr><th scope="row">${nr}</th>
+          <td>${aktion('messung-zeigen', esc(name(m.von) + ' ↔ ' + name(m.nach)), String(i), modell.istPin(m.von) && modell.istPin(m.nach) ? '' : 'disabled')}</td>
+          <td>${m.art === 'durchgang' ? 'Durchgang' : 'Spannung'}</td>
+          <td>${esc(wertText)}</td><td>${esc(zustand)}</td><td>${aktionZelle}</td></tr>`;
+            }).join('');
+            const inhalt = `<h2>Messprotokoll</h2>${liste.length ? `<table class="ta-messtabelle">
+        <caption>Gespeicherte Messwerte</caption>
+        <thead><tr><th scope="col">Nr.</th><th scope="col">Messstelle</th><th scope="col">Art</th>
+          <th scope="col">Wert</th><th scope="col">Schaltzustand</th><th scope="col">Aktion</th></tr></thead>
+        <tbody>${zeilen}</tbody></table>`
+                : '<p>Übernimm einen Messwert, um ihn hier wiederzufinden.</p>'}
+        <div class="ta-reihe">${aktion('messung-leeren', 'Protokoll leeren', '', eigene ? '' : 'disabled')}</div>`;
             if (verlauf.innerHTML !== inhalt)
                 verlauf.innerHTML = inhalt;
         }
@@ -3144,6 +3286,18 @@ const Temperaturalarm = (() => {
         <option value="">Kein Kabel</option>
         ${projekt.kabel.map((k, i) => `<option value="${i}"${i === aktuell ? ' selected' : ''}>${esc(kabelName(k, i))} · ${esc(k.von)} → ${esc(k.nach)}</option>`).join('')}
       </select></label>`;
+        }
+        function warumBlock() {
+            if (!auswahl || gespeicherteAder() || werkstatt.fehlerAktiv(projekt) || !verbraucherBmk(auswahl) || geraetAktiv(auswahl))
+                return '';
+            if (warumAuswahl !== auswahl)
+                return aktion('warum', 'Warum läuft ' + auswahl + ' nicht?', auswahl);
+            const ausgeloest = Object.keys(schutz).filter(id => schutz[id]);
+            const befund = modell.warumOhne(projekt, ergebnis, auswahl, ausgeloest);
+            if (!befund)
+                return '<h2>Warum läuft ' + esc(auswahl) + ' nicht?</h2><p>Keine Unterbrechung gefunden.</p>';
+            return `<h2>Warum läuft ${esc(auswahl)} nicht?</h2><p class="ta-befund">${esc(befund.satz)}</p>
+        ${aktion('warum-zeigen', 'Zeigen', befund.ziele.join(','))}`;
         }
         function inspektor() {
             const a = gespeicherteAder();
@@ -3223,7 +3377,7 @@ const Temperaturalarm = (() => {
           ${kontaktspiegel.map(k => aktion('kontakt-sprung', esc(modell.pinNamen(k.von) + ' ↔ ' + modell.pinNamen(k.nach) + (k.zu ? ' · geschlossen' : ' · offen')), modell.pinTeile.get(k.von).id)).join('')}</div>` : ''}
         ${bemerkung ? `<small>${bemerkung}</small>` : ''}
         ${t && !a && !messen && werteAnzeige(teilWerte(t)) ? `<p class="ta-geraetewerte">${esc(werteAnzeige(teilWerte(t)))}</p>` : ''}
-        ${klemmeInfo}${teilAktionen}${abzweigAktion}
+        ${klemmeInfo}${teilAktionen}${abzweigAktion}${warumBlock()}
         ${fehlersuche && !messen && !a ? `<h2>Fehlersuche am Bauteil</h2>
           <p>${!versorgt ? 'Versorgung ist ausgeschaltet.' : fehlersuche.versorgt ? 'Strom fliesst durch das Bauteil.'
                 : fehlersuche.offen ? 'Eine lose Ader liegt am Anschlussweg dieses Bauteils.'
@@ -3239,8 +3393,16 @@ const Temperaturalarm = (() => {
             ${aktion('kabel-name', 'Kabel benennen', String(i), `aria-label="Kabel benennen: ${esc(kabelName(k, i))}"`)}
             ${aktion('kabel-adern', 'Adern zuordnen', String(i), `aria-label="Adern dem Kabelweg ${k.von} bis ${k.nach} zuordnen"`)}
             ${aktion('kabel-typ', 'Kabeltyp', String(i), `aria-label="Kabeltyp von ${k.von} bis ${k.nach}"`)}${aktion('kabel-loeschen', 'Entfernen', String(i), `aria-label="Kabelweg ${k.von} bis ${k.nach} entfernen"`)}</li>`).join('')}</ul>` : ''}
-        ${(!lernfehler && diagnose.length) || !ergebnis.ok || ergebnis.konvergiert === false
+        ${(!lernfehler && diagnose.length) || (!lernfehler && ergebnis.anschlussfehler.length) || !ergebnis.ok || ergebnis.konvergiert === false
                 ? `<h2>Anschlussprüfung</h2>${!ergebnis.ok ? `<p>${esc(ergebnis.fehler)}</p>` : ''}
+             ${!lernfehler ? ergebnis.anschlussfehler.map(f => {
+                    const teileIds = f.teile.map(n => modell.teile.find(t => t.bmk === n || t.id === n)).filter(t => !!t);
+                    const ids = teileIds.flatMap(t => {
+                        const adern = projekt.adern.filter(k => k.nach && teileIds.length && (k.von.startsWith(t.id + ':') || k.nach.startsWith(t.id + ':'))).map(k => k.id);
+                        return adern.length ? adern : t.klemmen.map(nr => t.id + ':' + nr);
+                    });
+                    return `<p>${esc(f.was)}</p>${ids.length ? aktion('warum-zeigen', 'Zeigen', [...new Set(ids)].join(',')) : ''}`;
+                }).join('') : ''}
              ${ergebnis.konvergiert === false ? '<p>Die Schaltung hat keinen stabilen Zustand erreicht.</p>' : ''}
              ${!lernfehler && diagnose.length ? `<details ${offen || projekt.art === 'fehler' ? 'open' : ''}><summary>${diagnose.length} Anschluss-Hinweise</summary><div class="ta-diagnose">${diagnose.join('')}</div></details>` : ''}` : ''}`;
         }
@@ -3659,10 +3821,12 @@ const Temperaturalarm = (() => {
                 }
                 case 'reparatur': {
                     const fall = werkstatt.fehlerAktiv(projekt);
-                    if (!fall || projekt.entwurf?.diagnoseStand?.vermutung !== fall.ader)
+                    const vermutung = projekt.entwurf?.diagnoseStand?.vermutung;
+                    if (!fall || !projekt.entwurf || vermutung === undefined || !werkstatt.fehlerStellen(fall).includes(vermutung))
                         return;
                     const p = werkstatt.kopie(Ids.long(), projekt, projekt.entwurf.front);
-                    p.adern = p.adern.map(a => a.id === fall.ader ? { ...a, nach: null } : a);
+                    if (!fall.art || fall.art === 'unterbrochen')
+                        p.adern = p.adern.map(a => a.id === fall.ader ? { ...a, nach: null } : a);
                     eigeneKopie(p, 'Schliesse die offene Ader an und prüfe die Lösung.');
                     break;
                 }
@@ -3779,10 +3943,14 @@ const Temperaturalarm = (() => {
                 case 'lern-hinweis':
                     if (!modell.istPin(id))
                         return;
-                    perspektive('stromlauf');
-                    lernMarkierung = id;
-                    hinweis = 'Kontrolliere ' + modell.pinNamen(id) + '.';
+                    zeigeStelle([id], 'Kontrolliere ' + modell.pinNamen(id) + '.');
+                    return;
+                case 'warum':
+                    warumAuswahl = id;
                     break;
+                case 'warum-zeigen':
+                    zeigeStelle(id.split(','), 'Hier unterbricht die Stelle den Stromkreis.');
+                    return;
                 case 'prueffall-bearbeiten':
                     auftragDialog(Number(id));
                     return;
@@ -4061,6 +4229,10 @@ const Temperaturalarm = (() => {
                     const a = projekt.adern.find(k => k.id === id);
                     if (!a)
                         return;
+                    if (stromzange && modus === 'messen') {
+                        zangeAnlegen(a);
+                        break;
+                    }
                     if (!ersterPin && (event.ctrlKey || event.metaKey || event.shiftKey) && bearbeitbar() && ansicht === 'stromlauf') {
                         if (aderGruppe.has(a.id))
                             aderGruppe.delete(a.id);
@@ -4159,7 +4331,8 @@ const Temperaturalarm = (() => {
                     auswahl = modell.pinTeile.get(offen)?.bmk ?? null;
                     if (!istGrafik())
                         perspektive('stromlauf');
-                    break;
+                    zeigeStelle([id], 'Ader ' + id.slice(1) + ' ist markiert. Prüfe ihren Anschluss.');
+                    return;
                 }
                 case 'undo':
                 case 'redo': {
@@ -4210,6 +4383,15 @@ const Temperaturalarm = (() => {
                 case 'messspitze':
                     messspitze = id === messspitze ? null : id === 'rot' ? 'rot' : 'schwarz';
                     break;
+                case 'stromzange':
+                    stromzange = !stromzange;
+                    if (stromzange && !versorgt)
+                        hinweis = 'Schalte die Versorgung ein, um Strom zu messen.';
+                    break;
+                case 'zangen-leeren':
+                    zangenVerlauf = [];
+                    zangenAder = null;
+                    break;
                 case 'messverlauf':
                     messprotokollOffen = !messprotokollOffen;
                     break;
@@ -4227,12 +4409,26 @@ const Temperaturalarm = (() => {
                         hinweis = 'Der Messwert ist nicht bestimmbar.';
                         break;
                     }
-                    const messung = { art: modus, von: ersterPin, nach: zweiterPin, wert: messwert };
+                    const messung = { art: modus, von: ersterPin, nach: zweiterPin, wert: messwert,
+                        zustand: schaltzustand(), zeit: new Date().toISOString() };
                     setzen({ ...projekt, messungen: [...(projekt.messungen ?? []).slice(-49), messung] });
                     messprotokollOffen = true;
-                    hinweis = 'Messung gespeichert.';
+                    hinweis = 'Messwert übernommen.';
                     break;
                 }
+                case 'messung-entfernen': {
+                    const index = Number(id);
+                    setzen({ ...projekt, messungen: (projekt.messungen ?? []).filter((_, i) => i !== index) });
+                    hinweis = 'Messwert entfernt.';
+                    break;
+                }
+                case 'messung-leeren':
+                    dialog('Protokoll leeren', `<p>Alle ${projekt.messungen?.length ?? 0} übernommenen Messwerte werden aus dem Protokoll genommen.
+            Messungen einer Fehlersuche bleiben erhalten.</p>`, 'Protokoll leeren', () => {
+                        setzen({ ...projekt, messungen: [] });
+                        hinweis = 'Protokoll geleert.';
+                    });
+                    return;
                 case 'messung-zeigen': {
                     const m = protokollEintraege()[Number(id)];
                     if (!m || !modell.istPin(m.von) || !modell.istPin(m.nach))
@@ -4254,6 +4450,7 @@ const Temperaturalarm = (() => {
                     modus = id === 'messen' || id === 'durchgang' ? id : 'verdrahten';
                     ersterPin = zweiterPin = offen = markiert = null;
                     messspitze = null;
+                    stromzange = false;
                     break;
                 case 'platzieren':
                     platzieren = !platzieren;
@@ -4563,6 +4760,15 @@ const Temperaturalarm = (() => {
                 }
                 return;
             }
+            if (modus === 'messen' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat
+                && ['r', 'R', 's', 'S'].includes(e.key)
+                && !(e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable], dialog'))) {
+                e.preventDefault();
+                messspitze = e.key.toLowerCase() === 'r' ? 'rot' : 'schwarz';
+                hinweis = (messspitze === 'rot' ? 'Rote' : 'Schwarze') + ' Messspitze: Klemme anklicken.';
+                aktualisieren(false);
+                return;
+            }
             if (e.key === 'Escape' && ersterPin && modus === 'verdrahten' && !e.target.closest('dialog')) {
                 ersterPin = zielPin = null;
                 ecken = [];
@@ -4589,6 +4795,14 @@ const Temperaturalarm = (() => {
                 gruppenmodus = false;
                 gruppe.clear();
                 inspektorOffen = false;
+                aktualisieren(false);
+                e.preventDefault();
+                return;
+            }
+            if (e.key === 'Escape' && hinweisZiele.size && !(e.target instanceof Element && e.target.closest('dialog'))) {
+                hinweisZiele = new Set();
+                lernMarkierung = null;
+                hinweis = 'Hervorhebung aufgehoben.';
                 aktualisieren(false);
                 e.preventDefault();
                 return;
