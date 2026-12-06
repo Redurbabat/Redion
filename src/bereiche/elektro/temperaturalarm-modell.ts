@@ -25,7 +25,7 @@ const TemperaturalarmModell = (() => {
     typeof wert === 'string' && Object.hasOwn(aderfarben, wert);
   type Ader = { id: string; von: string; nach: string | null; ziel: string; abgezogen?: boolean;
     wegpunkte?: Punkt[]; farbe?: Aderfarbe; kennzeichen?: Kennzeichen | null; bruecke?: true };
-  type Kabelweg = { von: Geraet; nach: Geraet; punkte: Punkt[]; typ?: string; adern?: string[]; name?: string; leitungsweg?: string };
+  type Kabelweg = { von: Geraet; nach: Geraet; punkte: Punkt[]; typ?: string; adern?: string[]; name?: string; bezeichnung?: string; leitungsweg?: string };
   // Leitungsweg (Etappe 6, Punkt 20): eine Strecke über Dosen und Verteiler; Kabel liegen darauf (Kabelweg.leitungsweg).
   type Leitungsweg = { id: string; name?: string; punkte: Punkt[] };
   type Messung = { art: 'messen' | 'durchgang'; von: string; nach: string; wert: number | boolean;
@@ -248,7 +248,7 @@ const TemperaturalarmModell = (() => {
       if (!eintrag.kennzeichen.includes(t.bmk)) eintrag.kennzeichen.push(t.bmk);
       geraete.set(name, eintrag);
     }
-    const kabel = p.kabel.map(k => ({ von: k.von, nach: k.nach, typ: k.typ ?? '', meter: kabellaenge(p, k) }));
+    const kabel = p.kabel.map((k, i) => ({ von: k.von, nach: k.nach, bezeichnung: kabelName(k, i), typ: k.typ ?? '', meter: kabellaenge(p, k) }));
     const kabeltypen = new Map<string, number | null>();
     for (const k of kabel) {
       const typ = k.typ || 'Ohne Typ';
@@ -334,6 +334,7 @@ const TemperaturalarmModell = (() => {
     /* Thermisch verzögert: löst erst aus, wenn der Strom länger als `dauer`
        Sekunden über In liegt. Das Symbol ist der Leitungsschutzschalter. */
     motorschutz: { name: 'Motorschutzschalter', zeichen: 'leitungsschutzschalter', nr: '1 2', praefix: 'Q', werte: { In: 2.5, dauer: 5 } },
+    motorschutz3: { name: 'Motorschutzschalter (dreipolig)', zeichen: 'motorschutzschalter', nr: '1 3 5 2 4 6', praefix: 'Q', werte: { In: 4 } },
     fi: { name: 'FI/RCD', zeichen: 'fi-schutzschalter', nr: '1 3 N 2 4 N2', praefix: 'F', werte: { Idn: 0.03 } },
     widerstand: { name: 'Widerstand', zeichen: 'widerstand', nr: '1 2', praefix: 'R', werte: { R: 100 } },
     quelle: { name: 'Wechselspannungsquelle', zeichen: 'wechselspannung', nr: 'L N', praefix: 'G', werte: { U: 24 } },
@@ -365,12 +366,12 @@ const TemperaturalarmModell = (() => {
   type KatalogId = keyof typeof katalog;
   const drehstromMotorschutzKlemmen = ['1', '3', '5', '2', '4', '6'];
   // v1819 verwendet dieselbe Katalogkennung für den dreipoligen Motorschutz.
-  const istDrehstromMotorschutz = (t: Teil) => t.katalog === 'motorschutz' && t.zeichen === 'motorschutzschalter';
+  const istDrehstromMotorschutz = (t: Teil) => (t.katalog === 'motorschutz' || t.katalog === 'motorschutz3') && t.zeichen === 'motorschutzschalter';
   // Etappe 6, Punkt 17: Grundzuordnung je Katalogteil. Was hier fehlt, ist zunächst 'offen' und wird
   // in `kreisKarte` über direkte Adern an einen Verbraucher oder Schutz zum Hauptstromkreis.
   const kreisGrund: Partial<Record<KatalogId, Kreis>> = {
     quelle: 'beide', drehstromquelle: 'beide', trafo: 'beide',
-    motorbrett: 'haupt', motor: 'haupt', sicherung: 'haupt', leitungsschutz: 'haupt', motorschutz: 'haupt', fi: 'haupt', hauptkontakt: 'haupt',
+    motorbrett: 'haupt', motor: 'haupt', sicherung: 'haupt', leitungsschutz: 'haupt', motorschutz: 'haupt', motorschutz3: 'haupt', fi: 'haupt', hauptkontakt: 'haupt',
     relais: 'steuer', schuetz: 'steuer', zeitrelais: 'steuer', treppenautomat: 'steuer', stromstoss: 'steuer'
   };
   const eigenBasis = { schalter: 'Schalter', taster: 'Taster', wechsler: 'Wechselschalter', lampe: 'Lampe', widerstand: 'Widerstand', reihenklemme: 'Durchgang' };
@@ -527,6 +528,69 @@ const TemperaturalarmModell = (() => {
     return (Object.keys(katalog) as KatalogId[]).find(id => katalog[id].zeichen === t.zeichen);
   }
 
+  function bauteiltausch(p: Projekt, id: string) {
+    const e = p.entwurf;
+    const alt = e?.teile.find(t => t.id === id);
+    if (!e || e.lernkopie || !alt) return null;
+    const auftrag = e.auftrag;
+    const fehler = auftrag?.fehlersuche;
+    const inBenutzung = new Set([
+      ...[p.adern, auftrag?.muster, auftrag?.start, fehler?.adern].flatMap(adern =>
+        (adern ?? []).flatMap(a => [a.von, a.nach, a.ziel])),
+      ...(fehler?.schritte ?? []).flatMap(s => [s.von, s.nach]),
+      ...(p.messungen ?? []).flatMap(m => [m.von, m.nach])
+    ]);
+    const anschluesse = alt.klemmen.filter(nr => inBenutzung.has(id + ':' + nr));
+    const gruppe = e.teile.filter(t => t.bmk === alt.bmk && t.id !== id);
+    const gruppenKlemmen = new Set(gruppe.flatMap(t => t.klemmen));
+    const alteArt = benutzbar(alt);
+    const kontakt = !!alteArt && 'kontakt' in katalog[alteArt];
+    const spule = alt.zeichen.startsWith('spule');
+    const ziele = (Object.keys(katalog) as KatalogId[]).filter(code => {
+      const k = katalog[code];
+      const nr = k.nr.split(' ');
+      return (code !== alteArt || !!alt.eigen) && ('kontakt' in k) === kontakt
+        && (!gruppe.length || spule === k.zeichen.startsWith('spule'))
+        && nr.length >= anschluesse.length && nr.every(n => !gruppenKlemmen.has(n));
+    });
+    return { alt, e, anschluesse, ziele, gruppe, alteArt };
+  }
+
+  function bauteilErsetzen(p: Projekt, id: string, code: KatalogId, zuordnung: ReadonlyMap<string, string>): Projekt | null {
+    const tausch = bauteiltausch(p, id);
+    if (!tausch?.ziele.includes(code)) return null;
+    const { alt, e, anschluesse, gruppe, alteArt } = tausch;
+    const ersatz = katalog[code];
+    const klemmen = ersatz.nr.split(' ');
+    const neuePins = anschluesse.map(nr => zuordnung.get(nr) ?? '');
+    if (new Set(neuePins).size !== neuePins.length || neuePins.some(nr => !klemmen.includes(nr))) return null;
+    const pins = new Map(anschluesse.map((nr, i) => [id + ':' + nr, id + ':' + neuePins[i]!]));
+    const umlegen = (pin: string) => pins.get(pin) ?? pin;
+    const enden = <T extends { von: string; nach: string }>(w: T): T =>
+      ({ ...w, von: umlegen(w.von), nach: umlegen(w.nach) });
+    const adernUmlegen = (adern: Ader[]) => adern.map(a =>
+      ({ ...a, von: umlegen(a.von), nach: a.nach === null ? null : umlegen(a.nach), ziel: umlegen(a.ziel) }));
+    const aktuellerAuftrag = e.auftrag;
+    const fall = aktuellerAuftrag?.fehlersuche;
+    const auftrag = aktuellerAuftrag ? { ...aktuellerAuftrag,
+      ...(aktuellerAuftrag.muster ? { muster: adernUmlegen(aktuellerAuftrag.muster) } : {}),
+      ...(aktuellerAuftrag.start ? { start: adernUmlegen(aktuellerAuftrag.start) } : {}),
+      ...(fall ? { fehlersuche: { ...fall, schritte: fall.schritte.map(enden),
+        ...(fall.adern ? { adern: adernUmlegen(fall.adern) } : {}) } } : {})
+    } : undefined;
+    const neu: Teil = { ...teil(id, ersatz.zeichen, ersatz.nr, alt.punkt, alt.bmk,
+      'werte' in ersatz ? { ...ersatz.werte } : undefined), katalog: code,
+      ...(alt.drehung !== undefined ? { drehung: alt.drehung } : {}), ...(alt.abschnitt ? { abschnitt: alt.abschnitt } : {})
+    };
+    const altName = alt.eigen?.name ?? (alteArt ? katalog[alteArt].name : undefined);
+    const namen = !gruppe.length && e.namen[alt.bmk] === altName ? { ...e.namen, [alt.bmk]: ersatz.name } : e.namen;
+    const projekt = { ...p, adern: adernUmlegen(p.adern),
+      ...(p.messungen ? { messungen: p.messungen.map(enden) } : {}),
+      entwurf: { ...e, teile: e.teile.map(t => t.id === id ? neu : t), namen, ...(auftrag ? { auftrag } : {}) }
+    };
+    return istProjekt(projekt) ? projekt : null;
+  }
+
   function leer(id: string): Projekt {
     return { id, aufgabe: 'eigen', art: 'fertig', adern: [], orte: {}, kabel: [],
       entwurf: { name: 'Neue Elektroübung', teile: [], namen: {}, knoten: {}, front: {}, raeume: ['Technikraum', 'Arbeitsraum'] } };
@@ -558,6 +622,11 @@ const TemperaturalarmModell = (() => {
     let i = 1;
     while (belegt(praefix + i)) i++;
     return praefix + i;
+  };
+  const kabelName = (kabel: Kabelweg, index: number) => kabel.name ?? kabel.bezeichnung ?? 'Kabel ' + (index + 1);
+  const neuesKabelKennzeichen = (projekt: Projekt) => {
+    const belegt = new Set(projekt.kabel.map((k, i) => kabelName(k, i).toLowerCase()));
+    return nummer('W', id => belegt.has(id.toLowerCase()));
   };
 
   function einfuegen(projekt: Projekt, code: KatalogId, zuRelais: string | null, punkt: Punkt): Projekt | null {
@@ -829,7 +898,8 @@ const TemperaturalarmModell = (() => {
     verteilung: 'Verteilung mit Sicherung und FI/RCD',
     ausschaltung: 'Lampe mit Ausschalter',
     wechsel: 'Wechselschaltung: Lampe von zwei Stellen',
-    selbsthaltung: 'Schütz mit Selbsthaltung'
+    selbsthaltung: 'Schütz mit Selbsthaltung',
+    motorschutz: 'Drehstrommotor mit Motorschutz'
   };
   type Beispiel = keyof typeof beispiele;
   const istBeispiel = (id: string): id is Beispiel => Object.hasOwn(beispiele, id);
@@ -851,6 +921,7 @@ const TemperaturalarmModell = (() => {
     if (art === 'ausschaltung') return ausschaltungBeispiel(id);
     if (art === 'wechsel') return wechselBeispiel(id);
     if (art === 'selbsthaltung') return selbsthaltungBeispiel(id);
+    if (art === 'motorschutz') return motorschutzBeispiel(id);
     let projekt = leer(id);
     const motor = art === 'motor';
     const gruppen: [KatalogId, string | null, Punkt][] = [
@@ -1062,6 +1133,25 @@ const TemperaturalarmModell = (() => {
       namen: { ...p.entwurf!.namen, S1: 'AUS', S2: 'EIN', Q1: 'Schütz', P1: 'Lampe' },
       auftrag: { text: 'Verdrahte EIN (Schliesser) und AUS (Öffner) so, dass das Schütz nach dem Loslassen von EIN angezogen bleibt. Der Hilfskontakt 13–14 liegt parallel zu EIN. Prüfe Halten und Abfallen über AUS.',
         muster: adern, start: adern.map(a => ({ ...a, nach: null })), prueffaelle } } };
+  }
+
+  function motorschutzBeispiel(id: string): Projekt {
+    const basis = drehstromBeispiel(id, 'stern');
+    const p = einfuegen(basis, 'motorschutz3', null, [318, 207])!;
+    const adern = beispielAdern([
+      ['G1:L1', 'Q1:1'], ['G1:L2', 'Q1:3'], ['G1:L3', 'Q1:5'],
+      ['Q1:2', 'M1:U1'], ['Q1:4', 'M1:V1'], ['Q1:6', 'M1:W1'],
+      ['G1:PE', 'M1:PE', [[399, 160], [455, 160], [455, 405], [285, 405]]],
+      ['M1:W2', 'M1:U2'], ['M1:U2', 'M1:V2']
+    ]);
+    return { ...p, adern, entwurf: { ...p.entwurf!, name: beispiele.motorschutz,
+      auftrag: {
+        text: 'Miss den Strom in L1, L2 und L3. Stelle am simulierten Motorschutzschalter Q1 eine tiefere Schwelle ein und beobachte, welche Leiter abgeschaltet werden. Stelle danach wieder 4 A ein und setze Q1 zurück.',
+        muster: adern, start: adern.filter(a => !['a4', 'a5', 'a6'].includes(a.id)),
+        prueffaelle: [{ name: 'Motor läuft nach Rückstellung im Stern', temperatur: 20,
+          sekunden: 0, stellungen: {}, signal: 'M1', aktiv: true, bruecken: 'Stern' }]
+      }
+    } };
   }
 
   function verteilungBeispiel(id: string): Projekt {
@@ -1448,7 +1538,7 @@ const TemperaturalarmModell = (() => {
       return { ergebnis, uhren: naechste };
     }
 
-    const schutzteile = teile.filter(t => t.katalog === 'fi' || t.katalog === 'sicherung' || t.katalog === 'leitungsschutz' || t.katalog === 'motorschutz');
+    const schutzteile = teile.filter(t => t.katalog === 'fi' || t.katalog === 'sicherung' || t.katalog === 'leitungsschutz' || t.katalog === 'motorschutz' || t.katalog === 'motorschutz3');
     /* Der Motorschutzschalter erwärmt sich. Seine Zeit steht in `uhren` unter
        diesem Schlüssel und läuft nur, solange der Strom über In liegt. */
     const erwaermungSchluessel = (id: string) => 'schutz:' + id;
@@ -1468,7 +1558,7 @@ const TemperaturalarmModell = (() => {
           const fi = t.katalog === 'fi';
           const ampere = fi ? Math.hypot(werte.reduce((s, v) => s + v.Ire, 0), werte.reduce((s, v) => s + v.Iim, 0))
             : Math.max(...werte.map(v => v.Ibetrag));
-          if (t.katalog === 'motorschutz') {
+          if (t.katalog === 'motorschutz' || t.katalog === 'motorschutz3') {
             // Ein Fehlerfall „Überlast“ zählt jeden Strom als Überlast, solange der Motor läuft (Punkt 25).
             const dreipolig = istDrehstromMotorschutz(t);
             const inenn = t.werte?.In ?? (dreipolig ? 4 : 2.5);
@@ -1642,7 +1732,7 @@ const TemperaturalarmModell = (() => {
       const vorgaben: { art: FehlerArt; katalog: string[] }[] = [
         { art: 'kurzschluss', katalog: ['sicherung', 'leitungsschutz'] },
         { art: 'koerper', katalog: ['fi'] },
-        { art: 'ueberlast', katalog: ['motorschutz'] },
+        { art: 'ueberlast', katalog: ['motorschutz', 'motorschutz3'] },
       ];
       const ziele: FehlerZiel[] = [];
       for (const v of teile.filter(t => verbraucherArten.includes(benutzbar(t) ?? ''))) {
@@ -1697,6 +1787,20 @@ const TemperaturalarmModell = (() => {
       if (faktor === null) return null;
       return Math.abs(marke.nach[0] - marke.von[0]) * Math.abs(marke.nach[1] - marke.von[1]) * faktor * faktor;
     };
+
+    function offenerVersorgungskontakt(projekt: Projekt, ergebnis: Ergebnis, bmk: string) {
+      if (!ergebnis.ok || ergebnis.konvergiert === false) return null;
+      const kont = kontakte(ergebnis);
+      const kanten = [...wirksameAdern(projekt), ...kont.filter(k => k.zu)];
+      const anschluesse = (t: Teil) => t.klemmen.filter(nr => nr !== 'PE').map(nr => t.id + ':' + nr);
+      const quellen = teile.filter(t => ['wechselspannung', 'drehstromquelle'].includes(t.zeichen)).flatMap(anschluesse);
+      const vonQuelle = new Set(quellen.flatMap(pin => [...erreichbar(pin, kanten)]));
+      const lastKlemmen = teile.filter(t => t.bmk === bmk).flatMap(anschluesse);
+      const vonLast = new Set(lastKlemmen.flatMap(pin => [...erreichbar(pin, kanten)]));
+      const unterbrochen = (last: string, quelle: string) =>
+        vonLast.has(last) && !vonQuelle.has(last) && vonQuelle.has(quelle);
+      return kont.find(k => !k.zu && (unterbrochen(k.von, k.nach) || unterbrochen(k.nach, k.von))) ?? null;
+    }
 
     function diagnose(projekt: Projekt, ergebnis: Ergebnis, last: Teil) {
       if (!['spule', 'widerstand'].includes(Stromfluss.verhalten(last.zeichen)?.art ?? '')) return null;
@@ -1934,6 +2038,7 @@ const TemperaturalarmModell = (() => {
               : m.art === 'durchgang' && typeof m.wert === 'boolean'))))
         && Array.isArray(p.kabel) && p.kabel.every(k => !!k && istGeraet(k.von) && istGeraet(k.nach)
           && Array.isArray(k.punkte) && k.punkte.every(istPunkt)
+          && (k.bezeichnung === undefined || (istText(k.bezeichnung, 24) && !!k.bezeichnung.trim()))
           && (k.typ === undefined || istText(k.typ, 45))
           && (k.name === undefined || istText(k.name, 40))
           && (k.adern === undefined || (Array.isArray(k.adern) && k.adern.every(a => /^a[1-9]\d{0,8}$/.test(a))))
@@ -1956,7 +2061,7 @@ const TemperaturalarmModell = (() => {
       const soll = vorlage.adern[Number(ader.id.slice(1)) - 1];
       return soll && soll[0] === ader.von ? soll[1] : null;
     };
-    return { ...vorlage, kreisKarte, kreisVonAder, kreisZeigt, zeitAngaben, zeitLaeuft, takt, fehlerZiele, fehlerStromkreis, anWandRasten, raumFlaeche, signalAn, kontakte, schutzteile, motorwerte, motorBestromt, durchgang, diagnose, warumOhne, grenze, vorlagenZiel, fabrik, pinTeile, pinNamen, pinKoordinaten, rechnen, schritt, spannung, aderstroeme, adernMitPotential, stromweg, leiterKennzeichen, istProjekt, istPin, istGeraet };
+    return { ...vorlage, kreisKarte, kreisVonAder, kreisZeigt, zeitAngaben, zeitLaeuft, takt, fehlerZiele, fehlerStromkreis, anWandRasten, raumFlaeche, signalAn, kontakte, schutzteile, motorwerte, motorBestromt, durchgang, offenerVersorgungskontakt, diagnose, warumOhne, grenze, vorlagenZiel, fabrik, pinTeile, pinNamen, pinKoordinaten, rechnen, schritt, spannung, aderstroeme, adernMitPotential, stromweg, leiterKennzeichen, istProjekt, istPin, istGeraet };
   }
   const bauteilId = (id: unknown) => typeof id === 'string' && /^[A-Z][A-Za-z0-9]{0,20}$/.test(id);
   const istText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
@@ -2237,7 +2342,7 @@ const TemperaturalarmModell = (() => {
     return { kopf: ['Ader', 'Von', 'Nach', 'Farbe', 'Kennzeichen', 'Kabel', 'Querschnitt'],
       zeilen: p.adern.map(a => {
         const k = p.kabel.find(kab => kab.adern?.includes(a.id));
-        const kabel = k ? ([k.name, k.typ].filter(Boolean).join(' · ') || k.von + ' – ' + k.nach) : '';
+        const kabel = k ? ([k.name ?? k.bezeichnung, k.typ].filter(Boolean).join(' · ') || k.von + ' – ' + k.nach) : '';
         const querschnitt = k?.typ?.match(/\d+(?:[.,]\d+)?\s*mm²/)?.[0] ?? '';
         const kennzeichen = a.kennzeichen !== undefined ? (a.kennzeichen ?? '') : (abgeleitet.get(a.id) ?? '');
         return [a.id.slice(1), modell.pinNamen(a.von), a.nach ? modell.pinNamen(a.nach) : 'Offen', a.farbe ?? '', kennzeichen, kabel, querschnitt];
@@ -2387,5 +2492,5 @@ const TemperaturalarmModell = (() => {
   };
   const fuerProjekt = (p: Projekt) => p.entwurf ? fuer('eigen', entwurfsvorlage(p)) : modelle[vorlagenCode(p)];
   return { ...modelle.alarm, modelle, codes, aufgabeVon, istAufgabe, istModus, istProjekt, fuerProjekt, klemmenLeisten, klemmenNummerieren, klemmeVerschieben, klemmeLeisteSetzen, klemmeBruecke,
-    katalog, istKatalog, benutzbar, istDrehstromMotorschutz, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, uebungsreihe, amperemeterEinsetzen, fehlerarten, fehlerStellen, kontaktPins, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, importierePaket, eigeneGeraeteVon, STAENDE_MAX, STAND_NAME_MAX, istStand, listenNamen, listeZeilen, listeCsv, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen, austauschErsatz, austauschPlan, austauschen };
+    katalog, istKatalog, benutzbar, istDrehstromMotorschutz, bauteiltausch, bauteilErsetzen, kabelName, neuesKabelKennzeichen, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, uebungsreihe, amperemeterEinsetzen, fehlerarten, fehlerStellen, kontaktPins, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, importierePaket, eigeneGeraeteVon, STAENDE_MAX, STAND_NAME_MAX, istStand, listenNamen, listeZeilen, listeCsv, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen, austauschErsatz, austauschPlan, austauschen };
 })();

@@ -484,6 +484,13 @@ test('Eigenes Gerät erhält stabile Anschluss-IDs, Massstab und Materialliste �
 
 test('Motor-Minuterie: Tasterzweig diagnostizieren und reparieren', () => {
   const fertig = m.beispiel('motor-minuterie', 'motorMinuterie');
+  const motor = m.fuerProjekt(fertig);
+  const ruhe = motor.takt(fertig, 20, {}, {}, {}).ergebnis;
+  const kontakt = motor.offenerVersorgungskontakt(fertig, ruhe, 'M1');
+  assert.equal(kontakt?.von, 'Q1k1:1');
+  assert.equal(kontakt?.nach, 'Q1k1:2');
+  const an = motor.takt(fertig, 20, { S1: 1 }, {}, {}).ergebnis;
+  assert.equal(motor.offenerVersorgungskontakt(fertig, an, 'M1'), null);
   assert.equal(m.pruefen(fertig).ergebnisse.length, 6);
   assert.equal(m.pruefen(fertig).bestanden, true);
   const uebung = m.lernkopie('teilweise', fertig);
@@ -1282,4 +1289,28 @@ test('Etappe 10 · Stände: Projekt-Kennung der Stände wird auf die neue Kennun
   assert.ok(paket);
   assert.equal(paket.staende[0]?.projekt.id, 'neu-kopie');
   assert.equal(m.istStand(paket.staende[0]), true);
+});
+
+
+test('Drehstrom-Motorschutz trennt bei Überstrom alle drei Phasen und bleibt bis zur Rückstellung offen', () => {
+  const normal = m.beispiel('motorschutz', 'motorschutz');
+  assert.equal(m.istProjekt(normal), true);
+  const modell = m.fuerProjekt(normal);
+  const an = modell.takt(normal, 20, {}, {}, {});
+  assert.equal(an.schutz.Q1, undefined);
+  const motor = modell.teile.find((t: { id: string }) => t.id === 'M1');
+  assert.equal(modell.motorBestromt(normal, an.ergebnis, motor), true);
+  const ueberlast = { ...normal, entwurf: { ...normal.entwurf,
+    teile: normal.entwurf.teile.map((t: { id: string }) => t.id === 'Q1' ? { ...t, werte: { In: 2 } } : t)
+  } };
+  const fehlerModell = m.fuerProjekt(ueberlast);
+  const aus = fehlerModell.takt(ueberlast, 20, {}, {}, {});
+  assert.equal(aus.schutz.Q1?.art, 'Überstrom');
+  assert.ok(aus.schutz.Q1.ampere > 2);
+  const kontakte = fehlerModell.kontakte(aus.ergebnis).filter((k: { von: string }) => k.von.startsWith('Q1:'));
+  assert.equal(kontakte.length, 3);
+  assert.ok(kontakte.every((k: { zu: boolean }) => !k.zu));
+  assert.equal(modell.motorBestromt(normal, aus.ergebnis, motor), false);
+  assert.equal(modell.takt(normal, 20, {}, {}, {}, 0, true, aus.schutz).schutz.Q1?.art, 'Überstrom');
+  assert.equal(modell.takt(normal, 20, {}, {}, {}).schutz.Q1, undefined);
 });

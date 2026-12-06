@@ -44,8 +44,8 @@ try {
     assert.equal(await taste('Lautstärken').isVisible(), false);
     assert.equal(await taste('Zweite Ansicht').isVisible(), false);
     assert.ok(await taste('Bauteil hinzufügen').isVisible());
-    assert.ok(await taste('Verdrahten').isVisible());
-    assert.ok(await taste('Spannung messen').isVisible());
+    assert.ok(await labor.getByRole('radio', { name: 'Zeichnen', exact: true }).isVisible());
+    assert.ok(await labor.getByRole('radio', { name: 'Messen', exact: true }).isVisible());
     const kompakt = labor.locator('.ta-bild');
     const y = await kompakt.evaluate(el => el.getBoundingClientRect().top);
     // Absichtlich grösser als früher (Paket B): am Rechner braucht die Tätigkeitszeile eine

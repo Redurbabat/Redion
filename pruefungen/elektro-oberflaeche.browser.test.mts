@@ -73,10 +73,7 @@ try {
     await page.keyboard.press('Alt+Digit1');
     assert.equal(await offen(), true);
     assert.equal(await labor.locator('.ta-katalog-suche').evaluate(el => el === document.activeElement), true);
-    // Im Suchfeld wirkt Alt+1 nicht
-    await page.keyboard.press('Alt+Digit1');
-    assert.equal(await offen(), true, 'Alt+1 im Suchfeld darf nichts schalten');
-    await labor.locator('.ta-haupt').focus();
+    // Alt+1 schliesst die Palette auch aus ihrem eigenen Suchfeld.
     await page.keyboard.press('Alt+Digit1');
     assert.equal(await offen(), false);
     assert.equal(await labor.locator('.ta-haupt').evaluate(el => el === document.activeElement), true);
@@ -121,6 +118,20 @@ try {
       const box = await werkzeuge.nth(i).boundingBox();
       assert.ok(box && box.height >= 44, 'Werkzeugknopf ' + i + ' zu niedrig: ' + box?.height);
     }
+    assert.deepEqual(fehler, []);
+    await context.close();
+  }
+  // Kurzes Windows-Fenster (853 × 480 CSS-Pixel bei 150 %).
+  {
+    const { context, page, labor, fehler } = await oeffne(853, 480, false);
+    const planfokus = labor.getByRole('button', { name: 'Planfokus', exact: true });
+    await planfokus.click();
+    const plan = await groesse(labor, '.ta-bild');
+    const sichtbar = Math.min(853 - plan.x, plan.w) * Math.min(480 - Math.max(0, plan.y), plan.h) / (853 * 480);
+    console.log(`Planfokus bei 853 × 480: ${(sichtbar * 100).toFixed(1)} % sichtbare Planfläche`);
+    assert.ok(sichtbar >= .6, 'Planfläche im kurzen Fenster zu klein: ' + sichtbar);
+    await page.keyboard.press('Escape');
+    assert.equal(await planfokus.getAttribute('aria-pressed'), 'false');
     assert.deepEqual(fehler, []);
     await context.close();
   }

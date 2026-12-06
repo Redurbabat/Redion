@@ -66,7 +66,7 @@ try {
 
       // (c) Legende mit den drei Zuständen
       const legende = labor.locator('.ta-stromlegende');
-      for (const text of ['Strom fliesst', 'Spannung ohne Strom', 'Offener Stromkreis'])
+      for (const text of ['Strom fliesst', 'Spannung ohne Strom', 'Offenes Ende'])
         assert.ok(await legende.getByText(text, { exact: true }).count() === 1, 'Legende ohne „' + text + '" ' + name);
 
       // Aderfarbe setzen: Leitung a1 (L1) bekommt je Kontext eine andere Farbe, damit hell und dunkel

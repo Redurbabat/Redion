@@ -36,7 +36,7 @@ try {
     const schalter = labor.locator('[data-aktion="versorgung"]');
     const dialog = page.getByRole('dialog');
     const zustand = async (wert: string, text: string) => {
-      await page.locator(`.ta-labor[data-zustand="${wert}"]`).waitFor();
+      await page.locator(`.ta-stromknopf[data-stromzustand="${wert}"]`).waitFor();
       assert.ok(await stromstatus.isVisible(), 'Stromstatus nicht sichtbar');
       assert.equal((await stromstatus.textContent())?.trim(), text);
     };
@@ -105,22 +105,22 @@ try {
     await tippe(tatigkeit('Bedienen'));
     assert.equal(await taste('Bauteil hinzufügen').isVisible(), false);
     assert.equal(await messgeraet.isVisible(), false);
-    assert.ok(await labor.locator('.ta-taetigkeit-hinweis').isVisible());
+    assert.equal(await labor.locator('.ta-taetigkeit-hinweis').isVisible(), !mobil);
     await tippe(tatigkeit('Zeichnen'));
     assert.ok(await taste('Bauteil hinzufügen').isVisible());
 
     // (b) Stromschalter und Anzeige
-    await zustand('ein', 'Ein');
+    await zustand('an', 'Strom an');
     assert.equal(await stromstatus.getAttribute('role'), 'status');
     await tippe(schalter);
-    await zustand('aus', 'Aus');
+    await zustand('aus', 'Strom aus');
     await tippe(schalter);
-    await zustand('ein', 'Ein');
+    await zustand('an', 'Strom an');
 
     await click('Simulation pausieren');
-    await zustand('pausiert', 'Pausiert');
+    await zustand('pause', 'Pausiert');
     await click('Simulation fortsetzen');
-    await zustand('ein', 'Ein');
+    await zustand('an', 'Strom an');
 
     // (c) Schutz ausgelöst: Überlast an S1, F2 löst aus
     await click('S1 · Überlast zuschalten');
@@ -131,7 +131,7 @@ try {
     await click('Simulation fortsetzen');
     await click('S1 · Überlast zuschalten');
     await click('F2 ersetzen');
-    await zustand('ein', 'Ein');
+    await zustand('an', 'Strom an');
 
     assert.deepEqual(fehler, []);
     await context.close();

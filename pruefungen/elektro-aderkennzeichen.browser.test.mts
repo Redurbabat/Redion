@@ -92,6 +92,26 @@ try {
     await filter.getByRole('button', { name: 'Steuer', exact: true }).click();
     assert.equal(await zeilen.count(), 1);
     await filter.getByRole('button', { name: 'Alle Adern' }).click();
+    const auswahlWerkzeuge = werkstatt.getByRole('group', { name: 'Adern gemeinsam bearbeiten' });
+    await auswahlWerkzeuge.getByRole('button', { name: 'Adern auswählen' }).click();
+    for (const id of [4, 5]) {
+      await werkstatt.getByRole('checkbox', { name: 'Ader ' + id + ' auswählen', exact: true }).click();
+    }
+    await auswahlWerkzeuge.getByText('2 ausgewählt', { exact: true }).waitFor();
+    await auswahlWerkzeuge.getByRole('button', { name: 'Farbe ändern', exact: true }).click();
+    await dialog.getByRole('radio', { name: 'Violett' }).check();
+    await dialog.getByRole('button', { name: 'Farbe übernehmen' }).click();
+    const aderZeile = (id: number) => werkstatt.getByRole('table').locator(`tr[data-ader="a${id}"]`);
+    for (const id of [4, 5]) assert.match(await aderZeile(id).innerText(), /Violett/);
+    await auswahlWerkzeuge.getByRole('button', { name: 'Kennzeichen ändern', exact: true }).click();
+    await dialog.getByLabel('Aderkennzeichen').selectOption('Steuer');
+    await dialog.getByRole('button', { name: 'Aderkennzeichen speichern' }).click();
+    for (const id of [4, 5]) await aderZeile(id).getByText('Steuer', { exact: true }).waitFor();
+    await klick('Rückgängig');
+    await klick('Rückgängig');
+    assert.equal(await zeilen.filter({ hasText: 'Violett' }).count(), 0);
+    assert.equal(await zeilen.getByText('Steuer', { exact: true }).count(), 1);
+    await auswahlWerkzeuge.getByRole('button', { name: 'Adern auswählen' }).click();
     await klick('Ader 3');
     await waehle('leer');
     assert.equal(await inspektor.locator('.ta-leitermarke').count(), 0);

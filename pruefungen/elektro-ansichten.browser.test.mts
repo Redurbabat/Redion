@@ -64,17 +64,10 @@ try {
     await dialog.getByRole('button', { name: 'Beispiel als Projekt öffnen' }).click();
     await dialog.waitFor({ state: 'hidden' });
     await labor.getByRole('heading', { level: 1, name: /Stern/ }).waitFor();
-    if (mobil) {
-      const wahl = labor.getByRole('combobox', { name: 'Ansicht', exact: true });
-      // Seit der Oberflächenarbeit (elektro-oberflaeche) bleibt die Knopfleiste auch am Telefon sichtbar.
-      assert.equal(await ansichten.isVisible(), true);
-      assert.equal(await wahl.locator('option').count(), 5);
-      assert.equal(await wahl.locator('option:checked').textContent(), 'Stromlaufschema');
-    } else {
-      assert.equal(await ansichten.getByRole('button').count(), 5);
-      assert.equal(await taste('Stromlaufschema').getAttribute('aria-pressed'), 'true');
-      assert.equal(await ansichten.locator('[aria-pressed=true]').count(), 1);
-    }
+    assert.equal(await ansichten.isVisible(), true);
+    assert.equal(await ansichten.getByRole('button').count(), 5);
+    assert.equal(await taste('Stromlaufschema').getAttribute('aria-current'), 'page');
+    assert.equal(await ansichten.locator('[aria-current="page"]').count(), 1);
     assert.ok(await bild.locator('.ta-ader.aktiv').count() >= 3);
     assert.ok(await taste('Bauteil hinzufügen').isVisible());
 
