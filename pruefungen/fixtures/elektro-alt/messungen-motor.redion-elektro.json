@@ -1,0 +1,552 @@
+{
+  "format": "redion-elektro-uebung",
+  "version": 1,
+  "projekt": {
+    "id": "messungen-motor",
+    "aufgabe": "eigen",
+    "art": "fertig",
+    "adern": [
+      {
+        "id": "a1",
+        "von": "G1:L",
+        "nach": "J1",
+        "ziel": "J1"
+      },
+      {
+        "id": "a2",
+        "von": "J1",
+        "nach": "S1:1",
+        "ziel": "S1:1",
+        "wegpunkte": [
+          [
+            100,
+            82
+          ],
+          [
+            250,
+            82
+          ]
+        ]
+      },
+      {
+        "id": "a3",
+        "von": "S1:2",
+        "nach": "Q1:A1",
+        "ziel": "Q1:A1",
+        "wegpunkte": [
+          [
+            250,
+            192
+          ],
+          [
+            365,
+            192
+          ],
+          [
+            365,
+            88
+          ],
+          [
+            400,
+            88
+          ]
+        ]
+      },
+      {
+        "id": "a4",
+        "von": "Q1:A2",
+        "nach": "J2",
+        "ziel": "J2",
+        "wegpunkte": [
+          [
+            400,
+            420
+          ]
+        ]
+      },
+      {
+        "id": "a5",
+        "von": "G1:N",
+        "nach": "J2",
+        "ziel": "J2",
+        "wegpunkte": [
+          [
+            100,
+            420
+          ]
+        ]
+      },
+      {
+        "id": "a6",
+        "von": "J1",
+        "nach": "Q1k1:1",
+        "ziel": "Q1k1:1",
+        "wegpunkte": [
+          [
+            100,
+            66
+          ],
+          [
+            570,
+            66
+          ]
+        ]
+      },
+      {
+        "id": "a7",
+        "von": "Q1k1:2",
+        "nach": "M1:U1",
+        "ziel": "M1:U1",
+        "wegpunkte": [
+          [
+            570,
+            300
+          ]
+        ]
+      },
+      {
+        "id": "a8",
+        "von": "M1:U2",
+        "nach": "J2",
+        "ziel": "J2",
+        "wegpunkte": [
+          [
+            715,
+            420
+          ]
+        ]
+      }
+    ],
+    "orte": {
+      "G1": [
+        100,
+        250
+      ],
+      "S1": [
+        250,
+        145
+      ],
+      "Q1": [
+        400,
+        145
+      ],
+      "M1": [
+        715,
+        335
+      ]
+    },
+    "kabel": [],
+    "entwurf": {
+      "name": "Wechselstrommotor mit Schütz",
+      "teile": [
+        {
+          "id": "G1",
+          "bmk": "G1",
+          "zeichen": "wechselspannung",
+          "klemmen": [
+            "L",
+            "N"
+          ],
+          "punkt": [
+            100,
+            250
+          ],
+          "werte": {
+            "U": 24
+          },
+          "katalog": "quelle"
+        },
+        {
+          "id": "S1",
+          "bmk": "S1",
+          "zeichen": "ausschalter",
+          "klemmen": [
+            "1",
+            "2"
+          ],
+          "punkt": [
+            250,
+            145
+          ],
+          "katalog": "schalter"
+        },
+        {
+          "id": "Q1",
+          "bmk": "Q1",
+          "zeichen": "spule",
+          "klemmen": [
+            "A1",
+            "A2"
+          ],
+          "punkt": [
+            400,
+            145
+          ],
+          "werte": {
+            "Un": 24
+          },
+          "katalog": "schuetz"
+        },
+        {
+          "id": "Q1k1",
+          "bmk": "Q1",
+          "zeichen": "schuetz-hauptkontakt",
+          "klemmen": [
+            "1",
+            "2"
+          ],
+          "punkt": [
+            570,
+            265
+          ],
+          "katalog": "hauptkontakt"
+        },
+        {
+          "id": "M1",
+          "bmk": "M1",
+          "zeichen": "motor-wechselstrom",
+          "klemmen": [
+            "U1",
+            "U2"
+          ],
+          "punkt": [
+            715,
+            335
+          ],
+          "werte": {
+            "Un": 24,
+            "R": 66
+          },
+          "katalog": "motor"
+        }
+      ],
+      "namen": {
+        "G1": "Wechselspannungsquelle",
+        "S1": "Schalter",
+        "Q1": "Schützspule",
+        "M1": "Wechselstrommotor"
+      },
+      "knoten": {
+        "J1": [
+          100,
+          100
+        ],
+        "J2": [
+          400,
+          420
+        ]
+      },
+      "front": {
+        "G1": [
+          100,
+          250
+        ],
+        "S1": [
+          250,
+          145
+        ],
+        "Q1": [
+          400,
+          145
+        ],
+        "M1": [
+          595,
+          335
+        ]
+      },
+      "raeume": [
+        "Technikraum",
+        "Arbeitsraum"
+      ],
+      "auftrag": {
+        "text": "Verdrahte den Steuer- und Lastkreis. Prüfe die drei Zustände.",
+        "muster": [
+          {
+            "id": "a1",
+            "von": "G1:L",
+            "nach": "J1",
+            "ziel": "J1"
+          },
+          {
+            "id": "a2",
+            "von": "J1",
+            "nach": "S1:1",
+            "ziel": "S1:1",
+            "wegpunkte": [
+              [
+                100,
+                82
+              ],
+              [
+                250,
+                82
+              ]
+            ]
+          },
+          {
+            "id": "a3",
+            "von": "S1:2",
+            "nach": "Q1:A1",
+            "ziel": "Q1:A1",
+            "wegpunkte": [
+              [
+                250,
+                192
+              ],
+              [
+                365,
+                192
+              ],
+              [
+                365,
+                88
+              ],
+              [
+                400,
+                88
+              ]
+            ]
+          },
+          {
+            "id": "a4",
+            "von": "Q1:A2",
+            "nach": "J2",
+            "ziel": "J2",
+            "wegpunkte": [
+              [
+                400,
+                420
+              ]
+            ]
+          },
+          {
+            "id": "a5",
+            "von": "G1:N",
+            "nach": "J2",
+            "ziel": "J2",
+            "wegpunkte": [
+              [
+                100,
+                420
+              ]
+            ]
+          },
+          {
+            "id": "a6",
+            "von": "J1",
+            "nach": "Q1k1:1",
+            "ziel": "Q1k1:1",
+            "wegpunkte": [
+              [
+                100,
+                66
+              ],
+              [
+                570,
+                66
+              ]
+            ]
+          },
+          {
+            "id": "a7",
+            "von": "Q1k1:2",
+            "nach": "M1:U1",
+            "ziel": "M1:U1",
+            "wegpunkte": [
+              [
+                570,
+                300
+              ]
+            ]
+          },
+          {
+            "id": "a8",
+            "von": "M1:U2",
+            "nach": "J2",
+            "ziel": "J2",
+            "wegpunkte": [
+              [
+                715,
+                420
+              ]
+            ]
+          }
+        ],
+        "start": [
+          {
+            "id": "a1",
+            "von": "G1:L",
+            "nach": null,
+            "ziel": "J1"
+          },
+          {
+            "id": "a2",
+            "von": "J1",
+            "nach": null,
+            "ziel": "S1:1",
+            "wegpunkte": [
+              [
+                100,
+                82
+              ],
+              [
+                250,
+                82
+              ]
+            ]
+          },
+          {
+            "id": "a3",
+            "von": "S1:2",
+            "nach": null,
+            "ziel": "Q1:A1",
+            "wegpunkte": [
+              [
+                250,
+                192
+              ],
+              [
+                365,
+                192
+              ],
+              [
+                365,
+                88
+              ],
+              [
+                400,
+                88
+              ]
+            ]
+          },
+          {
+            "id": "a4",
+            "von": "Q1:A2",
+            "nach": null,
+            "ziel": "J2",
+            "wegpunkte": [
+              [
+                400,
+                420
+              ]
+            ]
+          },
+          {
+            "id": "a5",
+            "von": "G1:N",
+            "nach": null,
+            "ziel": "J2",
+            "wegpunkte": [
+              [
+                100,
+                420
+              ]
+            ]
+          },
+          {
+            "id": "a6",
+            "von": "J1",
+            "nach": null,
+            "ziel": "Q1k1:1",
+            "wegpunkte": [
+              [
+                100,
+                66
+              ],
+              [
+                570,
+                66
+              ]
+            ]
+          },
+          {
+            "id": "a7",
+            "von": "Q1k1:2",
+            "nach": null,
+            "ziel": "M1:U1",
+            "wegpunkte": [
+              [
+                570,
+                300
+              ]
+            ]
+          },
+          {
+            "id": "a8",
+            "von": "M1:U2",
+            "nach": null,
+            "ziel": "J2",
+            "wegpunkte": [
+              [
+                715,
+                420
+              ]
+            ]
+          }
+        ],
+        "prueffaelle": [
+          {
+            "name": "Ruhelage",
+            "signal": "M1",
+            "aktiv": false,
+            "temperatur": 20,
+            "sekunden": 0,
+            "stellungen": {
+              "S1": 0
+            }
+          },
+          {
+            "name": "Eingeschaltet",
+            "signal": "M1",
+            "aktiv": true,
+            "temperatur": 20,
+            "sekunden": 0,
+            "stellungen": {
+              "S1": 1
+            },
+            "schritte": []
+          },
+          {
+            "name": "Ausgeschaltet",
+            "signal": "M1",
+            "aktiv": false,
+            "temperatur": 20,
+            "sekunden": 0,
+            "stellungen": {
+              "S1": 0
+            },
+            "schritte": [
+              {
+                "temperatur": 20,
+                "sekunden": 0,
+                "stellungen": {
+                  "S1": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "messungen": [
+      {
+        "art": "messen",
+        "von": "G1:L",
+        "nach": "G1:N",
+        "wert": 230
+      },
+      {
+        "art": "durchgang",
+        "von": "G1:N",
+        "nach": "M1:U2",
+        "wert": true
+      },
+      {
+        "art": "durchgang",
+        "von": "G1:L",
+        "nach": "M1:U1",
+        "wert": false
+      }
+    ]
+  }
+}

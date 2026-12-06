@@ -1,0 +1,1032 @@
+{
+  "format": "redion-elektro-uebung",
+  "version": 1,
+  "projekt": {
+    "id": "motor-minuterie",
+    "aufgabe": "eigen",
+    "art": "fertig",
+    "adern": [
+      {
+        "id": "a1",
+        "von": "G1:L",
+        "nach": "F1:2",
+        "ziel": "F1:2"
+      },
+      {
+        "id": "a2",
+        "von": "F1:1",
+        "nach": "J1",
+        "ziel": "J1",
+        "wegpunkte": [
+          [
+            66,
+            80
+          ]
+        ]
+      },
+      {
+        "id": "a3",
+        "von": "J1",
+        "nach": "J2",
+        "ziel": "J2"
+      },
+      {
+        "id": "a4",
+        "von": "J2",
+        "nach": "J3",
+        "ziel": "J3"
+      },
+      {
+        "id": "a5",
+        "von": "J3",
+        "nach": "J4",
+        "ziel": "J4"
+      },
+      {
+        "id": "a6",
+        "von": "J4",
+        "nach": "J5",
+        "ziel": "J5"
+      },
+      {
+        "id": "a7",
+        "von": "J1",
+        "nach": "S1:3",
+        "ziel": "S1:3"
+      },
+      {
+        "id": "a8",
+        "von": "J2",
+        "nach": "S2:3",
+        "ziel": "S2:3"
+      },
+      {
+        "id": "a9",
+        "von": "S1:4",
+        "nach": "J6",
+        "ziel": "J6"
+      },
+      {
+        "id": "a10",
+        "von": "S2:4",
+        "nach": "J6",
+        "ziel": "J6",
+        "wegpunkte": [
+          [
+            285,
+            235
+          ]
+        ]
+      },
+      {
+        "id": "a11",
+        "von": "J6",
+        "nach": "K1:A1",
+        "ziel": "K1:A1"
+      },
+      {
+        "id": "a12",
+        "von": "J3",
+        "nach": "K1k1:13",
+        "ziel": "K1k1:13"
+      },
+      {
+        "id": "a13",
+        "von": "K1k1:14",
+        "nach": "Q1:A1",
+        "ziel": "Q1:A1"
+      },
+      {
+        "id": "a14",
+        "von": "J4",
+        "nach": "Q1k1:1",
+        "ziel": "Q1k1:1"
+      },
+      {
+        "id": "a15",
+        "von": "Q1k1:2",
+        "nach": "M1:U1",
+        "ziel": "M1:U1"
+      },
+      {
+        "id": "a16",
+        "von": "J5",
+        "nach": "Q1k2:13",
+        "ziel": "Q1k2:13"
+      },
+      {
+        "id": "a17",
+        "von": "Q1k2:14",
+        "nach": "P1:X1",
+        "ziel": "P1:X1"
+      },
+      {
+        "id": "a18",
+        "von": "J5",
+        "nach": "Q1k3:21",
+        "ziel": "Q1k3:21",
+        "wegpunkte": [
+          [
+            745,
+            80
+          ]
+        ]
+      },
+      {
+        "id": "a19",
+        "von": "Q1k3:22",
+        "nach": "P2:X1",
+        "ziel": "P2:X1"
+      },
+      {
+        "id": "a20",
+        "von": "G1:N",
+        "nach": "J7",
+        "ziel": "J7",
+        "wegpunkte": [
+          [
+            66,
+            420
+          ]
+        ]
+      },
+      {
+        "id": "a21",
+        "von": "J7",
+        "nach": "J8",
+        "ziel": "J8"
+      },
+      {
+        "id": "a22",
+        "von": "J8",
+        "nach": "J9",
+        "ziel": "J9"
+      },
+      {
+        "id": "a23",
+        "von": "J9",
+        "nach": "J10",
+        "ziel": "J10"
+      },
+      {
+        "id": "a24",
+        "von": "K1:A2",
+        "nach": "J7",
+        "ziel": "J7"
+      },
+      {
+        "id": "a25",
+        "von": "Q1:A2",
+        "nach": "J8",
+        "ziel": "J8"
+      },
+      {
+        "id": "a26",
+        "von": "M1:U2",
+        "nach": "J9",
+        "ziel": "J9"
+      },
+      {
+        "id": "a27",
+        "von": "P1:X2",
+        "nach": "J10",
+        "ziel": "J10"
+      },
+      {
+        "id": "a28",
+        "von": "P2:X2",
+        "nach": "J10",
+        "ziel": "J10",
+        "wegpunkte": [
+          [
+            745,
+            420
+          ]
+        ]
+      }
+    ],
+    "orte": {
+      "G1": [
+        66,
+        289
+      ],
+      "F1": [
+        66,
+        160
+      ],
+      "S1": [
+        175,
+        160
+      ],
+      "S2": [
+        285,
+        160
+      ],
+      "K1": [
+        175,
+        325
+      ],
+      "Q1": [
+        395,
+        325
+      ],
+      "M1": [
+        510,
+        325
+      ],
+      "P1": [
+        625,
+        325
+      ],
+      "P2": [
+        745,
+        325
+      ]
+    },
+    "kabel": [],
+    "entwurf": {
+      "name": "Motor mit Minuterie und Betriebsanzeige",
+      "teile": [
+        {
+          "id": "G1",
+          "bmk": "G1",
+          "zeichen": "wechselspannung",
+          "klemmen": [
+            "L",
+            "N"
+          ],
+          "punkt": [
+            66,
+            289
+          ],
+          "werte": {
+            "U": 24
+          },
+          "katalog": "quelle"
+        },
+        {
+          "id": "F1",
+          "bmk": "F1",
+          "zeichen": "sicherung",
+          "klemmen": [
+            "1",
+            "2"
+          ],
+          "punkt": [
+            66,
+            160
+          ],
+          "werte": {
+            "In": 10
+          },
+          "katalog": "sicherung",
+          "abschnitt": "Versorgung"
+        },
+        {
+          "id": "S1",
+          "bmk": "S1",
+          "zeichen": "taster-schliesser",
+          "klemmen": [
+            "3",
+            "4"
+          ],
+          "punkt": [
+            175,
+            160
+          ],
+          "katalog": "taster",
+          "abschnitt": "Steuerung"
+        },
+        {
+          "id": "S2",
+          "bmk": "S2",
+          "zeichen": "taster-schliesser",
+          "klemmen": [
+            "3",
+            "4"
+          ],
+          "punkt": [
+            285,
+            160
+          ],
+          "katalog": "taster"
+        },
+        {
+          "id": "K1",
+          "bmk": "K1",
+          "zeichen": "spule-abfallverzoegert",
+          "klemmen": [
+            "A1",
+            "A2"
+          ],
+          "punkt": [
+            175,
+            325
+          ],
+          "werte": {
+            "Un": 24,
+            "dauer": 30
+          },
+          "katalog": "treppenautomat"
+        },
+        {
+          "id": "K1k1",
+          "bmk": "K1",
+          "zeichen": "schuetz-schliesser",
+          "klemmen": [
+            "13",
+            "14"
+          ],
+          "punkt": [
+            395,
+            160
+          ],
+          "katalog": "schliesser"
+        },
+        {
+          "id": "Q1",
+          "bmk": "Q1",
+          "zeichen": "spule",
+          "klemmen": [
+            "A1",
+            "A2"
+          ],
+          "punkt": [
+            395,
+            325
+          ],
+          "werte": {
+            "Un": 24
+          },
+          "katalog": "schuetz"
+        },
+        {
+          "id": "Q1k1",
+          "bmk": "Q1",
+          "zeichen": "schuetz-hauptkontakt",
+          "klemmen": [
+            "1",
+            "2"
+          ],
+          "punkt": [
+            510,
+            160
+          ],
+          "katalog": "hauptkontakt",
+          "abschnitt": "Motor"
+        },
+        {
+          "id": "M1",
+          "bmk": "M1",
+          "zeichen": "motor-wechselstrom",
+          "klemmen": [
+            "U1",
+            "U2"
+          ],
+          "punkt": [
+            510,
+            325
+          ],
+          "werte": {
+            "Un": 24,
+            "R": 66
+          },
+          "katalog": "motor"
+        },
+        {
+          "id": "Q1k2",
+          "bmk": "Q1",
+          "zeichen": "schuetz-schliesser",
+          "klemmen": [
+            "13",
+            "14"
+          ],
+          "punkt": [
+            625,
+            160
+          ],
+          "katalog": "schliesser",
+          "abschnitt": "Meldungen"
+        },
+        {
+          "id": "P1",
+          "bmk": "P1",
+          "zeichen": "lampe",
+          "klemmen": [
+            "X1",
+            "X2"
+          ],
+          "punkt": [
+            625,
+            325
+          ],
+          "werte": {
+            "Un": 24
+          },
+          "katalog": "lampe"
+        },
+        {
+          "id": "Q1k3",
+          "bmk": "Q1",
+          "zeichen": "schuetz-oeffner",
+          "klemmen": [
+            "21",
+            "22"
+          ],
+          "punkt": [
+            745,
+            160
+          ],
+          "katalog": "oeffner"
+        },
+        {
+          "id": "P2",
+          "bmk": "P2",
+          "zeichen": "lampe",
+          "klemmen": [
+            "X1",
+            "X2"
+          ],
+          "punkt": [
+            745,
+            325
+          ],
+          "werte": {
+            "Un": 24
+          },
+          "katalog": "lampe"
+        }
+      ],
+      "namen": {
+        "G1": "Wechselspannungsquelle",
+        "F1": "Sicherung",
+        "S1": "Taster",
+        "S2": "Taster",
+        "K1": "Minuterie",
+        "Q1": "Schützspule",
+        "M1": "Wechselstrommotor",
+        "P1": "Betrieb",
+        "P2": "Bereit"
+      },
+      "knoten": {
+        "J1": [
+          175,
+          80
+        ],
+        "J2": [
+          285,
+          80
+        ],
+        "J3": [
+          395,
+          80
+        ],
+        "J4": [
+          510,
+          80
+        ],
+        "J5": [
+          625,
+          80
+        ],
+        "J6": [
+          175,
+          235
+        ],
+        "J7": [
+          175,
+          420
+        ],
+        "J8": [
+          395,
+          420
+        ],
+        "J9": [
+          510,
+          420
+        ],
+        "J10": [
+          625,
+          420
+        ]
+      },
+      "front": {
+        "G1": [
+          40,
+          85
+        ],
+        "F1": [
+          190,
+          85
+        ],
+        "S1": [
+          340,
+          85
+        ],
+        "S2": [
+          490,
+          85
+        ],
+        "K1": [
+          640,
+          85
+        ],
+        "Q1": [
+          42,
+          275
+        ],
+        "M1": [
+          300,
+          275
+        ],
+        "P1": [
+          458,
+          275
+        ],
+        "P2": [
+          625,
+          275
+        ]
+      },
+      "raeume": [
+        "Technikraum",
+        "Arbeitsraum"
+      ],
+      "auftrag": {
+        "text": "Drücke S1 oder S2. Verfolge den Strom über K1 und Q1 zum Motor M1. Beobachte die Betriebslampe P1 und die Bereitlampe P2 beim Loslassen und nach 30 Sekunden.",
+        "muster": [
+          {
+            "id": "a1",
+            "von": "G1:L",
+            "nach": "F1:2",
+            "ziel": "F1:2"
+          },
+          {
+            "id": "a2",
+            "von": "F1:1",
+            "nach": "J1",
+            "ziel": "J1",
+            "wegpunkte": [
+              [
+                66,
+                80
+              ]
+            ]
+          },
+          {
+            "id": "a3",
+            "von": "J1",
+            "nach": "J2",
+            "ziel": "J2"
+          },
+          {
+            "id": "a4",
+            "von": "J2",
+            "nach": "J3",
+            "ziel": "J3"
+          },
+          {
+            "id": "a5",
+            "von": "J3",
+            "nach": "J4",
+            "ziel": "J4"
+          },
+          {
+            "id": "a6",
+            "von": "J4",
+            "nach": "J5",
+            "ziel": "J5"
+          },
+          {
+            "id": "a7",
+            "von": "J1",
+            "nach": "S1:3",
+            "ziel": "S1:3"
+          },
+          {
+            "id": "a8",
+            "von": "J2",
+            "nach": "S2:3",
+            "ziel": "S2:3"
+          },
+          {
+            "id": "a9",
+            "von": "S1:4",
+            "nach": "J6",
+            "ziel": "J6"
+          },
+          {
+            "id": "a10",
+            "von": "S2:4",
+            "nach": "J6",
+            "ziel": "J6",
+            "wegpunkte": [
+              [
+                285,
+                235
+              ]
+            ]
+          },
+          {
+            "id": "a11",
+            "von": "J6",
+            "nach": "K1:A1",
+            "ziel": "K1:A1"
+          },
+          {
+            "id": "a12",
+            "von": "J3",
+            "nach": "K1k1:13",
+            "ziel": "K1k1:13"
+          },
+          {
+            "id": "a13",
+            "von": "K1k1:14",
+            "nach": "Q1:A1",
+            "ziel": "Q1:A1"
+          },
+          {
+            "id": "a14",
+            "von": "J4",
+            "nach": "Q1k1:1",
+            "ziel": "Q1k1:1"
+          },
+          {
+            "id": "a15",
+            "von": "Q1k1:2",
+            "nach": "M1:U1",
+            "ziel": "M1:U1"
+          },
+          {
+            "id": "a16",
+            "von": "J5",
+            "nach": "Q1k2:13",
+            "ziel": "Q1k2:13"
+          },
+          {
+            "id": "a17",
+            "von": "Q1k2:14",
+            "nach": "P1:X1",
+            "ziel": "P1:X1"
+          },
+          {
+            "id": "a18",
+            "von": "J5",
+            "nach": "Q1k3:21",
+            "ziel": "Q1k3:21",
+            "wegpunkte": [
+              [
+                745,
+                80
+              ]
+            ]
+          },
+          {
+            "id": "a19",
+            "von": "Q1k3:22",
+            "nach": "P2:X1",
+            "ziel": "P2:X1"
+          },
+          {
+            "id": "a20",
+            "von": "G1:N",
+            "nach": "J7",
+            "ziel": "J7",
+            "wegpunkte": [
+              [
+                66,
+                420
+              ]
+            ]
+          },
+          {
+            "id": "a21",
+            "von": "J7",
+            "nach": "J8",
+            "ziel": "J8"
+          },
+          {
+            "id": "a22",
+            "von": "J8",
+            "nach": "J9",
+            "ziel": "J9"
+          },
+          {
+            "id": "a23",
+            "von": "J9",
+            "nach": "J10",
+            "ziel": "J10"
+          },
+          {
+            "id": "a24",
+            "von": "K1:A2",
+            "nach": "J7",
+            "ziel": "J7"
+          },
+          {
+            "id": "a25",
+            "von": "Q1:A2",
+            "nach": "J8",
+            "ziel": "J8"
+          },
+          {
+            "id": "a26",
+            "von": "M1:U2",
+            "nach": "J9",
+            "ziel": "J9"
+          },
+          {
+            "id": "a27",
+            "von": "P1:X2",
+            "nach": "J10",
+            "ziel": "J10"
+          },
+          {
+            "id": "a28",
+            "von": "P2:X2",
+            "nach": "J10",
+            "ziel": "J10",
+            "wegpunkte": [
+              [
+                745,
+                420
+              ]
+            ]
+          }
+        ],
+        "start": [
+          {
+            "id": "a1",
+            "von": "G1:L",
+            "nach": "F1:2",
+            "ziel": "F1:2"
+          },
+          {
+            "id": "a2",
+            "von": "F1:1",
+            "nach": "J1",
+            "ziel": "J1",
+            "wegpunkte": [
+              [
+                66,
+                80
+              ]
+            ]
+          },
+          {
+            "id": "a3",
+            "von": "J1",
+            "nach": "J2",
+            "ziel": "J2"
+          },
+          {
+            "id": "a4",
+            "von": "J2",
+            "nach": "J3",
+            "ziel": "J3"
+          },
+          {
+            "id": "a5",
+            "von": "J3",
+            "nach": "J4",
+            "ziel": "J4"
+          },
+          {
+            "id": "a6",
+            "von": "J4",
+            "nach": "J5",
+            "ziel": "J5"
+          },
+          {
+            "id": "a7",
+            "von": "J1",
+            "nach": "S1:3",
+            "ziel": "S1:3"
+          },
+          {
+            "id": "a9",
+            "von": "S1:4",
+            "nach": "J6",
+            "ziel": "J6"
+          },
+          {
+            "id": "a11",
+            "von": "J6",
+            "nach": "K1:A1",
+            "ziel": "K1:A1"
+          },
+          {
+            "id": "a12",
+            "von": "J3",
+            "nach": "K1k1:13",
+            "ziel": "K1k1:13"
+          },
+          {
+            "id": "a14",
+            "von": "J4",
+            "nach": "Q1k1:1",
+            "ziel": "Q1k1:1"
+          },
+          {
+            "id": "a16",
+            "von": "J5",
+            "nach": "Q1k2:13",
+            "ziel": "Q1k2:13"
+          },
+          {
+            "id": "a18",
+            "von": "J5",
+            "nach": "Q1k3:21",
+            "ziel": "Q1k3:21",
+            "wegpunkte": [
+              [
+                745,
+                80
+              ]
+            ]
+          },
+          {
+            "id": "a20",
+            "von": "G1:N",
+            "nach": "J7",
+            "ziel": "J7",
+            "wegpunkte": [
+              [
+                66,
+                420
+              ]
+            ]
+          },
+          {
+            "id": "a21",
+            "von": "J7",
+            "nach": "J8",
+            "ziel": "J8"
+          },
+          {
+            "id": "a22",
+            "von": "J8",
+            "nach": "J9",
+            "ziel": "J9"
+          },
+          {
+            "id": "a23",
+            "von": "J9",
+            "nach": "J10",
+            "ziel": "J10"
+          },
+          {
+            "id": "a24",
+            "von": "K1:A2",
+            "nach": "J7",
+            "ziel": "J7"
+          },
+          {
+            "id": "a25",
+            "von": "Q1:A2",
+            "nach": "J8",
+            "ziel": "J8"
+          },
+          {
+            "id": "a26",
+            "von": "M1:U2",
+            "nach": "J9",
+            "ziel": "J9"
+          },
+          {
+            "id": "a27",
+            "von": "P1:X2",
+            "nach": "J10",
+            "ziel": "J10"
+          },
+          {
+            "id": "a28",
+            "von": "P2:X2",
+            "nach": "J10",
+            "ziel": "J10",
+            "wegpunkte": [
+              [
+                745,
+                420
+              ]
+            ]
+          }
+        ],
+        "prueffaelle": [
+          {
+            "temperatur": 20,
+            "sekunden": 0,
+            "stellungen": {},
+            "name": "Bereitmeldung in Ruhe",
+            "signal": "P2",
+            "aktiv": true
+          },
+          {
+            "temperatur": 20,
+            "sekunden": 0,
+            "stellungen": {
+              "S1": 1
+            },
+            "name": "Taster 1 startet Motor",
+            "signal": "M1",
+            "aktiv": true
+          },
+          {
+            "temperatur": 20,
+            "sekunden": 0,
+            "stellungen": {
+              "S2": 1
+            },
+            "name": "Taster 2 startet Motor",
+            "signal": "M1",
+            "aktiv": true
+          },
+          {
+            "temperatur": 20,
+            "sekunden": 15,
+            "stellungen": {},
+            "schritte": [
+              {
+                "temperatur": 20,
+                "sekunden": 0,
+                "stellungen": {
+                  "S1": 1
+                }
+              },
+              {
+                "temperatur": 20,
+                "sekunden": 0,
+                "stellungen": {}
+              }
+            ],
+            "name": "Betrieb im Nachlauf",
+            "signal": "P1",
+            "aktiv": true
+          },
+          {
+            "temperatur": 20,
+            "sekunden": 30,
+            "stellungen": {},
+            "schritte": [
+              {
+                "temperatur": 20,
+                "sekunden": 0,
+                "stellungen": {
+                  "S1": 1
+                }
+              },
+              {
+                "temperatur": 20,
+                "sekunden": 0,
+                "stellungen": {}
+              }
+            ],
+            "name": "Motor nach 30 s aus",
+            "signal": "M1",
+            "aktiv": false
+          },
+          {
+            "temperatur": 20,
+            "sekunden": 30,
+            "stellungen": {},
+            "schritte": [
+              {
+                "temperatur": 20,
+                "sekunden": 0,
+                "stellungen": {
+                  "S1": 1
+                }
+              },
+              {
+                "temperatur": 20,
+                "sekunden": 0,
+                "stellungen": {}
+              }
+            ],
+            "name": "Bereitmeldung kehrt zurück",
+            "signal": "P2",
+            "aktiv": true
+          }
+        ],
+        "fehlersuche": {
+          "ader": "a10",
+          "text": "S1 startet den Motor, S2 reagiert nicht. Finde die unterbrochene Ader.",
+          "schritte": [
+            {
+              "art": "messen",
+              "von": "S2:3",
+              "nach": "G1:N",
+              "hinweis": "Prüfe, ob an S2 die Steuerspannung anliegt."
+            },
+            {
+              "art": "durchgang",
+              "von": "S2:4",
+              "nach": "J6",
+              "hinweis": "Schalte die Versorgung aus und prüfe die Verbindung vom Tasterausgang zum Knoten J6."
+            }
+          ]
+        }
+      }
+    }
+  }
+}

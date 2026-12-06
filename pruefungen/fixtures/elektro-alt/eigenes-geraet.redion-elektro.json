@@ -1,0 +1,90 @@
+{
+  "format": "redion-elektro-uebung",
+  "version": 1,
+  "projekt": {
+    "id": "eigenes-geraet",
+    "aufgabe": "eigen",
+    "art": "fertig",
+    "adern": [],
+    "orte": {
+      "G1": [
+        140,
+        200
+      ],
+      "S1": [
+        360,
+        200
+      ]
+    },
+    "kabel": [],
+    "entwurf": {
+      "name": "Neue Elektroübung",
+      "teile": [
+        {
+          "id": "G1",
+          "bmk": "G1",
+          "zeichen": "wechselspannung",
+          "klemmen": [
+            "L",
+            "N"
+          ],
+          "punkt": [
+            140,
+            200
+          ],
+          "werte": {
+            "U": 24
+          },
+          "katalog": "quelle"
+        },
+        {
+          "id": "S1",
+          "bmk": "S1",
+          "zeichen": "taster-schliesser",
+          "klemmen": [
+            "3",
+            "4"
+          ],
+          "punkt": [
+            360,
+            200
+          ],
+          "katalog": "taster",
+          "eigen": {
+            "id": "hausklingel",
+            "name": "Hausklingel-Taster",
+            "basis": "taster",
+            "symbol": "HK",
+            "klemmen": [
+              "Klingel A",
+              "Klingel B"
+            ]
+          },
+          "beschriftungen": {
+            "3": "Klingel A",
+            "4": "Klingel B"
+          }
+        }
+      ],
+      "namen": {
+        "G1": "Wechselspannungsquelle",
+        "S1": "Hausklingel-Taster"
+      },
+      "knoten": {},
+      "front": {
+        "G1": [
+          140,
+          200
+        ],
+        "S1": [
+          360,
+          200
+        ]
+      },
+      "raeume": [
+        "Technikraum",
+        "Arbeitsraum"
+      ]
+    }
+  }
+}
