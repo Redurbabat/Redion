@@ -15302,6 +15302,15 @@ body[data-bewegung="ruhig"] .sp-wrap .sp-flaeche .sp-umgelegt .sp-klinge{animati
 @media (min-width: 821px) {
   body:has(.ta-labor[data-planfokus="true"]) { --kante-b: 0px; }
   body:has(.ta-labor[data-planfokus="true"]) :is(#sidebar, #kante, #studio-divider, #btn-side) { display: none; }
+  /* §37 Planfokus bei 853 × 480 (Windows 150 %): der Plan bekommt die Breite des Fensters und die
+     Höhe unter der Redion-Leiste. Ohne Seitenwerkzeuge (#topbar, Zurück/Vor/Krümel/KI) und ohne die
+     60-px-Ränder der Seite liegt der Plan bei 60 % statt 41 %. Der Knopf „Planfokus" steht weiter in
+     der Werkzeugzeile, Esc beendet ebenfalls. Gemessen: elektro-windows-groessen (Planfokus 853). */
+  body:has(.ta-labor[data-planfokus="true"]) #topbar { display: none; }
+  body:has(.ta-labor[data-planfokus="true"]) #page.wide { padding-inline: 0; }
+  .ta-labor[data-planfokus="true"] { padding-top: 4px; }
+  .ta-labor[data-planfokus="true"] .ta-header { margin-bottom: 0; }
+  .ta-labor[data-planfokus="true"] .ta-werkzeuge { padding-block: 0; }
 }
 .ta-labor button, .ta-labor select, .ta-projektmenue summary {
   appearance: none;
@@ -32859,7 +32868,7 @@ window.artKennt = artKennt;
 /* ===== quell/kern/einstellung/stand.js ===== */
 "use strict";
 /*! ERZEUGT — NICHT VON HAND ÄNDERN. Quelle: src/kern/einstellung/stand.ts (npm run bauen:ts). */
-const Stand = { fassung: 1824, inhalt: '6fb39dd11a1bbca3', gebaut: '2026-12-06T07:38:10.510Z' };
+const Stand = { fassung: 1825, inhalt: 'ba281d65c959ca76', gebaut: '2026-12-06T08:05:52.722Z' };
 window.Stand = Stand;
 
 </script>
@@ -96577,16 +96586,54 @@ const TemperaturalarmModell = (() => {
             && (f.schritte === undefined || (Array.isArray(f.schritte) && f.schritte.length <= 20 && f.schritte.every(schrittGueltig))));
     }
     const dateiArt = 'redion-elektro-uebung';
-    function eigeneGeraeteVon(p) {
+    const STAENDE_MAX = 20;
+    const STAND_NAME_MAX = 60;
+    const gueltigeZeit = (z) => typeof z === 'string' && !Number.isNaN(Date.parse(z));
+    const istStand = (s) => {
+        if (!struktur(s))
+            return false;
+        return typeof s.id === 'string' && s.id.length > 0 && s.id.length <= 80
+            && typeof s.name === 'string' && s.name.trim().length > 0 && s.name.length <= STAND_NAME_MAX
+            && gueltigeZeit(s.zeit) && istProjekt(s.projekt);
+    };
+    function staendeAusDatei(roh, meldungen) {
+        if (roh === undefined)
+            return [];
+        if (!Array.isArray(roh)) {
+            meldungen.push('Die gespeicherten Stände in der Datei sind nicht lesbar und wurden nicht übernommen.');
+            return [];
+        }
+        const ids = new Set();
+        const gut = [];
+        for (const s of roh) {
+            if (!istStand(s) || ids.has(s.id))
+                continue;
+            ids.add(s.id);
+            gut.push(s);
+        }
+        const verworfen = roh.length - gut.length;
+        if (verworfen)
+            meldungen.push(`${verworfen} von ${roh.length} gespeicherten Ständen waren ungültig oder doppelt und wurden nicht übernommen.`);
+        if (gut.length > STAENDE_MAX) {
+            meldungen.push(`Es wurden nur die jüngsten ${STAENDE_MAX} von ${gut.length} gespeicherten Ständen übernommen.`);
+            return gut.slice(-STAENDE_MAX);
+        }
+        return gut;
+    }
+    function eigeneGeraeteVon(p, staende = []) {
         const gefunden = new Map();
-        for (const t of p.entwurf?.teile ?? [])
-            if (t.eigen && !gefunden.has(t.eigen.id))
-                gefunden.set(t.eigen.id, structuredClone(t.eigen));
+        for (const q of [p, ...staende.map(s => s.projekt)]) {
+            for (const t of q.entwurf?.teile ?? [])
+                if (t.eigen && !gefunden.has(t.eigen.id))
+                    gefunden.set(t.eigen.id, structuredClone(t.eigen));
+        }
         return [...gefunden.values()];
     }
-    const exportieren = (p) => {
-        const geraete = eigeneGeraeteVon(p);
-        return JSON.stringify({ format: dateiArt, version: 1, projekt: p, ...(geraete.length ? { eigeneGeraete: geraete } : {}) }, null, 2);
+    const exportieren = (p, staende = []) => {
+        const geraete = eigeneGeraeteVon(p, staende);
+        const liste = staende.filter(istStand);
+        return JSON.stringify({ format: dateiArt, version: 1, projekt: p, ...(geraete.length ? { eigeneGeraete: geraete } : {}),
+            ...(liste.length ? { staende: liste } : {}) }, null, 2);
     };
     function importieren(text, id) {
         try {
@@ -96612,12 +96659,14 @@ const TemperaturalarmModell = (() => {
                 return null;
             const meldungen = [];
             const projekt = { ...datei.projekt, id };
+            const staende = staendeAusDatei(datei.staende, meldungen).map(s => ({ ...s, projekt: { ...s.projekt, id } }));
             if (vorhanden.projektIds.includes(datei.projekt.id))
                 meldungen.push('Die Kennung des Projekts ist schon vergeben. Es wurde als Kopie mit neuer Kennung importiert.');
-            const belegt = new Set([...vorhanden.geraete.map(g => g.id), ...eigeneGeraeteVon(projekt).map(g => g.id)]);
+            const alleGeraete = eigeneGeraeteVon(projekt, staende);
+            const belegt = new Set([...vorhanden.geraete.map(g => g.id), ...alleGeraete.map(g => g.id)]);
             const neueGeraete = [];
             const umbiegen = new Map();
-            for (const g of eigeneGeraeteVon(projekt)) {
+            for (const g of alleGeraete) {
                 const bisher = vorhanden.geraete.find(v => v.id === g.id);
                 if (bisher && kanonisch(bisher) === kanonisch(g))
                     continue;
@@ -96633,10 +96682,15 @@ const TemperaturalarmModell = (() => {
                 neueGeraete.push({ ...g, id: neu });
                 meldungen.push(`Das eigene Gerät «${g.name}» gibt es schon mit anderem Inhalt. Es wurde als neues Gerät angelegt.`);
             }
-            if (umbiegen.size && projekt.entwurf) {
-                projekt.entwurf = { ...projekt.entwurf, teile: projekt.entwurf.teile.map(t => t.eigen && umbiegen.has(t.eigen.id) ? { ...t, eigen: { ...t.eigen, id: umbiegen.get(t.eigen.id) } } : t) };
-            }
-            return { projekt, neueGeraete, meldungen };
+            const umbiegeProjekt = (q) => umbiegen.size && q.entwurf
+                ? { ...q, entwurf: { ...q.entwurf, teile: q.entwurf.teile.map(t => t.eigen && umbiegen.has(t.eigen.id) ? { ...t, eigen: { ...t.eigen, id: umbiegen.get(t.eigen.id) } } : t) } }
+                : q;
+            return {
+                projekt: umbiegeProjekt(projekt),
+                staende: staende.map(s => ({ ...s, projekt: umbiegeProjekt(s.projekt) })),
+                neueGeraete,
+                meldungen,
+            };
         }
         catch {
             return null;
@@ -96836,7 +96890,7 @@ const TemperaturalarmModell = (() => {
     };
     const fuerProjekt = (p) => p.entwurf ? fuer('eigen', entwurfsvorlage(p)) : modelle[vorlagenCode(p)];
     return { ...modelle.alarm, modelle, codes, aufgabeVon, istAufgabe, istModus, istProjekt, fuerProjekt, klemmenLeisten, klemmenNummerieren, klemmeVerschieben, klemmeLeisteSetzen, klemmeBruecke,
-        katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, uebungsreihe, amperemeterEinsetzen, fehlerarten, fehlerStellen, kontaktPins, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, importierePaket, eigeneGeraeteVon, listenNamen, listeZeilen, listeCsv, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen, austauschErsatz, austauschPlan, austauschen };
+        katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, uebungsreihe, amperemeterEinsetzen, fehlerarten, fehlerStellen, kontaktPins, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, importierePaket, eigeneGeraeteVon, STAENDE_MAX, STAND_NAME_MAX, istStand, listenNamen, listeZeilen, listeCsv, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen, austauschErsatz, austauschPlan, austauschen };
 })();
 
 </script>
@@ -97324,17 +97378,8 @@ const Temperaturalarm = (() => {
     };
     const speicherNotsicherung = 'elektro:notsicherung:v1';
     const staendeSchluessel = (projektId) => 'elektro:staende:v1:' + projektId;
-    const STAENDE_MAX = 20;
-    const STAND_NAME_MAX = 60;
+    const { STAENDE_MAX, STAND_NAME_MAX, istStand } = werkstatt;
     const gueltigeZeit = (z) => typeof z === 'string' && !Number.isNaN(Date.parse(z));
-    const istStand = (s) => {
-        if (typeof s !== 'object' || !s)
-            return false;
-        const o = s;
-        return typeof o.id === 'string' && o.id.length > 0 && o.id.length <= 80
-            && typeof o.name === 'string' && o.name.trim().length > 0 && o.name.length <= STAND_NAME_MAX
-            && gueltigeZeit(o.zeit) && werkstatt.istProjekt(o.projekt);
-    };
     const istNotsicherung = (n) => {
         if (typeof n !== 'object' || !n)
             return false;
@@ -97367,6 +97412,10 @@ const Temperaturalarm = (() => {
     async function geraeteSichern(neue) {
         if (neue.length)
             await Store.metaListeAendern(speicherGeraete, (liste) => liste.filter(werkstatt.istEigenesGeraet).concat(neue));
+    }
+    async function staendeSichern(projektId, staende) {
+        if (staende.length)
+            await Store.metaListeAendern(staendeSchluessel(projektId), (alt) => alt.filter(istStand).concat(staende));
     }
     function zeichnen(wrap, ziel, eingang, eingangsMeldung, gewaehlt) {
         let projekte = laden();
@@ -101429,7 +101478,7 @@ const Temperaturalarm = (() => {
                 const farbwahl = !planBedienen && bearbeitbar() && modus === 'verdrahten' && !werkstatt.fehlerAktiv(projekt)
                     ? aktion('ader-farbe', farbpunkt(neueAderfarbe) + farbname, '', `aria-label="Aderfarbe für neue Adern: ${farbname}" title="Farbe für neue Adern"`) : '';
                 const verdrahten = werkstatt.fehlerAktiv(projekt) ? '' : aktion('modus', 'Verdrahten', 'verdrahten', `aria-pressed="${tatigkeit === 'zeichnen'}"`);
-                const messen = aktion('modus', 'Messen', 'messen', `aria-label="Spannung messen" title="Spannung messen" aria-pressed="${modus === 'messen'}"`);
+                const messen = aktion('modus', tatigkeitsAnsicht ? 'Spannung' : 'Messen', 'messen', `aria-label="Spannung messen" title="Spannung messen" aria-pressed="${modus === 'messen'}"`);
                 const durchgang = aktion('modus', 'Durchgang prüfen', 'durchgang', `aria-pressed="${modus === 'durchgang'}"`);
                 const klemme = ansicht === 'geraete' && anschlussseite && ersterPin ? aktion('klemme-schema', 'Klemme im Schema') : '';
                 if (!tatigkeitsAnsicht) {
@@ -102325,7 +102374,7 @@ const Temperaturalarm = (() => {
                     return;
                 case 'export': {
                     const name = titel(projekt).replace(/[^a-z0-9äöüéà -]/gi, '-').trim() || 'elektro-uebung';
-                    const datei = new Blob([werkstatt.exportieren(projekt)], { type: 'application/json' });
+                    const datei = new Blob([werkstatt.exportieren(projekt, staendeVon(projekt.id))], { type: 'application/json' });
                     if (datei.size > projektDateiLimit) {
                         lauftext('Die Projektdatei ist grösser als 16 MB.');
                         return;
@@ -103417,6 +103466,7 @@ const Temperaturalarm = (() => {
             try {
                 const paket = await leseProjektDatei(datei, vorhandenesZumImport());
                 await geraeteSichern(paket.neueGeraete);
+                await staendeSichern(paket.projekt.id, paket.staende);
                 if (!wurzel.isConnected)
                     return;
                 eigeneKopie(paket.projekt, ['Projekt als neue Kopie importiert.', ...paket.meldungen].join(' '));
@@ -103514,6 +103564,7 @@ const Temperaturalarm = (() => {
     async function importDatei(datei) {
         const paket = await leseProjektDatei(datei, vorhandenesZumImport());
         await geraeteSichern(paket.neueGeraete);
+        await staendeSichern(paket.projekt.id, paket.staende);
         oeffne(werkstatt.aufgabeVon(paket.projekt), paket.projekt, paket.meldungen.join(' ') || undefined);
     }
     function schaltplanUebernehmen(plan, geometrie) {

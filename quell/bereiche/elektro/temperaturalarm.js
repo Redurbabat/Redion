@@ -57,17 +57,8 @@ const Temperaturalarm = (() => {
     };
     const speicherNotsicherung = 'elektro:notsicherung:v1';
     const staendeSchluessel = (projektId) => 'elektro:staende:v1:' + projektId;
-    const STAENDE_MAX = 20;
-    const STAND_NAME_MAX = 60;
+    const { STAENDE_MAX, STAND_NAME_MAX, istStand } = werkstatt;
     const gueltigeZeit = (z) => typeof z === 'string' && !Number.isNaN(Date.parse(z));
-    const istStand = (s) => {
-        if (typeof s !== 'object' || !s)
-            return false;
-        const o = s;
-        return typeof o.id === 'string' && o.id.length > 0 && o.id.length <= 80
-            && typeof o.name === 'string' && o.name.trim().length > 0 && o.name.length <= STAND_NAME_MAX
-            && gueltigeZeit(o.zeit) && werkstatt.istProjekt(o.projekt);
-    };
     const istNotsicherung = (n) => {
         if (typeof n !== 'object' || !n)
             return false;
@@ -100,6 +91,10 @@ const Temperaturalarm = (() => {
     async function geraeteSichern(neue) {
         if (neue.length)
             await Store.metaListeAendern(speicherGeraete, (liste) => liste.filter(werkstatt.istEigenesGeraet).concat(neue));
+    }
+    async function staendeSichern(projektId, staende) {
+        if (staende.length)
+            await Store.metaListeAendern(staendeSchluessel(projektId), (alt) => alt.filter(istStand).concat(staende));
     }
     function zeichnen(wrap, ziel, eingang, eingangsMeldung, gewaehlt) {
         let projekte = laden();
@@ -4162,7 +4157,7 @@ const Temperaturalarm = (() => {
                 const farbwahl = !planBedienen && bearbeitbar() && modus === 'verdrahten' && !werkstatt.fehlerAktiv(projekt)
                     ? aktion('ader-farbe', farbpunkt(neueAderfarbe) + farbname, '', `aria-label="Aderfarbe für neue Adern: ${farbname}" title="Farbe für neue Adern"`) : '';
                 const verdrahten = werkstatt.fehlerAktiv(projekt) ? '' : aktion('modus', 'Verdrahten', 'verdrahten', `aria-pressed="${tatigkeit === 'zeichnen'}"`);
-                const messen = aktion('modus', 'Messen', 'messen', `aria-label="Spannung messen" title="Spannung messen" aria-pressed="${modus === 'messen'}"`);
+                const messen = aktion('modus', tatigkeitsAnsicht ? 'Spannung' : 'Messen', 'messen', `aria-label="Spannung messen" title="Spannung messen" aria-pressed="${modus === 'messen'}"`);
                 const durchgang = aktion('modus', 'Durchgang prüfen', 'durchgang', `aria-pressed="${modus === 'durchgang'}"`);
                 const klemme = ansicht === 'geraete' && anschlussseite && ersterPin ? aktion('klemme-schema', 'Klemme im Schema') : '';
                 if (!tatigkeitsAnsicht) {
@@ -5058,7 +5053,7 @@ const Temperaturalarm = (() => {
                     return;
                 case 'export': {
                     const name = titel(projekt).replace(/[^a-z0-9äöüéà -]/gi, '-').trim() || 'elektro-uebung';
-                    const datei = new Blob([werkstatt.exportieren(projekt)], { type: 'application/json' });
+                    const datei = new Blob([werkstatt.exportieren(projekt, staendeVon(projekt.id))], { type: 'application/json' });
                     if (datei.size > projektDateiLimit) {
                         lauftext('Die Projektdatei ist grösser als 16 MB.');
                         return;
@@ -6150,6 +6145,7 @@ const Temperaturalarm = (() => {
             try {
                 const paket = await leseProjektDatei(datei, vorhandenesZumImport());
                 await geraeteSichern(paket.neueGeraete);
+                await staendeSichern(paket.projekt.id, paket.staende);
                 if (!wurzel.isConnected)
                     return;
                 eigeneKopie(paket.projekt, ['Projekt als neue Kopie importiert.', ...paket.meldungen].join(' '));
@@ -6247,6 +6243,7 @@ const Temperaturalarm = (() => {
     async function importDatei(datei) {
         const paket = await leseProjektDatei(datei, vorhandenesZumImport());
         await geraeteSichern(paket.neueGeraete);
+        await staendeSichern(paket.projekt.id, paket.staende);
         oeffne(werkstatt.aufgabeVon(paket.projekt), paket.projekt, paket.meldungen.join(' ') || undefined);
     }
     function schaltplanUebernehmen(plan, geometrie) {
