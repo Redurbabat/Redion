@@ -297,6 +297,8 @@
 }
 .ta-taetigkeit { display: inline-flex; align-items: stretch; flex: none; border: 1px solid var(--ta-line); border-radius: 8px; overflow: hidden; background: var(--bg); }
 .ta-taetigkeit > span { display: flex; align-items: center; padding-inline: 8px 4px; color: var(--ta-dim); font-size: .84rem; }
+/* §37 Nebenweg am Rechner: die Tätigkeitswahl ist mit der Maus kompakt (38 px), damit der Plan Platz behält.
+   Bei grobem Zeiger (Finger) gilt weiter unten 44 px. */
 .ta-labor .ta-werkzeuggruppe .ta-taetigkeit button { min-height: 38px; padding-inline: 11px; border: 0; border-radius: 0; background: transparent; color: var(--text); font-size: .88rem; }
 .ta-labor .ta-werkzeuggruppe .ta-taetigkeit button + button { border-inline-start: 1px solid var(--ta-line); }
 .ta-labor .ta-werkzeuggruppe .ta-taetigkeit button:not([aria-checked="true"]):hover { background: var(--ta-flaeche); }
