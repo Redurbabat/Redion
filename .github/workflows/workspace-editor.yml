@@ -9,6 +9,9 @@ on:
       - 'quell/schale/stil/studio.css'
       - 'pruefungen/workspace-editor.mts'
       - 'pruefungen/elektro-kombinationen.browser.test.mts'
+      - 'pruefungen/elektro-schaltplanuebernahme.browser.test.mts'
+      - 'src/bereiche/elektro/simulation.ts'
+      - 'quell/schale/stil/schaltatelier.css'
       - 'pruefungen/redion-mcp-sheet.browser.mts'
       - 'server/mcp/visual-blocks.ts'
       - 'src/bereiche/bloecke/arten/planflaeche.ts'
@@ -61,6 +64,12 @@ jobs:
       - name: MCP-Zeichenmarken im A4- und PDF-Editor prüfen
         if: always() && !cancelled()
         run: REDION_SHEET_SCREENSHOTS=bilder/mcp-visual node --test pruefungen/redion-mcp-sheet.browser.mts
+      - name: Gemeinsames Elektro Studio mit Desktop- und Handy-Bildern
+        if: always() && !cancelled()
+        run: |
+          npm run bauen
+          mkdir -p bilder/elektro/studio
+          REDION_SCREENSHOTS=bilder/elektro/studio node pruefungen/elektro-schaltplanuebernahme.browser.test.mts
       - name: Nur Bilder synthetischer Testdaten
         if: always()
         uses: actions/upload-artifact@v4
