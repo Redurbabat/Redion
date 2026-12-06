@@ -1918,9 +1918,9 @@ const Temperaturalarm = (() => {
         const an = relay(id);
         if (vorher.get(id) === an) continue;
         const klang = modell.teile.some(t => t.id === id && t.katalog === 'schuetz') ? 'schuetz' : 'relais';
-        if (ton) audio.impuls(klang, an);
+        if (ton) audio.impuls(klang, an ? 'an' : 'aus');
         else if (tonStart) void tonStart.then(bereit => {
-          if (bereit && ton && wurzel.isConnected) audio.impuls(klang, an);
+          if (bereit && ton && wurzel.isConnected) audio.impuls(klang, an ? 'an' : 'aus');
         });
       }
       if (ton) tonAktualisieren();
@@ -1940,11 +1940,15 @@ const Temperaturalarm = (() => {
       return tonStart;
     }
 
-    function schalterKlang(an: boolean) {
+    // Taster (Zeichen taster-schliesser) klingen beim Druck und Loslassen verschieden; Wippe
+    // (ausschalter) und Wahl (ch-schema3) haben je eigene Klänge.
+    function schalterKlang(art: 'taster' | 'schalter' | 'wahl', an: boolean) {
       if (stumm) return;
-      if (ton) audio.impuls('taster', an);
+      const typ = art === 'taster' ? 'taster' : art === 'schalter' ? 'wippe' : 'wahl';
+      const phase = art === 'taster' ? (an ? 'druck' : 'los') : (an ? 'an' : 'aus');
+      if (ton) audio.impuls(typ, phase);
       else void tonStarten().then(bereit => {
-        if (bereit && ton && wurzel.isConnected) audio.impuls('taster', an);
+        if (bereit && ton && wurzel.isConnected) audio.impuls(typ, phase);
       });
     }
 
@@ -1952,13 +1956,13 @@ const Temperaturalarm = (() => {
       const bedienung = modell.bedienung.find(b => b.id === id);
       if (!bedienung || (bedienung.art === 'taster' && tastTimer.has(id))) return;
       stellungen[id] = stellungen[id] ? 0 : 1;
-      schalterKlang(!!stellungen[id]);
+      schalterKlang(bedienung.art, !!stellungen[id]);
       aktualisieren();
       if (bedienung.art !== 'taster') return;
       tastTimer.set(id, window.setTimeout(() => {
         tastTimer.delete(id);
         stellungen[id] = 0;
-        schalterKlang(false);
+        schalterKlang('taster', false);
         if (wurzel.isConnected) aktualisieren();
       }, aufgabe === 'alarm' ? 160 : 650));
     }
@@ -3958,14 +3962,14 @@ const Temperaturalarm = (() => {
       zeichenflaeche.setPointerCapture(e.pointerId);
       gehalten = { id, zeiger: e.pointerId };
       stellungen[id] = 1;
-      schalterKlang(true);
+      schalterKlang('taster', true);
       aktualisieren();
     });
     const loslassen = (e: PointerEvent | Event) => {
       if (!gehalten || (e instanceof PointerEvent && e.pointerId !== gehalten.zeiger)) return;
       stellungen[gehalten.id] = 0;
       gehalten = null;
-      schalterKlang(false);
+      schalterKlang('taster', false);
       aktualisieren();
     };
     for (const ereignis of ['pointerup', 'pointercancel', 'lostpointercapture']) zeichenflaeche.addEventListener(ereignis, loslassen);

@@ -176,15 +176,61 @@ const TemperaturalarmTon = (() => {
   type Klang = keyof typeof aufnahmen;
   const kanaele = { taster: 'Schalter und Taster', relais: 'Relais', summer: 'Summer', motor: 'Motor', hupe: 'Horn', glocke: 'Glocke' };
   type Kanal = keyof typeof kanaele;
+  // Impulstypen: Taster (druck/los), Wippschalter (an/aus), Wahlschalter (an/aus, je Raste ein Klick),
+  // kleines Relais und Schütz (an = anziehen, aus = abfallen).
+  type Impulstyp = 'taster' | 'wippe' | 'wahl' | 'relais' | 'schuetz';
+  type Impulsphase = 'druck' | 'los' | 'an' | 'aus';
+  type Protokoll = { klang: string; phase: string; zeit: number };
+  // Protokoll der tatsächlich gespielten Klänge (nur bei eingeschaltetem Ton), höchstens 100 Einträge.
+  const protokoll: Protokoll[] = [];
+  // Synthetische Stösse: Beginn t und Dauer in Sekunden, Tonhöhe (mit Ende) oder gefiltertes Rauschen.
+  type Stoss = { t: number; dauer: number; gain: number; hz?: number; hzEnde?: number; rausch?: { typ: BiquadFilterType; hz: number; q?: number } };
+  const ANLAUF = .8;
+  const AUSLAUF = 1.4;
+  const rast = (t: number, gain: number): Stoss[] => [
+    { t, dauer: .008, gain, rausch: { typ: 'highpass', hz: 3500 } },
+    { t, dauer: .02, gain: gain * .5, hz: 2600, hzEnde: 1800 },
+  ];
+  // Wippe: Klick der Wippe, danach Einrasten mit tieferem Körper als der Taster.
+  const wippeKlang: Record<'an' | 'aus', Stoss[]> = {
+    an: [
+      { t: 0, dauer: .012, gain: .5, rausch: { typ: 'bandpass', hz: 2200, q: 1.4 } },
+      { t: .016, dauer: .07, gain: .55, hz: 150, hzEnde: 95 },
+      { t: .016, dauer: .02, gain: .2, rausch: { typ: 'highpass', hz: 3000 } },
+    ],
+    aus: [
+      { t: 0, dauer: .012, gain: .42, rausch: { typ: 'bandpass', hz: 2600, q: 1.2 } },
+      { t: .02, dauer: .06, gain: .42, hz: 120, hzEnde: 80 },
+    ],
+  };
+  // Schütz: kräftiger, tiefer Anschlag mit kurzem Nachschwingen; Abfallen leichter und heller.
+  const schuetzKlang: Record<'an' | 'aus', Stoss[]> = {
+    an: [
+      { t: 0, dauer: .014, gain: .8, rausch: { typ: 'lowpass', hz: 900, q: .8 } },
+      { t: 0, dauer: .09, gain: .9, hz: 90, hzEnde: 48 },
+      { t: .045, dauer: .07, gain: .22, hz: 130, hzEnde: 95 },
+    ],
+    aus: [
+      { t: 0, dauer: .01, gain: .35, rausch: { typ: 'highpass', hz: 3200 } },
+      { t: 0, dauer: .02, gain: .2, hz: 1900, hzEnde: 1500 },
+    ],
+  };
 
   function erstellen() {
     let kontext: AudioContext | null = null;
     const melderQuellen = new Map<string, (auslaufen?: boolean) => void>();
     let master: GainNode | null = null;
     let bereit: Promise<void> | null = null;
+    let spielt = false;
     const puffer = new Map<Klang, AudioBuffer>();
     const ausgaenge = new Map<Kanal, GainNode>();
     const pegelWerte = new Map<Kanal, number>();
+
+    function merken(klang: string, phase: string) {
+      if (!spielt || !kontext) return;
+      protokoll.push({ klang, phase, zeit: Math.round(kontext.currentTime * 1000) / 1000 });
+      if (protokoll.length > 100) protokoll.splice(0, protokoll.length - 100);
+    }
 
     function pegel(kanal: Kanal, wert?: number): number {
       if (wert === undefined) return pegelWerte.get(kanal) ?? 100;
@@ -215,9 +261,10 @@ const TemperaturalarmTon = (() => {
       }
       await Promise.all([kontext.resume(), bereit]);
       if (master) master.gain.value = 0.32;
+      spielt = true;
     }
 
-    function abspielen(typ: Klang, schleife: boolean, schneller = 1, kanal: Kanal = typ) {
+    function abspielen(typ: Klang, schleife: boolean, schneller = 1, kanal: Kanal = typ, lautheit = 1) {
       const daten = puffer.get(typ);
       const ausgang = ausgaenge.get(kanal);
       if (!kontext || !ausgang || !daten) return null;
@@ -226,44 +273,98 @@ const TemperaturalarmTon = (() => {
       quelle.buffer = daten;
       quelle.loop = schleife;
       quelle.playbackRate.value = schneller;
-      pegel.gain.value = schleife ? 0.6 : 1;
+      pegel.gain.value = schleife ? 0.6 : lautheit;
       quelle.connect(pegel).connect(ausgang);
       quelle.onended = () => { quelle.disconnect(); pegel.disconnect(); };
       quelle.start();
       return quelle;
     }
 
+    // Motor: Anlauf (Drehzahl und Pegel steigen über ANLAUF Sekunden), Betrieb (gleichmässig, leiser),
+    // Auslauf (Frequenz und Pegel fallen über AUSLAUF Sekunden). Protokoll: anlauf, betrieb, auslauf.
     function motor() {
       const aktuell = kontext;
       const ausgang = ausgaenge.get('motor');
       if (!aktuell || !ausgang) return null;
+      const t0 = aktuell.currentTime;
       const brummen = aktuell.createGain();
-      brummen.gain.setValueAtTime(0, aktuell.currentTime);
-      brummen.gain.setTargetAtTime(.09, aktuell.currentTime, .18);
+      brummen.gain.setValueAtTime(.02, t0);
+      brummen.gain.linearRampToValueAtTime(.12, t0 + ANLAUF);
+      brummen.gain.setTargetAtTime(.075, t0 + ANLAUF, .12);
       brummen.connect(ausgang);
       const toene = [49, 100, 151].map((hz, i) => {
         const ton = aktuell.createOscillator();
         const oberton = aktuell.createGain();
         oberton.gain.value = 1 / (i + 1) ** 2;
-        ton.frequency.setValueAtTime(hz * .78, aktuell.currentTime);
-        ton.frequency.setTargetAtTime(hz, aktuell.currentTime, .19);
+        ton.frequency.setValueAtTime(hz * .55, t0);
+        ton.frequency.linearRampToValueAtTime(hz, t0 + ANLAUF);
         ton.connect(oberton).connect(brummen);
         ton.onended = () => { ton.disconnect(); oberton.disconnect(); };
-        ton.start();
+        ton.start(t0);
         return ton;
       });
+      merken('motor', 'anlauf');
+      const betrieb = window.setTimeout(() => merken('motor', 'betrieb'), ANLAUF * 1000);
       return (auslaufen = false) => {
+        window.clearTimeout(betrieb);
         const jetzt = aktuell.currentTime;
-        const ende = jetzt + (auslaufen ? 1.35 : 0);
         brummen.gain.cancelScheduledValues(jetzt);
-        brummen.gain.setTargetAtTime(0, jetzt, auslaufen ? .32 : .001);
-        for (const ton of toene) {
-          ton.frequency.cancelScheduledValues(jetzt);
-          ton.frequency.setTargetAtTime(20, jetzt, .4);
-          ton.stop(ende);
+        if (auslaufen) {
+          brummen.gain.setValueAtTime(Math.max(brummen.gain.value, .0001), jetzt);
+          brummen.gain.exponentialRampToValueAtTime(.0001, jetzt + AUSLAUF);
+          for (const ton of toene) {
+            ton.frequency.cancelScheduledValues(jetzt);
+            ton.frequency.setValueAtTime(Math.max(ton.frequency.value, 1), jetzt);
+            ton.frequency.exponentialRampToValueAtTime(18, jetzt + AUSLAUF);
+            ton.stop(jetzt + AUSLAUF + .05);
+          }
+          merken('motor', 'auslauf');
+        } else {
+          brummen.gain.setTargetAtTime(0, jetzt, .01);
+          for (const ton of toene) ton.stop(jetzt + .08);
         }
         toene.at(-1)!.addEventListener('ended', () => brummen.disconnect(), { once: true });
       };
+    }
+
+    // Synthetische Klänge über einen Ausgang: Stösse aus Rauschen oder kurzen Tönen.
+    function synthese(kanal: Kanal, stoesse: Stoss[]): boolean {
+      const aktuell = kontext;
+      const ausgang = ausgaenge.get(kanal);
+      if (!aktuell || !ausgang) return false;
+      const jetzt = aktuell.currentTime;
+      for (const s of stoesse) {
+        const t0 = jetzt + s.t;
+        const verstaerker = aktuell.createGain();
+        verstaerker.gain.setValueAtTime(s.gain, t0);
+        verstaerker.gain.exponentialRampToValueAtTime(.0001, t0 + s.dauer);
+        verstaerker.connect(ausgang);
+        let quelle: AudioScheduledSourceNode;
+        if (s.rausch) {
+          const frames = Math.ceil(aktuell.sampleRate * s.dauer);
+          const puffer = aktuell.createBuffer(1, frames, aktuell.sampleRate);
+          const daten = puffer.getChannelData(0);
+          for (let i = 0; i < frames; i++) daten[i] = Math.random() * 2 - 1;
+          const rauschen = aktuell.createBufferSource();
+          const filter = aktuell.createBiquadFilter();
+          rauschen.buffer = puffer;
+          filter.type = s.rausch.typ;
+          filter.frequency.value = s.rausch.hz;
+          filter.Q.value = s.rausch.q ?? .7;
+          rauschen.connect(filter).connect(verstaerker);
+          quelle = rauschen;
+        } else {
+          const ton = aktuell.createOscillator();
+          ton.frequency.setValueAtTime(s.hz ?? 440, t0);
+          if (s.hzEnde) ton.frequency.exponentialRampToValueAtTime(s.hzEnde, t0 + s.dauer);
+          ton.connect(verstaerker);
+          quelle = ton;
+        }
+        quelle.start(t0);
+        quelle.stop(t0 + s.dauer + .02);
+        quelle.onended = () => verstaerker.disconnect();
+      }
+      return true;
     }
 
     function melder(id: string, typ: 'hupe' | 'summer' | 'glocke' | 'motor', an: boolean) {
@@ -275,9 +376,16 @@ const TemperaturalarmTon = (() => {
           return;
         }
         const neu = abspielen(typ === 'glocke' ? typ : 'hupe', typ !== 'glocke', typ === 'summer' ? 1.17 : 1, typ);
-        if (neu) melderQuellen.set(id, () => neu.stop());
+        if (neu) {
+          melderQuellen.set(id, () => neu.stop());
+          merken(typ, 'an');
+        }
       }
-      if (!an && beenden) { beenden(typ === 'motor'); melderQuellen.delete(id); }
+      if (!an && beenden) {
+        beenden(typ === 'motor');
+        melderQuellen.delete(id);
+        if (typ !== 'motor') merken(typ, 'aus');
+      }
     }
 
     function melderStoppen() {
@@ -285,13 +393,30 @@ const TemperaturalarmTon = (() => {
       melderQuellen.clear();
     }
 
-    function impuls(typ: 'taster' | 'relais' | 'schuetz', an: boolean) {
-      if (typ === 'schuetz') abspielen('relais', false, an ? .78 : .65);
-      else abspielen(typ, false, an ? 1 : 0.85);
+    // Bedienelemente und Schaltgeräte. Taster: druck (kräftig) und los (höher, leiser).
+    // Wippe und Wahl: an/aus; Wahl gibt je Raste einen Klick. Relais klein, Schütz kräftig beim Anziehen.
+    function impuls(typ: Impulstyp, phase: Impulsphase, anzahl = 1) {
+      let gespielt = false;
+      if (typ === 'taster') {
+        const los = phase === 'los';
+        gespielt = !!abspielen('taster', false, los ? 1.3 : 1, 'taster', los ? .5 : 1);
+      } else if (typ === 'relais') {
+        gespielt = !!abspielen('relais', false, phase === 'an' ? 1 : .85);
+      } else if (typ === 'schuetz') {
+        gespielt = synthese('relais', phase === 'an' ? schuetzKlang.an : schuetzKlang.aus);
+      } else if (typ === 'wippe') {
+        gespielt = synthese('taster', phase === 'an' ? wippeKlang.an : wippeKlang.aus);
+      } else {
+        const rasten = Math.max(1, Math.min(Math.trunc(anzahl), 6));
+        const laut = phase === 'an' ? .45 : .36;
+        gespielt = synthese('taster', Array.from({ length: rasten }, (_, i) => rast(i * .06, laut)).flat());
+      }
+      if (gespielt) merken(typ, phase);
     }
 
     function stopp() {
       melderStoppen();
+      spielt = false;
       if (master) master.gain.value = 0;
     }
 
@@ -305,5 +430,5 @@ const TemperaturalarmTon = (() => {
 
     return { start, melder, melderStoppen, impuls, stopp, schliessen, pegel };
   }
-  return { erstellen, kanaele };
+  return { erstellen, kanaele, protokoll };
 })();
