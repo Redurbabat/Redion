@@ -298,6 +298,141 @@ const TemperaturalarmModell = (() => {
             teil.werte = { ...teil.werte, R: eigenes.widerstand };
         return { ...neu, entwurf: { ...e, namen: { ...e.namen, [t.id]: eigenes.name }, teile: [...e.teile.slice(0, -1), teil] } };
     }
+    const austauschGruppen = [
+        ['schalter', 'wechsler', 'wahlschalter', 'taster'],
+        ['lampe', 'motor', 'horn', 'summer', 'glocke'],
+        ['relais', 'zeitrelais', 'treppenautomat', 'stromstoss', 'schuetz'],
+        ['sicherung', 'leitungsschutz', 'motorschutz']
+    ];
+    const austauschRolle = (klemme) => klemme.replace(/\d/g, '');
+    function austauschErsatz(t) {
+        const alt = benutzbar(t);
+        if (!alt || t.eigen)
+            return [];
+        const gruppe = austauschGruppen.find(g => g.includes(alt));
+        return gruppe ? gruppe.filter(id => id !== alt) : [];
+    }
+    function austauschPlan(projekt, teilId, ziel, wahl = {}) {
+        const e = projekt.entwurf;
+        const t = e?.teile.find(k => k.id === teilId);
+        const ergebnis = (zeilen, fehler) => ({ bmk: t?.bmk ?? '', ziel, zeilen,
+            uebernommen: zeilen.filter(z => z.uebernommen).reduce((summe, z) => summe + z.adern.length, 0),
+            neuZuordnen: zeilen.filter(z => !z.uebernommen).length, ...(fehler ? { fehler } : {}) });
+        if (!e || e.lernkopie || e.auftrag || !t)
+            return ergebnis([], 'Dieses Bauteil lässt sich hier nicht austauschen.');
+        if (!istKatalog(ziel) || !austauschErsatz(t).includes(ziel))
+            return ergebnis([], 'Dieses Gerät lässt sich nicht durch das gewählte ersetzen.');
+        if (projekt.adern.some(a => a.von.startsWith(t.id + ':') && !!a.nach?.startsWith(t.id + ':')))
+            return ergebnis([], 'Eine Ader verbindet zwei Klemmen dieses Bauteils. Löse sie zuerst.');
+        const neuKlemmen = katalog[ziel].nr.split(' ');
+        const adernAn = (nr) => projekt.adern.filter(a => a.von === t.id + ':' + nr || a.nach === t.id + ':' + nr);
+        const belegt = t.klemmen.filter(nr => adernAn(nr).length > 0);
+        const auto = new Map();
+        for (const nr of belegt)
+            if (neuKlemmen.includes(nr))
+                auto.set(nr, nr);
+        const frei0 = neuKlemmen.filter(nr => ![...auto.values()].includes(nr));
+        const rest = belegt.filter(nr => !auto.has(nr));
+        for (const rolle of new Set(rest.map(austauschRolle))) {
+            const alte = rest.filter(nr => austauschRolle(nr) === rolle);
+            const neue = frei0.filter(nr => austauschRolle(nr) === rolle);
+            alte.forEach((nr, i) => { if (neue[i] !== undefined)
+                auto.set(nr, neue[i]); });
+        }
+        const verfuegbar = neuKlemmen.filter(nr => ![...auto.values()].includes(nr));
+        const zeilen = belegt.map(nr => ({ alt: nr, adern: adernAn(nr),
+            neu: auto.get(nr) ?? null, uebernommen: auto.has(nr), frei: verfuegbar }));
+        const genommen = new Set();
+        for (const z of zeilen) {
+            if (z.uebernommen)
+                continue;
+            const offenNichtMoeglich = z.adern.some(a => a.nach === null);
+            const gewaehlt = wahl[z.alt];
+            if (gewaehlt === undefined) {
+                z.neu = offenNichtMoeglich ? verfuegbar.find(nr => !genommen.has(nr)) ?? null : null;
+            }
+            else if (gewaehlt === '') {
+                if (offenNichtMoeglich)
+                    return ergebnis(zeilen, 'Ader ' + z.adern[0].id.slice(1) + ' hat kein zweites Ende: sie braucht eine Klemme.');
+                z.neu = null;
+            }
+            else {
+                if (!verfuegbar.includes(gewaehlt) || genommen.has(gewaehlt))
+                    return ergebnis(zeilen, 'Die Klemme ' + gewaehlt + ' ist am neuen Gerät nicht frei.');
+                z.neu = gewaehlt;
+            }
+            if (z.neu !== null)
+                genommen.add(z.neu);
+            if (z.neu === null && offenNichtMoeglich)
+                return ergebnis(zeilen, 'Ader ' + z.adern[0].id.slice(1) + ' braucht eine freie Klemme am neuen Gerät.');
+        }
+        return ergebnis(zeilen);
+    }
+    function austauschen(projekt, teilId, ziel, wahl = {}) {
+        const plan = austauschPlan(projekt, teilId, ziel, wahl);
+        const e = projekt.entwurf;
+        const t = e?.teile.find(k => k.id === teilId);
+        if (!e || !t || plan.fehler || !istKatalog(ziel))
+            return null;
+        const neu = katalog[ziel];
+        const zuNeu = new Map(plan.zeilen.map(z => [z.alt, z.neu]));
+        const behaltBmk = t.bmk.charAt(0) === neu.praefix;
+        const bmk = behaltBmk ? t.bmk : nummer(neu.praefix, n => e.teile.some(k => k.id === n || k.bmk === n));
+        const id = behaltBmk ? t.id : bmk;
+        const pinNeu = (p) => {
+            if (!p.startsWith(t.id + ':'))
+                return p;
+            const ziel2 = zuNeu.get(p.slice(t.id.length + 1));
+            return ziel2 ? id + ':' + ziel2 : null;
+        };
+        const beruehrt = (a) => a.von.startsWith(t.id + ':') || !!a.nach?.startsWith(t.id + ':');
+        const adern = projekt.adern.map((a) => {
+            if (!beruehrt(a))
+                return a;
+            let von = pinNeu(a.von);
+            let nach = a.nach === null ? null : pinNeu(a.nach);
+            if (von === null) {
+                von = nach;
+                nach = null;
+            }
+            if (von === null)
+                return a;
+            return { ...a, von, nach, ziel: pinNeu(a.ziel) ?? von };
+        });
+        const { eigen: _eigen, leiste: _leiste, klemmennummer: _nummer, werte: altWerte, beschriftungen: altBeschriftungen, ...rest } = t;
+        const altDefault = benutzbar(t) ? katalog[benutzbar(t)].name : undefined;
+        const werte = { ...(neu.werte ?? {}), ...Object.fromEntries(Object.entries(altWerte ?? {})
+                .filter(([key]) => Object.hasOwn(neu.werte ?? {}, key))) };
+        const beschriftungen = Object.fromEntries(Object.entries(altBeschriftungen ?? {}).flatMap(([nr, text]) => {
+            const ziel2 = zuNeu.get(nr);
+            return ziel2 ? [[ziel2, text]] : [];
+        }));
+        const neuesTeil = { ...rest, id, bmk, zeichen: neu.zeichen, klemmen: neu.nr.split(' '), katalog: ziel,
+            ...(Object.keys(werte).length ? { werte } : {}), ...(Object.keys(beschriftungen).length ? { beschriftungen } : {}) };
+        const namen = { ...e.namen };
+        const front = { ...e.front };
+        if (!behaltBmk) {
+            const eigenerName = e.namen[t.bmk];
+            namen[bmk] = eigenerName !== undefined && eigenerName !== altDefault ? eigenerName : neu.name;
+            front[bmk] = front[t.bmk] ?? [t.punkt[0], t.punkt[1]];
+            if (!e.teile.some(k => k.id !== t.id && k.bmk === t.bmk)) {
+                delete namen[t.bmk];
+                delete front[t.bmk];
+            }
+        }
+        const orte = { ...projekt.orte };
+        if (id !== t.id && Object.hasOwn(orte, t.id)) {
+            orte[id] = orte[t.id];
+            delete orte[t.id];
+        }
+        const umbenannt = (p) => pinNeu(p) ?? (p.startsWith(t.id + ':') ? id + p.slice(t.id.length) : p);
+        return { id, projekt: { ...projekt,
+                adern,
+                orte,
+                kabel: projekt.kabel.map(k => ({ ...k, von: k.von === t.id ? id : k.von, nach: k.nach === t.id ? id : k.nach })),
+                ...(projekt.messungen ? { messungen: projekt.messungen.map(m => ({ ...m, von: umbenannt(m.von), nach: umbenannt(m.nach) })) } : {}),
+                entwurf: { ...e, teile: e.teile.map(k => k.id === t.id ? neuesTeil : k), namen, front } } };
+    }
     const istKatalog = (id) => typeof id === 'string' && Object.hasOwn(katalog, id);
     function benutzbar(t) {
         if (t.katalog)
@@ -545,7 +680,11 @@ const TemperaturalarmModell = (() => {
         const belegt = new Set(e.teile.flatMap(t => [t.id, t.bmk]));
         const neu = new Map();
         const pins = new Map();
-        const versatz = [35, 35];
+        const versatz = [40, 40];
+        const klemmeNr = new Map();
+        for (const t of e.teile)
+            if (t.leiste !== undefined && t.klemmennummer !== undefined)
+                klemmeNr.set(t.leiste, Math.max(klemmeNr.get(t.leiste) ?? 0, t.klemmennummer));
         const teile = e.teile.filter(t => auswahl.has(t.bmk)).map(t => {
             let bmk = neu.get(t.bmk);
             if (!bmk) {
@@ -557,7 +696,15 @@ const TemperaturalarmModell = (() => {
             belegt.add(id);
             for (const pin of t.klemmen)
                 pins.set(t.id + ':' + pin, id + ':' + pin);
-            return { ...t, id, bmk, punkt: punktVerschieben(t.punkt, versatz) };
+            let klemme = {};
+            if (t.leiste !== undefined && t.klemmennummer !== undefined) {
+                const nr = (klemmeNr.get(t.leiste) ?? 0) + 1;
+                klemmeNr.set(t.leiste, nr);
+                if (nr <= 999)
+                    klemme = { klemmennummer: nr };
+            }
+            const { klemmennummer: _alt, ...basis } = t;
+            return { ...basis, ...klemme, id, bmk, punkt: punktVerschieben(t.punkt, versatz) };
         });
         if (!teile.length)
             return null;
@@ -605,9 +752,10 @@ const TemperaturalarmModell = (() => {
         }
         const namen = { ...e.namen }, front = { ...e.front }, orte = { ...projekt.orte };
         for (const [alt, bmk] of neu) {
-            namen[bmk] = e.namen[alt];
-            front[bmk] = punktVerschieben(e.front[alt], versatz);
-            orte[bmk] = punktVerschieben(projekt.orte[alt], versatz);
+            namen[bmk] = e.namen[alt] ?? bmk;
+            front[bmk] = e.front[alt] ? punktVerschieben(e.front[alt], versatz) : (teile.find(t => t.bmk === bmk)?.punkt ?? [40, 40]);
+            if (projekt.orte[alt])
+                orte[bmk] = punktVerschieben(projekt.orte[alt], versatz);
         }
         return { projekt: { ...projekt, adern, orte, entwurf: { ...e, namen, front, knoten, teile: e.teile.concat(teile) } },
             auswahl: new Set(neu.values()) };
@@ -1730,5 +1878,5 @@ const TemperaturalarmModell = (() => {
     };
     const fuerProjekt = (p) => p.entwurf ? fuer('eigen', entwurfsvorlage(p)) : modelle[vorlagenCode(p)];
     return { ...modelle.alarm, modelle, codes, aufgabeVon, istAufgabe, istModus, istProjekt, fuerProjekt, klemmenLeisten, klemmenNummerieren, klemmeVerschieben, klemmeLeisteSetzen, klemmeBruecke,
-        katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, amperemeterEinsetzen, fehlerarten, fehlerStellen, kontaktPins, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen };
+        katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, amperemeterEinsetzen, fehlerarten, fehlerStellen, kontaktPins, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen, austauschErsatz, austauschPlan, austauschen };
 })();

@@ -4649,17 +4649,6 @@ const Temperaturalarm = (() => {
           return;
         }
       }
-      // Etappe 5, Punkt 7: Strg+Z nimmt den letzten Schritt des Plans zurück (derselbe Weg wie der Knopf).
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z' && bearbeitbar() && ansicht === 'stromlauf'
-        && !(e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable], dialog'))) {
-        const zurueck = wurzel.querySelector<HTMLButtonElement>('[data-aktion="undo"]');
-        if (zurueck && !zurueck.disabled) {
-          e.preventDefault();
-          e.stopPropagation();
-          zurueck.click();
-          return;
-        }
-      }
       if (e.key === 'Escape' && ersterPin && modus === 'verdrahten' && !(e.target as Element).closest('dialog')) {
         ersterPin = zielPin = null; ecken = []; aktualisieren(false); e.preventDefault(); return;
       }
