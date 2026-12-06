@@ -1123,3 +1123,23 @@ body[data-bewegung="ruhig"] .sp-wrap .sp-flaeche .sp-umgelegt .sp-klinge{animati
   .sp-wrap .sp-spannungslabor small {font-size:11px;line-height:1.3;grid-column:2}
   .sp-wrap .sp-spannungslabor [data-mess-reset] {justify-self:start;min-height:44px}
 }
+
+
+/* Messprotokoll: geschlossen kompakt, offen begrenzt und scrollbar. */
+.sp-wrap .sp-messprotokoll {flex-basis:100%;width:100%;min-width:0;box-sizing:border-box}
+.sp-wrap .sp-messprotokoll summary {cursor:pointer;padding:7px 4px;font-weight:600;min-height:30px}
+.sp-wrap .sp-messprotokoll-inhalt {padding:5px 0;display:grid;gap:6px}
+.sp-wrap .sp-messprotokoll-inhalt p {margin:0;font-size:12px;color:var(--text-dim)}
+.sp-wrap .sp-messprotokoll-liste {overflow:auto;max-height:clamp(110px,24vh,220px);overscroll-behavior:contain}
+.sp-wrap .sp-messprotokoll table {border-collapse:collapse;width:100%;font-size:12px;text-align:left}
+.sp-wrap .sp-messprotokoll th,.sp-wrap .sp-messprotokoll td {border-bottom:1px solid var(--line);padding:6px;vertical-align:top;overflow-wrap:anywhere}
+.sp-wrap .sp-messprotokoll td small {display:block;font-size:11px}
+.sp-wrap .sp-messprotokoll td:nth-child(2) {white-space:nowrap;font-variant-numeric:tabular-nums}
+.sp-wrap .sp-spannungslabor [data-mess-speichern]:not(:disabled) {border-color:var(--accent-text);color:var(--accent-text);font-weight:600}
+.sp-wrap .sp-spannungslabor button:disabled {opacity:.5;cursor:default}
+@container sp (max-width:640px) {
+  .sp-wrap .sp-spannungslabor .sp-mess-hinweis,
+  .sp-wrap .sp-spannungslabor .sp-messprotokoll {grid-column:1/-1}
+  .sp-wrap .sp-spannungslabor [data-mess-speichern] {justify-self:stretch}
+  .sp-wrap .sp-messprotokoll summary {min-height:36px;box-sizing:border-box}
+}
