@@ -840,3 +840,34 @@
   padding: 6px 0; border-bottom: 1px solid var(--ta-dim);
 }
 .ta-stand-name { font-weight: 600; }
+
+/* Etappe 9, Punkt 49: kompakte Werkstatt für kurze und schmale Fenster, nur mit Maus (pointer: fine).
+   Das Telefon (pointer: coarse) bleibt unberührt. Gilt bei Höhe ≤ 820 px (Laptop 768 px hoch mit
+   100, 125 und 150 % Skalierung) und bei Breite 561–900 px (zwei Fenster nebeneinander, 683 px). Ziel: der
+   Plan liegt über der Falte; gemessen in pruefungen/elektro-windows-groessen.browser.test.mts. */
+@media (pointer: fine) and (max-height: 820px), (pointer: fine) and (min-width: 561px) and (max-width: 900px) {
+  .ta-labor { padding-block-start: 6px; padding-inline: 6px; }
+  .ta-identitaet { flex: 0 0 auto; }
+  .ta-header { margin-bottom: 2px; }
+  .ta-header h1, .ta-header .ta-beschreibung {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  /* Schmal (Container ≤ 580 px) stand die Kopfleiste sonst unter dem Titel: sie bleibt neben dem Zurück-Pfeil. */
+  .ta-kopfaktionen { flex-wrap: nowrap; width: auto; flex: 1 1 0; min-width: 0; justify-content: flex-end; }
+  .ta-labor button.ta-zurueck { min-height: 36px; }
+  .ta-labor .ta-kopfaktionen > button, .ta-labor .ta-kopfaktionen details[data-werkstattmenue] summary,
+  .ta-labor .ta-kopfaktionen > button, .ta-labor .ta-kopfaktionen summary { min-height: 36px; }
+  .ta-ansichtsbereich { padding-block: 2px 4px; }
+  /* Die Symbole der Ansichten sind Schmuck; ohne sie passen alle fünf Namen in eine Zeile (aria-label bleibt). */
+  .ta-labor .ta-ansichten button { min-height: 36px; padding-block: 3px; font-size: .875rem; white-space: nowrap; }
+  .ta-labor .ta-ansichten button svg { display: none; }
+  .ta-ansichten {
+    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: max-content;
+    overflow-x: auto; scrollbar-width: thin;
+  }
+  .ta-werkzeuge { flex-wrap: nowrap; align-items: center; padding: 3px 6px; gap: 6px; }
+  .ta-werkzeuggruppe { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .ta-werkzeuggruppe > * { flex: none; }
+  .ta-werkzeugoptionen { flex: none; margin-inline-start: 0; flex-wrap: nowrap; }
+  .ta-werkzeuge button, .ta-labor .ta-werkzeuggruppe .ta-taetigkeit button { min-height: 36px; }
+}
