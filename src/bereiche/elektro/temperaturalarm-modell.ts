@@ -16,13 +16,20 @@ const TemperaturalarmModell = (() => {
   type Kennzeichen = keyof typeof leiter;
   const istKennzeichen = (wert: unknown): wert is Kennzeichen =>
     typeof wert === 'string' && Object.hasOwn(leiter, wert);
+  const aderfarben = {
+    Braun: '#a86d49', Schwarz: '#242424', Grau: '#939ca5', Blau: '#4389e8',
+    'Grün-Gelb': '#39a555', Rot: '#e65b57', Weiss: '#f4f5f3', Orange: '#ec903b', Violett: '#b684d9'
+  };
+  type Aderfarbe = keyof typeof aderfarben;
+  const istAderfarbe = (wert: unknown): wert is Aderfarbe =>
+    typeof wert === 'string' && Object.hasOwn(aderfarben, wert);
   type Ader = { id: string; von: string; nach: string | null; ziel: string; abgezogen?: boolean;
-    wegpunkte?: Punkt[]; kennzeichen?: Kennzeichen | null };
+    wegpunkte?: Punkt[]; farbe?: Aderfarbe; kennzeichen?: Kennzeichen | null };
   type Kabelweg = { von: Geraet; nach: Geraet; punkte: Punkt[]; typ?: string; adern?: string[] };
   type Messung = { art: 'messen' | 'durchgang'; von: string; nach: string; wert: number | boolean };
   type Projekt = { id: string; aufgabe?: VorlageCode; entwurf?: Entwurf; art: 'fertig' | 'uebung' | 'fehler';
     adern: Ader[]; orte: Record<Geraet, Punkt>; kabel: Kabelweg[]; letzteAdernummer?: number; messungen?: Messung[] };
-  type Teil = { id: string; bmk: Geraet; zeichen: string; klemmen: string[]; punkt: Punkt; werte?: Record<string, number>; drehung?: number; katalog?: KatalogId; beschriftungen?: Record<string, string>; eigen?: EigenesGeraet };
+  type Teil = { id: string; bmk: Geraet; zeichen: string; klemmen: string[]; punkt: Punkt; abschnitt?: string; werte?: Record<string, number>; drehung?: number; katalog?: KatalogId; beschriftungen?: Record<string, string>; eigen?: EigenesGeraet };
   type Vorlage = {
     titel: string; kapitel: string; beschreibung: string; spannungen: string; temperatur: boolean;
     zeit?: { bmk: string; dauer: number }; zeitRelais?: Record<string, number>; muster?: Ader[]; geraete: Record<Geraet, string>; teile: Teil[];
@@ -628,7 +635,7 @@ const TemperaturalarmModell = (() => {
       if (!von || !nach) continue;
       const id = 'a' + ++aderNummer;
       adern.push({ id, von, nach, ziel: pins.get(a.ziel) ?? nach,
-        ...(a.kennzeichen === undefined ? {} : { kennzeichen: a.kennzeichen }),
+        ...(a.farbe ? { farbe: a.farbe } : {}), ...(a.kennzeichen === undefined ? {} : { kennzeichen: a.kennzeichen }),
         ...(a.wegpunkte ? { wegpunkte: a.wegpunkte.map(p => punktVerschieben(p, versatz)) } : {}) });
     }
     const namen = { ...e.namen }, front = { ...e.front }, orte = { ...projekt.orte };
@@ -645,6 +652,7 @@ const TemperaturalarmModell = (() => {
     treppe: 'Treppenhauslicht mit Zeitabschaltung',
     stoss: 'Licht mit Stromstossrelais',
     motor: 'Wechselstrommotor mit Schütz',
+    motorMinuterie: 'Motor mit Minuterie und Betriebsanzeige',
     stern: 'Drehstrommotor in Stern',
     dreieck: 'Drehstrommotor in Dreieck',
     verteilung: 'Verteilung mit Sicherung und FI/RCD'
@@ -653,6 +661,7 @@ const TemperaturalarmModell = (() => {
   const istBeispiel = (id: string): id is Beispiel => Object.hasOwn(beispiele, id);
   function beispiel(id: string, art: Beispiel): Projekt {
     if (art === 'stern' || art === 'dreieck') return drehstromBeispiel(id, art);
+    if (art === 'motorMinuterie') return motorMinuterie(id);
     if (art === 'verteilung') return verteilungBeispiel(id);
     let projekt = leer(id);
     const motor = art === 'motor';
@@ -692,6 +701,59 @@ const TemperaturalarmModell = (() => {
   function beispielAdern(kanten: [string, string, Punkt[]?][]): Ader[] {
     return kanten.map(([von, nach, wegpunkte], i) => ({ id: 'a' + (i + 1), von, nach, ziel: nach,
       ...(wegpunkte ? { wegpunkte } : {}) }));
+  }
+
+  function motorMinuterie(id: string): Projekt {
+    let p = leer(id);
+    const teile: [KatalogId, string | null, Punkt][] = [
+      ['quelle', null, [66, 289]], ['sicherung', null, [66, 160]],
+      ['taster', null, [175, 160]], ['taster', null, [285, 160]],
+      ['treppenautomat', null, [175, 325]], ['schliesser', 'K1', [395, 160]],
+      ['schuetz', null, [395, 325]], ['hauptkontakt', 'Q1', [510, 160]],
+      ['motor', null, [510, 325]], ['schliesser', 'Q1', [625, 160]],
+      ['lampe', null, [625, 325]], ['oeffner', 'Q1', [745, 160]], ['lampe', null, [745, 325]]
+    ];
+    for (const [code, bezug, punkt] of teile) p = einfuegen(p, code, bezug, punkt)!;
+    const knoten: Record<string, Punkt> = {
+      J1: [175, 80], J2: [285, 80], J3: [395, 80], J4: [510, 80], J5: [625, 80],
+      J6: [175, 235], J7: [175, 420], J8: [395, 420], J9: [510, 420], J10: [625, 420]
+    };
+    const adern = beispielAdern([
+      ['G1:L', 'F1:2'], ['F1:1', 'J1', [[66, 80]]],
+      ['J1', 'J2'], ['J2', 'J3'], ['J3', 'J4'], ['J4', 'J5'],
+      ['J1', 'S1:3'], ['J2', 'S2:3'], ['S1:4', 'J6'], ['S2:4', 'J6', [[285, 235]]],
+      ['J6', 'K1:A1'], ['J3', 'K1k1:13'], ['K1k1:14', 'Q1:A1'],
+      ['J4', 'Q1k1:1'], ['Q1k1:2', 'M1:U1'], ['J5', 'Q1k2:13'], ['Q1k2:14', 'P1:X1'],
+      ['J5', 'Q1k3:21', [[745, 80]]], ['Q1k3:22', 'P2:X1'],
+      ['G1:N', 'J7', [[66, 420]]], ['J7', 'J8'], ['J8', 'J9'], ['J9', 'J10'],
+      ['K1:A2', 'J7'], ['Q1:A2', 'J8'], ['M1:U2', 'J9'], ['P1:X2', 'J10'],
+      ['P2:X2', 'J10', [[745, 420]]]
+    ]);
+    const ruhe = { temperatur: 20, sekunden: 0, stellungen: {} };
+    const taste = (id: string) => ({ ...ruhe, stellungen: { [id]: 1 } });
+    const nachlauf = [taste('S1'), ruhe];
+    const prueffaelle: Prueffall[] = [
+      { ...ruhe, name: 'Bereitmeldung in Ruhe', signal: 'P2', aktiv: true },
+      { ...taste('S1'), name: 'Taster 1 startet Motor', signal: 'M1', aktiv: true },
+      { ...taste('S2'), name: 'Taster 2 startet Motor', signal: 'M1', aktiv: true },
+      { ...ruhe, sekunden: 15, schritte: nachlauf, name: 'Betrieb im Nachlauf', signal: 'P1', aktiv: true },
+      { ...ruhe, sekunden: 30, schritte: nachlauf, name: 'Motor nach 30 s aus', signal: 'M1', aktiv: false },
+      { ...ruhe, sekunden: 30, schritte: nachlauf, name: 'Bereitmeldung kehrt zurück', signal: 'P2', aktiv: true }
+    ];
+    const abschnitte: Record<string, string> = { F1: 'Versorgung', S1: 'Steuerung', Q1k1: 'Motor', Q1k2: 'Meldungen' };
+    return { ...p, adern, entwurf: { ...p.entwurf!, name: beispiele.motorMinuterie, knoten,
+      teile: p.entwurf!.teile.map(t => abschnitte[t.id] ? { ...t, abschnitt: abschnitte[t.id]! } : t),
+      front: { G1:[40,85], F1:[190,85], S1:[340,85], S2:[490,85], K1:[640,85],
+        Q1:[42,275], M1:[300,275], P1:[458,275], P2:[625,275] },
+      namen: { ...p.entwurf!.namen, K1: 'Minuterie', P1: 'Betrieb', P2: 'Bereit' },
+      auftrag: { text: 'Drücke S1 oder S2. Verfolge den Strom über K1 und Q1 zum Motor M1. Beobachte die Betriebslampe P1 und die Bereitlampe P2 beim Loslassen und nach 30 Sekunden.',
+        muster: adern, start: adern.filter(a => !['a8', 'a10', 'a13', 'a15', 'a17', 'a19'].includes(a.id)), prueffaelle,
+        fehlersuche: { ader: 'a10', text: 'S1 startet den Motor, S2 reagiert nicht. Finde die unterbrochene Ader.',
+          schritte: [
+            { art: 'messen', von: 'S2:3', nach: 'G1:N', hinweis: 'Prüfe, ob an S2 die Steuerspannung anliegt.' },
+            { art: 'durchgang', von: 'S2:4', nach: 'J6', hinweis: 'Schalte die Versorgung aus und prüfe die Verbindung vom Tasterausgang zum Knoten J6.' }
+          ] } }
+    } };
   }
 
   function drehstromBeispiel(id: string, art: 'stern' | 'dreieck'): Projekt {
@@ -765,7 +827,7 @@ const TemperaturalarmModell = (() => {
     return { ...neu, adern: neu.adern.map(a => a.id === ader.id
       ? { ...a, nach: id + ':+', ziel: id + ':+', wegpunkte: [] } : a)
       .concat({ id: naechsteAder(projekt), von: id + ':−', nach: ader.nach, ziel: ader.nach,
-        ...(ader.kennzeichen === undefined ? {} : { kennzeichen: ader.kennzeichen }) }) };
+        ...(ader.farbe ? { farbe: ader.farbe } : {}), ...(ader.kennzeichen === undefined ? {} : { kennzeichen: ader.kennzeichen }) }) };
   }
 
   const aderHochstand = (p: Projekt): number =>
@@ -780,7 +842,7 @@ const TemperaturalarmModell = (() => {
     const adern = a?.nach
       ? projekt.adern.map(w => w.id === a.id ? { ...w, nach: id, ziel: id, wegpunkte: [] } : w)
         .concat({ id: naechsteAder(projekt), von: id, nach: a.nach, ziel: a.nach,
-          ...(a.kennzeichen === undefined ? {} : { kennzeichen: a.kennzeichen }) })
+          ...(a.farbe ? { farbe: a.farbe } : {}), ...(a.kennzeichen === undefined ? {} : { kennzeichen: a.kennzeichen }) })
       : projekt.adern;
     return { id, projekt: { ...projekt, adern, entwurf: { ...entwurf, knoten: { ...entwurf.knoten, [id]: punkt } } } };
   }
@@ -1155,7 +1217,7 @@ const TemperaturalarmModell = (() => {
     };
 
     function stromweg(projekt: Projekt, ergebnis: Ergebnis, geraet: string,
-      stroeme: ReadonlyMap<string, number | null>): Set<string> {
+      stroeme: ReadonlyMap<string, number | null>, teilId: string | null = null): Set<string> {
       if (!ergebnis.ok || ergebnis.konvergiert === false) return new Set();
       const quellen = new Set(teile.filter(t => ['wechselspannung', 'drehstromquelle'].includes(t.zeichen))
         .flatMap(t => t.klemmen.map(nr => t.id + ':' + nr)));
@@ -1194,7 +1256,7 @@ const TemperaturalarmModell = (() => {
       }
       const ueberVerbraucher = vonQuellen();
       const weg = new Set<string>();
-      for (const t of teile.filter(t => t.bmk === geraet)) {
+      for (const t of teile.filter(t => t.bmk === geraet && (!teilId || t.id === teilId))) {
         for (const nr of t.klemmen) {
           const pin = t.id + ':' + nr;
           for (const k of kanten.get(pin) ?? []) if (k.ader) weg.add(k.ader);
@@ -1276,7 +1338,8 @@ const TemperaturalarmModell = (() => {
         && Array.isArray(p.adern) && p.adern.every(a => !!a && /^a[0-9]+$/.test(a.id) && istPin(a.von)
           && istPin(a.ziel) && (a.nach === null || istPin(a.nach))
           && (a.abgezogen === undefined || typeof a.abgezogen === 'boolean')
-          && (a.kennzeichen == null || istKennzeichen(a.kennzeichen)))
+          && (a.farbe === undefined || istAderfarbe(a.farbe))
+        && (a.kennzeichen == null || istKennzeichen(a.kennzeichen)))
         && new Set(p.adern.map(a => a.id)).size === p.adern.length;
     };
     const vorlagenZiel = (ader: Ader): string | null => {
@@ -1304,6 +1367,7 @@ const TemperaturalarmModell = (() => {
       || (e.lernkopie !== undefined && typeof e.lernkopie !== 'boolean')) return false;
     if (!e.teile.every(t => {
       if (!t || !bauteilId(t.id) || !bauteilId(t.bmk) || !punktGueltig(t.punkt)
+        || (t.abschnitt !== undefined && !istText(t.abschnitt, 35))
         || (t.drehung !== undefined && ![0, 90, 180, 270].includes(t.drehung))
         || (t.katalog !== undefined && !istKatalog(t.katalog))) return false;
       const art = benutzbar(t);
@@ -1329,6 +1393,7 @@ const TemperaturalarmModell = (() => {
       && adern.every(a => !!a && typeof a.id === 'string' && /^a[1-9]\d{0,8}$/.test(a.id) &&
         pins.has(a.von) && pins.has(a.ziel) && (a.nach === null || (a.nach !== a.von && pins.has(a.nach))) &&
         (a.abgezogen === undefined || typeof a.abgezogen === 'boolean')
+        && (a.farbe === undefined || istAderfarbe(a.farbe))
         && (a.kennzeichen == null || istKennzeichen(a.kennzeichen))
         && (a.wegpunkte === undefined || (Array.isArray(a.wegpunkte) && a.wegpunkte.length <= 100 && a.wegpunkte.every(punktGueltig))))
       && new Set(adern.map(a => a.id)).size === adern.length;
@@ -1482,5 +1547,5 @@ const TemperaturalarmModell = (() => {
   };
   const fuerProjekt = (p: Projekt) => p.entwurf ? fuer('eigen', entwurfsvorlage(p)) : modelle[vorlagenCode(p)];
   return { ...modelle.alarm, modelle, codes, aufgabeVon, istAufgabe, istModus, istProjekt, fuerProjekt,
-    katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, amperemeterEinsetzen, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen, leiter, istKennzeichen };
+    katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, amperemeterEinsetzen, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen };
 })();

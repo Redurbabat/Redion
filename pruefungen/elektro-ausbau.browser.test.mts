@@ -112,12 +112,12 @@ try {
     await inspektor.locator('button[data-id="G1:N"]').click();
     await inspektor.getByRole('button', { name: 'M1', exact: true }).click();
     await inspektor.locator('button[data-id="M1:U2"]').click();
-    await inspektor.getByText('Durchgang', { exact: true }).waitFor();
+    await labor.locator('.ta-planmeldung').getByText('Durchgang', { exact: true }).waitFor();
     await click('Versorgung einschalten');
     await click('Verdrahten');
     await inspektor.getByRole('button', { name: 'M1', exact: true }).click();
     await inspektor.getByRole('button', { name: 'Am offenen Kontakt messen' }).click();
-    assert.match((await inspektor.locator('.ta-wert').textContent())!, /24\s*V/);
+    assert.match((await labor.locator('.ta-planmeldung .ta-wert').textContent())!, /24\s*V/);
 
     await click('Geräteansicht');
     if (mobil) await click('Plan einpassen');

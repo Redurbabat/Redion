@@ -88,8 +88,10 @@ try {
     assert.equal(await plan.locator('.ta-ader.abgeblendet').count(), 0);
     const leiter = plan.locator('.ta-ader[data-id="a1"]');
     await leiter.press('Enter');
-    await plan.locator('.ta-aderwert').getByText(/3[.,]83\s*A/).waitFor();
-    await planmeldung.getByText(/Ader 1 · L1 · Strom fliesst/).waitFor();
+    await plan.locator('.ta-ader.markiert .ta-aderauswahl').waitFor();
+    await planmeldung.getByText('Ader 1 · L1', { exact: true }).waitFor();
+    await planmeldung.getByText('Strom fliesst', { exact: true }).waitFor();
+    assert.equal(await plan.locator('.ta-plan-messung text').count(), 0);
     await planmeldung.getByText(/3[.,]83\s*A/).waitFor();
     if (!mobil) await bild('Schaltung-Eingepasst');
     await klick('Versorgung ausschalten');
@@ -108,7 +110,8 @@ try {
     assert.equal(await planKante(), position);
     if (mobil) await klemme('M1:U2').tap();
     else await klemme('M1:U2').press('Enter');
-    await plan.locator('.ta-spannungswert').getByText(/230(?:[.,]\d+)?\s*V/).waitFor();
+    await plan.locator('.ta-plan-messung .ta-messleitung-rot').waitFor();
+    assert.equal(await plan.locator('.ta-plan-messung text').count(), 0);
     await planmeldung.getByText(/230(?:[.,]\d+)?\s*V/).waitFor();
     assert.equal(await planKante(), position);
     await klick('Geräteansicht');
@@ -118,7 +121,7 @@ try {
     await bild('Schaltung-Messen');
     await klick('Messpunkte zurücksetzen');
     await planmeldung.getByText('Erste Klemme wählen').waitFor();
-    assert.equal(await plan.locator('.ta-spannungswert').count(), 0);
+    assert.equal(await plan.locator('.ta-plan-messung').count(), 0);
     await klick('Durchgang prüfen');
     await planmeldung.getByText('Strom ausschalten', { exact: true }).waitFor();
     await klick('Versorgung ausschalten');

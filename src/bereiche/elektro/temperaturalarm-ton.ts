@@ -1,21 +1,50 @@
 /*! ERZEUGT — NICHT VON HAND ÄNDERN. Quelle: src/bereiche/elektro/temperaturalarm-ton.ts (npm run bauen:ts). */
 // Aufnahmen für den Offline-Einsatz. Quellen und Lizenzen stehen in FREMDCODE.md.
-// Taster: FOSSarts, https://freesound.org/s/740267/
+// Taster: gekürzter Anschlag mit kurzer Gehäuseresonanz, FOSSarts, https://freesound.org/s/740267/
 // Relais: bassmosphere, https://freesound.org/s/384698/
 // Hupe: qubodup, https://freesound.org/s/183995/ (electric door buzzer)
 // Büroglocke: bell.wav (Ausschnitt), mystiscool, https://freesound.org/s/7056/ (CC BY 4.0)
 const TemperaturalarmTon = (() => {
   const aufnahmen = {
     taster:
-      'SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjcuMTAzAAAAAAAAAAAAAAD/83DAAAAAAAAAAAAASW5mbwAAAA8AAAAEAAAC' +
-      'WAB6enp6enp6enp6enp6enp6enp6enp6enqmpqampqampqampqampqampqampqampqam09PT09PT09PT09PT09PT09PT09PT' +
-      '09PT0/////////////////////////////////8AAAAATGF2YzYxLjE5AAAAAAAAAAAAAAAAJAJxAAAAAAAAAljuh61sAAAA' +
-      'AAAAAAAAAAAAAP/zQMQAEch2IAFDMAB9EKucAxZoidNERKHAxcAZMCAgXBwEHA+fB/+sMLUGBIcB9TgwXeGChwv+XeGFvD//' +
-      'wwUcHyhw4Xf+fKOJl5D4YKLD4gOBhap//dzID+C23dKAXf6CnaRfCYgD//NCxBMY43bgy4Y4AcRBs9woFyiSr8NMODyoPfqi' +
-      'TKf7WdTRMWDGcseHtvwjB2I5RaoNnFOn//x04eHXPOYdGwwNR7/m//3+pph6q5xUcHmYiSI/m+h3///41JEwOuqxT27HBy7C' +
-      'wBsj//NAxAsWMYKtlY9AANLI/rywl1ZT39QfzASFGasIgTA2FRorK8jBfYZtZBKCgcm1X+zw+jfP/7m7kx68cfH/Bcf88mzd' +
-      'VZXVYZI5Z//lbFG4WgFYBF1q5X5aWiwBgNBp8cWRIUMaWkr/80LEDRNRfhgByUAAhUEWiEUkuSlL/s1ySK2oqKrUM1f/s3//' +
-      'Df81wy/wzM21qKmwHQCxpQsLMV/4l///4lO717xKGxLiX/BVbhEVBapMQU1FMy4xMDCqqqqqqqqqqqqqqqqqqqqqqqo=',
+      'UklGRjwNAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YRgNAAAAAB4Etw5AG3glmCtALPYpiyjCJrUkBiTGIiAdfxNfDYoIgfuY7L3i2t0u4+Dt' +
+      'lPYoAY4F1/qU7ZjjMNWWyIXD8b3GuwfDp82J24jnBO+F+2wCcgWQGbQsJDa8SJRWklhVW/dV1ETRLpcYOgnF/LjuyeR943HnheZ24kLhCN/r3TLest0D3kTe' +
+      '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' +
+      'LQARAPb/2v++/6T/i/91/2H/Uf9F/z//Pf9B/0z/W/9x/4v/qf/K/+z/EAAzAFMAcQCKAJ8ArgC3ALoAtwCvAKMAkgB+AGcATgA1ABsAAgDp/9L/vf+p/5j/' +
+      'if99/3P/bP9p/2n/bf90/3//jv+g/7X/zf/n/wMAHgA5AFMAagB+AI4AmQCgAKEAnQCUAIcAdQBhAEoAMgAZAAAA6P/S/77/rP+e/5L/if+E/4H/gv+F/4v/' +
+      'k/+d/6r/uf/J/9v/7v8CABYAKgA+AFAAYABuAHkAgACEAIMAfgB2AGoAWgBHADMAHQAHAPH/2//I/7f/qP+c/5T/j/+O/4//lP+b/6T/r/+8/8r/2f/o//j/' +
+      'CAAXACYANABBAE0AVwBfAGQAaABoAGUAYABYAE0APwAwAB8ADQD6/+j/1v/G/7j/rP+j/53/m/+b/57/pP+t/7j/xP/S/+D/7//+/wwAGQAmADEAOwBDAEoA' +
+      'TwBSAFMAUwBQAEsARQA9ADMAJwAbAA0A///w/+L/1f/I/77/tf+v/6v/qv+r/6//tv++/8n/1f/i//D//f8LABcAIwAtADYAPQBCAEYARwBHAEUAQgA9ADYA' +
+      'LwAnAB0AEwAJAP7/8//o/97/1f/M/8X/v/+8/7r/uv+8/8D/x//P/9j/4//u//r/BgASAB0AJgAvADYAOwA+AD8APwA9ADkANAAuACcAHwAWAA0ABAD7//L/' +
+      '6v/i/9v/1f/Q/8z/yf/I/8j/yv/N/9H/1//e/+b/7//4/wIADAAVAB4AJgAsADIANQA3ADcANgAzAC4AKQAiABsAEwALAAIA+v/y/+v/5f/f/9r/1//U/9L/' +
+      '0v/T/9T/1//b/9//5f/r//L/+f8BAAgAEAAXAB0AIwAoACsALgAuAC4ALAApACQAHwAZABIACgADAPv/9P/u/+j/4//f/9v/2f/Y/9j/2f/b/97/4v/m/+v/' +
+      '8P/2//z/AgAIAA0AEwAYABwAIAAjACUAJgAmACQAIgAfABsAFgAQAAoABAD+//f/8f/s/+f/4//g/97/3f/d/97/4P/j/+b/6v/v//P/+P/+/wMACAAMABEA' +
+      'FAAYABoAHQAeAB8AHgAdABwAGQAWABIADgAJAAQA///6//X/8P/s/+j/5v/j/+L/4v/i/+T/5v/p/+3/8f/1//r//v8DAAcACwAPABIAFQAXABgAGQAaABkA' +
+      'GAAXABQAEgAPAAsABwAEAP//+//3//T/8P/t/+v/6f/n/+f/5//o/+r/7P/v//L/9v/6//7/AgAGAAoADQAQABIAFAAVABYAFgAWABQAEwARAA4ADAAJAAYA' +
+      'AgD///z/+f/2//P/8f/v/+3/7P/s/+z/7P/t/+//8f/0//f/+v/+/wEABAAHAAoADQAPABAAEQASABIAEQAQAA8ADQALAAkABgAEAAEA///8//r/+P/2//X/' +
+      '9P/z//L/8v/y//P/9P/1//b/+P/6//z//v8AAAIABAAGAAgACQALAAsADAAMAAwACwAKAAkACAAGAAQAAwABAP///v/8//v/+f/4//j/9//3//f/9//4//j/' +
+      '+f/6//v//P/+////AAABAAMABAAFAAYABgAHAAcABwAHAAcABgAGAAUABAADAAIAAQAAAP///v/9//z/+//7//v/+//7//v/+//7//z//f/9//7//////wAA' +
+      'AQACAAIAAwADAAMABAAEAAQABAAEAAMAAwADAAIAAgABAAAAAAD//////v/+//7//f/9//3//f/9//7//v/+//7/////////AAAAAAAAAQABAAEAAQABAAEA' +
+      'AQABAAEAAQABAAEAAQABAAEAAAAAAAAAAAAAAAAA//////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
     relais:
       'SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjcuMTAzAAAAAAAAAAAAAAD/83DAAAAAAAAAAAAASW5mbwAAAA8AAAAKAAAE' +
       'ywA7Ozs7Ozs7OztRUVFRUVFRUVFRZ2dnZ2dnZ2dnZ319fX19fX19fX2SkpKSkpKSkpKSqKioqKioqKioqL6+vr6+vr6+vr7U' +
@@ -145,12 +174,12 @@ const TemperaturalarmTon = (() => {
       'VVVVVVVVVVU=',
   };
   type Klang = keyof typeof aufnahmen;
-  const kanaele = { taster: 'Taster', relais: 'Relais', summer: 'Summer', motor: 'Motor', hupe: 'Horn', glocke: 'Glocke' };
+  const kanaele = { taster: 'Schalter und Taster', relais: 'Relais', summer: 'Summer', motor: 'Motor', hupe: 'Horn', glocke: 'Glocke' };
   type Kanal = keyof typeof kanaele;
 
   function erstellen() {
     let kontext: AudioContext | null = null;
-    const melderQuellen = new Map<string, () => void>();
+    const melderQuellen = new Map<string, (auslaufen?: boolean) => void>();
     let master: GainNode | null = null;
     let bereit: Promise<void> | null = null;
     const puffer = new Map<Klang, AudioBuffer>();
@@ -223,9 +252,17 @@ const TemperaturalarmTon = (() => {
         ton.start();
         return ton;
       });
-      return () => {
-        for (const ton of toene) ton.stop();
-        brummen.disconnect();
+      return (auslaufen = false) => {
+        const jetzt = aktuell.currentTime;
+        const ende = jetzt + (auslaufen ? 1.35 : 0);
+        brummen.gain.cancelScheduledValues(jetzt);
+        brummen.gain.setTargetAtTime(0, jetzt, auslaufen ? .32 : .001);
+        for (const ton of toene) {
+          ton.frequency.cancelScheduledValues(jetzt);
+          ton.frequency.setTargetAtTime(20, jetzt, .4);
+          ton.stop(ende);
+        }
+        toene.at(-1)!.addEventListener('ended', () => brummen.disconnect(), { once: true });
       };
     }
 
@@ -240,7 +277,7 @@ const TemperaturalarmTon = (() => {
         const neu = abspielen(typ === 'glocke' ? typ : 'hupe', typ !== 'glocke', typ === 'summer' ? 1.17 : 1, typ);
         if (neu) melderQuellen.set(id, () => neu.stop());
       }
-      if (!an && beenden) { beenden(); melderQuellen.delete(id); }
+      if (!an && beenden) { beenden(typ === 'motor'); melderQuellen.delete(id); }
     }
 
     function melderStoppen() {
@@ -248,8 +285,9 @@ const TemperaturalarmTon = (() => {
       melderQuellen.clear();
     }
 
-    function impuls(typ: 'taster' | 'relais', an: boolean) {
-      abspielen(typ, false, an ? 1 : 0.85);
+    function impuls(typ: 'taster' | 'relais' | 'schuetz', an: boolean) {
+      if (typ === 'schuetz') abspielen('relais', false, an ? .78 : .65);
+      else abspielen(typ, false, an ? 1 : 0.85);
     }
 
     function stopp() {

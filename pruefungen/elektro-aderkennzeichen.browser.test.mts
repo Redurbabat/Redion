@@ -73,6 +73,14 @@ try {
     }
     await klick('Ader 2');
     assert.match(await inspektor.locator('.ta-aderart').innerText(), /L2\s+Automatisch/);
+    await klick('Ader 2 umfärben');
+    await dialog.getByRole('radio', { name: 'Schwarz' }).check();
+    const kachel = dialog.getByRole('radio', { name: 'Schwarz' }).locator('..');
+    assert.equal(await kachel.locator('b').isVisible(), true);
+    assert.ok((await kachel.boundingBox())!.height >= 44);
+    if (bilder) await dialog.screenshot({ path: join(bilder, 'Aderfarben-' + (handy ? 'Handy' : 'Desktop') + '.png') });
+    await dialog.getByRole('button', { name: 'Farbe übernehmen' }).click();
+    assert.match(await zeilen.innerText(), /Schwarz/);
     await waehle('Steuer');
     assert.match(await inspektor.locator('.ta-aderart').innerText(), /Steuer\s+Manuell/);
     assert.equal(await inspektor.locator('.ta-leitermarke').innerText(), 'Steuer');
@@ -98,13 +106,36 @@ try {
     const datei = JSON.parse(bytes.toString());
     assert.equal(datei.projekt.adern.find((a: { id: string }) => a.id === 'a2').kennzeichen, 'Steuer');
     assert.equal(datei.projekt.adern.find((a: { id: string }) => a.id === 'a3').kennzeichen, null);
+    assert.equal(datei.projekt.adern.find((a: { id: string }) => a.id === 'a2').farbe, 'Schwarz');
     await werkstatt.locator('input[data-feld=import]').setInputFiles({
       name: 'Drehstrom.redion-elektro', mimeType: 'application/json', buffer: bytes
     });
     await werkstatt.getByRole('status').getByText('Projekt als neue Kopie importiert.').waitFor();
     await etikett('Steuer').waitFor();
     assert.equal(await etikett('L3').count(), 0);
+    const isolation = (id: string) => plan.locator('.ta-ader[data-id="' + id + '"] .ta-isolation');
+    await isolation('a2').waitFor();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const aktiveAder = plan.locator('.ta-ader.aktiv[data-id="a2"]');
+    assert.match(await aktiveAder.getAttribute('aria-label') ?? '', /Schwarz · Strom fliesst/);
+    const muster = await aktiveAder.locator('.ta-fluss').last().evaluate(el => {
+      const stil = getComputedStyle(el);
+      return { animation: stil.animationName, striche: stil.strokeDasharray };
+    });
+    assert.equal(muster.animation, 'none');
+    assert.notEqual(muster.striche, 'none');
+    await klick('Aderfarbe für neue Adern: Automatisch');
+    await dialog.getByRole('radio', { name: 'Violett' }).check();
+    await dialog.getByRole('button', { name: 'Farbe übernehmen' }).click();
+    assert.match(await werkstatt.getByRole('button', { name: 'Aderfarbe für neue Adern: Violett' }).innerText(), /Violett/);
+    for (const pin of ['M1:W2', 'M1:V2']) await plan.locator('.ta-pin[data-id="' + pin + '"]').press('Enter');
+    await isolation('a7').waitFor({ state: 'attached' });
+    assert.equal(await isolation('a7').locator('path').last().getAttribute('stroke'), '#b684d9');
+    await klick('Verdrahtung');
+    assert.match(await zeilen.last().innerText(), /Violett/);
+    await klick('Stromlaufschema');
     if (!handy) {
+      if (bilder) await plan.screenshot({ path: join(bilder, 'Farbige-Adern-im-Plan.png') });
       await menue.click();
       const [pdf] = await Promise.all([page.waitForEvent('download'), klick('Plan als PDF speichern')]);
       assert.equal((await readFile((await pdf.path())!)).subarray(0, 5).toString(), '%PDF-');

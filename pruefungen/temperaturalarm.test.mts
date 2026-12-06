@@ -481,3 +481,35 @@ test('Eigenes Gerät erhält stabile Anschluss-IDs, Massstab und Materialliste �
   kaputt.entwurf.plan.kalibrierung.nach = kaputt.entwurf.plan.kalibrierung.von;
   assert.equal(m.istProjekt(kaputt), false);
 });
+
+test('Motor-Minuterie: Tasterzweig diagnostizieren und reparieren', () => {
+  const fertig = m.beispiel('motor-minuterie', 'motorMinuterie');
+  assert.equal(m.pruefen(fertig).ergebnisse.length, 6);
+  assert.equal(m.pruefen(fertig).bestanden, true);
+  const uebung = m.lernkopie('teilweise', fertig);
+  assert.ok(uebung.adern.length > 0 && uebung.adern.length < fertig.adern.length);
+  const diagnose = m.diagnoseKopie('diagnose', fertig);
+  assert.ok(m.importieren(m.exportieren(diagnose), 'import'));
+  const faelle = m.pruefen(diagnose).ergebnisse;
+  assert.equal(faelle.find((f: { name: string }) => f.name === 'Taster 1 startet Motor').bestanden, true);
+  assert.equal(faelle.find((f: { name: string }) => f.name === 'Taster 2 startet Motor').bestanden, false);
+  const reparatur = m.kopie('reparatur', diagnose, diagnose.entwurf.front);
+  assert.equal(m.pruefen(reparatur).bestanden, true);
+});
+
+test('Minuterie BE: zweiter Taster setzt den Nachlauf erneut auf die eingestellte Dauer', () => {
+  const p = m.beispiel('nachtriggern', 'motorMinuterie');
+  const modell = m.fuerProjekt(p);
+  let stand = modell.takt(p, 20, { S1: 1 }, {}, {});
+  const weiter = (sekunden: number, stellungen = {}) => {
+    stand = modell.takt(p, 20, stellungen, stand.ergebnis.spulen, stand.uhren, sekunden, true, stand.schutz);
+  };
+  weiter(18);
+  assert.equal(stand.uhren.K1, 12);
+  weiter(0, { S2: 1 });
+  assert.equal(stand.uhren.K1, 30);
+  weiter(29);
+  assert.equal(stand.ergebnis.werte.M1.fliesst, true);
+  weiter(1);
+  assert.equal(stand.ergebnis.werte.M1.fliesst, false);
+});

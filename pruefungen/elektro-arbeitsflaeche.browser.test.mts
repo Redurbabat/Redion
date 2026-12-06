@@ -73,17 +73,19 @@ try {
     if (ordner) await seite.screenshot({ path: join(ordner, handy ? 'Redion-Aufgeraeumt-Handy.png' : 'Redion-Aufgeraeumt-Desktop.png'),
       animations: 'disabled' });
 
-    const planBreite = (await kompakt.boundingBox())!.width;
+    const arbeitsbereich = labor.locator('.ta-haupt');
+    const planBreite = (await arbeitsbereich.boundingBox())!.width;
     await taste('Anschlüsse').click();
     assert.equal(await taste('Anschlüsse').getAttribute('aria-expanded'), 'true');
     const inspektor = labor.getByRole('complementary', { name: 'Anschlüsse und Messwerte' });
     if (handy) assert.equal(await inspektor.evaluate(el => getComputedStyle(el).position), 'fixed');
-    else assert.ok((await kompakt.boundingBox())!.width < planBreite);
+    else assert.ok((await arbeitsbereich.boundingBox())!.width < planBreite);
     await inspektor.getByRole('button', { name: 'M1', exact: true }).click();
     await inspektor.getByText('Motorenklemmenbrett · Stern', { exact: true }).waitFor();
     await inspektor.getByRole('button', { name: 'Zum Plan', exact: true }).click();
     assert.equal(await taste('Anschlüsse').getAttribute('aria-expanded'), 'false');
-    assert.equal((await kompakt.boundingBox())!.width, planBreite);
+    assert.equal((await arbeitsbereich.boundingBox())!.width, planBreite);
+    await labor.locator('.ta-planmeldung').getByText('Stromweg · M1').waitFor();
     assert.deepEqual(fehler, []);
     console.log((handy ? 'Handy' : 'Desktop') + ': Plan ab ' + Math.round(y) + ' px, Menüs und Anschlüsse geprüft.');
     await kontext.close();
