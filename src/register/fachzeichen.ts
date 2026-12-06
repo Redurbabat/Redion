@@ -1440,7 +1440,7 @@ const ElektroFachzeichen = (() => {
     'ch-schema0':           [{ 3: 'M20,44 L32,14' }, { 3: KL_ZU }],
     schliesser:             [{ 3: 'M20,44 L32,14' }, { 3: KL_ZU }],
     endschalter:            [{ 3: 'M20,44 L32,14' }, { 3: KL_ZU }],
-    positionsschalter:      [{ 13: 'M20,44 L32,14' }, { 13: KL_ZU }],
+    positionsschalter:      [{ 3: 'M20,44 L32,14' }, { 3: KL_ZU }],
     'schuetz-schliesser':   [{ 3: 'M20,44 L32,14' }, { 3: KL_ZU }],
     'schuetz-hauptkontakt': [{ 3: 'M20,44 L32,14' }, { 3: KL_ZU }],
     'taster-schliesser':    [{ 3: 'M20,44 L32,14' },

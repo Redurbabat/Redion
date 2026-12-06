@@ -141,6 +141,23 @@ const ElektroFachzeichen = (() => {
             erklaerung: 'Wird von einem Maschinenteil betätigt, das eine Endlage erreicht.'
         },
         {
+            id: 'positionsschalter', name: 'Positionsschalter (Schliesser 13–14)', gruppe: 'schalter', kennbuchstabe: 'B',
+            w: 40, h: 60,
+            pfad: [senkrecht(20, 0, 16), waagrecht(16, 12, 28), senkrecht(20, 44, 60),
+                'M20,44 L32,14', senkrecht(32, 4, 14), waagrecht(4, 27, 37)],
+            anschluesse: [{ nr: '13', x: 20, y: 0 }, { nr: '14', x: 20, y: 60 }],
+            erklaerung: 'Schliesser, den ein Maschinenteil in der Endlage betätigt. Er bleibt in seiner Stellung stehen.'
+        },
+        {
+            id: 'wahlschalter', name: 'Wahlschalter (C 1 2)', gruppe: 'schalter', kennbuchstabe: 'S',
+            w: 60, h: 60,
+            pfad: [senkrecht(10, 0, 16), senkrecht(50, 0, 16),
+                senkrecht(30, 44, 60), 'M30,44 L14,16',
+                waagrecht(16, 4, 18), waagrecht(16, 44, 58)],
+            anschluesse: [{ nr: 'C', x: 30, y: 60 }, { nr: '1', x: 10, y: 0 }, { nr: '2', x: 50, y: 0 }],
+            erklaerung: 'Drei Stellungen: in Stellung 1 verbindet C mit 1, in Stellung 2 mit 2, in 0 mit nichts.'
+        },
+        {
             id: 'spule', name: 'Relaisspule', gruppe: 'relais', kennbuchstabe: 'K',
             w: 40, h: 60,
             pfad: [senkrecht(20, 0, 18), senkrecht(20, 42, 60),
@@ -1195,6 +1212,7 @@ const ElektroFachzeichen = (() => {
         'ch-schema0': [{ 3: 'M20,44 L32,14' }, { 3: KL_ZU }],
         schliesser: [{ 3: 'M20,44 L32,14' }, { 3: KL_ZU }],
         endschalter: [{ 3: 'M20,44 L32,14' }, { 3: KL_ZU }],
+        positionsschalter: [{ 3: 'M20,44 L32,14' }, { 3: KL_ZU }],
         'schuetz-schliesser': [{ 3: 'M20,44 L32,14' }, { 3: KL_ZU }],
         'schuetz-hauptkontakt': [{ 3: 'M20,44 L32,14' }, { 3: KL_ZU }],
         'taster-schliesser': [{ 3: 'M20,44 L32,14' },

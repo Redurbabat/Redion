@@ -188,6 +188,26 @@ const Temperaturalarm = (() => {
                 return temperatur >= (fuehler.werte?.T ?? modell.grenze);
             return (versorgt && (physisch === 'T1' || physisch === 'G1')) || istAn(signal?.id ?? physisch);
         };
+        const motorZustand = (id) => {
+            if (istAn(id))
+                return 'laeuft';
+            const stopp = rotoren.get(id)?.stopp ?? 0;
+            return stopp && performance.now() - stopp < 1400 ? 'auslauf' : 'still';
+        };
+        const motorVerzoegerung = (id) => {
+            const stopp = rotoren.get(id)?.stopp ?? 0;
+            return motorZustand(id) === 'auslauf' && stopp ? Math.round(performance.now() - stopp) : Math.round(performance.now() % 900);
+        };
+        const zustandsText = (id) => {
+            const signal = modell.signale.find(a => a.id === id);
+            if (signal?.art === 'motor') {
+                const z = motorZustand(id);
+                return ' · ' + (z === 'laeuft' ? 'läuft · Rechtslauf' : z === 'auslauf' ? 'läuft aus · Rechtslauf' : 'still');
+            }
+            if (signal?.art === 'relais')
+                return relay(id) ? ' · angezogen' : ' · abgefallen';
+            return '';
+        };
         const istGrafik = () => ansicht === 'stromlauf' || ansicht === 'geraete';
         const attrs = (befehl, id, label, pressed) => `role="button" tabindex="0" data-aktion="${befehl}" data-id="${id}" aria-label="${esc(label)}"${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}`;
         const aktion = (id, label, name = '', extra = '') => `<button type="button" data-aktion="${id}"${name ? ` data-id="${name}"` : ''} ${extra}>${label}</button>`;
@@ -646,33 +666,67 @@ const Temperaturalarm = (() => {
             kontakt();
         }
         const einstellungen = {
-            In: { name: 'Auslöseschwelle in Ampere', min: 0.01, max: 1000, schritt: 'any' },
-            Idn: { name: 'Fehlerstromschwelle in Ampere', min: 0.001, max: 1, schritt: 'any' },
-            U: { name: 'Spannung in Volt', min: 1, max: 1000, schritt: 'any' },
-            Un: { name: 'Nennspannung in Volt', min: 1, max: 1000, schritt: 'any' },
-            ue: { name: 'Übersetzung Primärspannung / Sekundärspannung', min: 0.001, max: 1000, schritt: 'any' },
-            T: { name: 'Schaltschwelle in °C', min: 0, max: 100, schritt: 'any' },
-            R: { name: 'Modellwiderstand in Ohm', min: 0.1, max: 10000000, schritt: 'any' },
-            dauer: { name: 'Verzögerung in Sekunden', min: 1, max: 3600, schritt: '1' }
+            In: { name: 'Auslöseschwelle in Ampere', min: 0.01, max: 1000, schritt: 'any',
+                hinweis: 'Ab diesem Strom spricht die Schutzeinrichtung an: die Sicherung sofort, der Motorschutz nach der Verzögerung.' },
+            Idn: { name: 'Fehlerstromschwelle in Ampere', min: 0.001, max: 1, schritt: 'any',
+                hinweis: 'Ab diesem Fehlerstrom schaltet der FI/RCD ab.' },
+            U: { name: 'Spannung in Volt', min: 1, max: 1000, schritt: 'any',
+                hinweis: 'Spannung, mit der die Quelle das Netz speist.' },
+            Un: { name: 'Nennspannung in Volt', min: 1, max: 1000, schritt: 'any',
+                hinweis: 'Eine Spule zieht erst an, wenn mehr als ein Viertel dieser Spannung anliegt. Bei Lampen und Motoren ist sie die Nennspannung für P.' },
+            ue: { name: 'Übersetzung Primärspannung / Sekundärspannung', min: 0.001, max: 1000, schritt: 'any',
+                hinweis: 'Primärspannung geteilt durch Sekundärspannung.' },
+            T: { name: 'Schaltschwelle in °C', min: 0, max: 100, schritt: 'any',
+                hinweis: 'Der Temperaturkontakt schliesst, sobald die Temperatur diesen Wert erreicht.' },
+            R: { name: 'Modellwiderstand in Ohm', min: 0.1, max: 10000000, schritt: 'any',
+                hinweis: 'Mit diesem Widerstand rechnet die Simulation. Eine Leistung P hat Vorrang.' },
+            dauer: { name: 'Verzögerung in Sekunden', min: 1, max: 3600, schritt: '1',
+                hinweis: 'Zeit des Zeitrelais, Nachlauf des Treppenautomaten oder Auslösezeit des Motorschutzes.' },
+            P: { name: 'Leistung in Watt', min: 0.1, max: 100000, schritt: 'any', optional: true,
+                hinweis: 'Die Simulation rechnet R = Un² / P. Ohne Eingabe bleibt der Standardwert.' }
         };
+        const einheiten = { In: 'A', Idn: 'A', U: 'V', Un: 'V', ue: '', T: '°C', R: 'Ω', dauer: 's', P: 'W' };
+        const teilWerte = (t) => {
+            const art = werkstatt.benutzbar(t);
+            const katalog = art ? werkstatt.katalog[art] : undefined;
+            return { ...katalog?.werte, ...t.werte };
+        };
+        const werteAnzeige = (werte) => Object.entries(werte)
+            .filter(([key]) => Object.hasOwn(einheiten, key))
+            .map(([key, v]) => key + ' ' + String(v).replace('.', ',') + (einheiten[key] ? ' ' + einheiten[key] : ''))
+            .join(' · ');
         function teilDialog() {
             const e = projekt.entwurf;
             const t = teilGewahlt();
             if (!bearbeitbar() || !e || !t)
                 return;
             const art = werkstatt.benutzbar(t);
-            const katalog = art ? werkstatt.katalog[art] : undefined;
-            const werte = { ...katalog?.werte, ...t.werte };
-            const felder = Object.entries(werte).filter(([key]) => Object.hasOwn(einstellungen, key));
+            const werte = teilWerte(t);
+            const schluessel = Object.keys(werte).filter(key => Object.hasOwn(einstellungen, key));
+            if ((art === 'lampe' || art === 'motor') && !schluessel.includes('P'))
+                schluessel.push('P');
             dialog(t.id + ' bearbeiten', `<label>Beschriftung <input name="name" required maxlength="45" value="${esc(e.namen[t.bmk] ?? t.bmk)}"></label>
-        ${felder.map(([schluessel, wert]) => {
-                const f = einstellungen[schluessel];
-                return `<label>${f.name} <input required type="number" name="${schluessel}" min="${f.min}" max="${f.max}" step="${f.schritt}" value="${wert}"></label>`;
+        ${schluessel.map(key => {
+                const f = einstellungen[key];
+                const wert = werte[key];
+                return `<label>${f.name} <input${f.optional ? '' : ' required'} type="number" name="${key}" min="${f.min}" max="${f.max}" step="${f.schritt}" value="${wert ?? ''}" aria-describedby="hinweis-${key}"></label>
+        <small id="hinweis-${key}" class="ta-hinweis">${f.hinweis}</small>`;
             }).join('')}`, 'Bauteil speichern', daten => {
                 const name = String(daten.get('name') ?? '').trim();
                 if (!name)
                     return 'Gib eine Beschriftung ein.';
-                const naechste = { ...werte, ...Object.fromEntries(felder.map(([key]) => [key, Number(daten.get(key))])) };
+                const naechste = { ...werte };
+                for (const key of schluessel) {
+                    const roh = String(daten.get(key) ?? '').trim();
+                    if (roh === '' && einstellungen[key].optional) {
+                        delete naechste[key];
+                        continue;
+                    }
+                    const zahl = Number(roh);
+                    if (!Number.isFinite(zahl))
+                        return 'Gib für ' + einstellungen[key].name + ' eine Zahl ein.';
+                    naechste[key] = zahl;
+                }
                 schreiben({ ...e, namen: { ...e.namen, [t.bmk]: name },
                     teile: e.teile.map(k => k.id === t.id ? { ...k, werte: naechste } : k) });
                 return undefined;
@@ -1651,7 +1705,7 @@ const Temperaturalarm = (() => {
             const alt = faelle[index];
             const eingaben = (prefix, stand) => `
         ${modell.bedienung.length ? `<fieldset><legend>Bedienung bei der Prüfung</legend>${modell.bedienung.map(b => `<label class="ta-check"><input type="checkbox" name="${prefix}stell-${b.id}" ${stand?.stellungen[b.id] ? 'checked' : ''}>
-          ${esc(b.name)} · ${b.art === 'taster' ? 'gedrückt' : b.art === 'wahl' ? 'Stellung 2' : 'ein'}</label>`).join('')}</fieldset>` : ''}
+          ${esc(b.name)} · ${b.art === 'taster' ? 'gedrückt' : b.stufen ? 'Stellung 1' : b.art === 'wahl' ? 'Stellung 2' : 'ein'}</label>`).join('')}</fieldset>` : ''}
         ${modell.temperatur ? `<label>Prüftemperatur in °C <input name="${prefix}grad" type="number" min="0" max="100" required value="${stand?.temperatur ?? temperatur}"></label>` : ''}
         <label>Simulierte Prüfzeit in Sekunden <input name="${prefix}zeit" type="number" min="0" max="3600" required value="${stand?.sekunden ?? 0}"></label>`;
             const aufgabenSchritt = (schritt, stand) => `
@@ -1910,7 +1964,7 @@ const Temperaturalarm = (() => {
                 }
                 stellungen = Object.fromEntries(Object.entries(stellungen).filter(([id]) => bedienbar.has(id)));
                 const spulen = new Set(modell.teile.filter(t => t.zeichen.startsWith('spule')).map(t => t.bmk));
-                uhren = Object.fromEntries(Object.entries(uhren).filter(([id]) => spulen.has(id)));
+                uhren = Object.fromEntries(Object.entries(uhren).filter(([id]) => spulen.has(id) || id.startsWith('schutz:')));
                 if (auswahl && !modell.istGeraet(auswahl))
                     auswahl = teilAuswahl = null;
                 if (teilAuswahl && !modell.teile.some(t => t.id === teilAuswahl))
@@ -2002,11 +2056,11 @@ const Temperaturalarm = (() => {
                     continue;
                 const klang = modell.teile.some(t => t.id === id && t.katalog === 'schuetz') ? 'schuetz' : 'relais';
                 if (ton)
-                    audio.impuls(klang, an);
+                    audio.impuls(klang, an ? 'an' : 'aus');
                 else if (tonStart)
                     void tonStart.then(bereit => {
                         if (bereit && ton && wurzel.isConnected)
-                            audio.impuls(klang, an);
+                            audio.impuls(klang, an ? 'an' : 'aus');
                     });
             }
             if (ton)
@@ -2030,30 +2084,34 @@ const Temperaturalarm = (() => {
                 }).finally(() => { tonStart = null; });
             return tonStart;
         }
-        function schalterKlang(an) {
+        function schalterKlang(art, an, rasten) {
             if (stumm)
                 return;
+            const wahlschalter = art === 'wahl' && rasten !== undefined;
+            const typ = art === 'taster' ? 'taster' : wahlschalter ? 'wahl' : 'wippe';
+            const phase = art === 'taster' ? (an ? 'druck' : 'los') : (an ? 'an' : 'aus');
             if (ton)
-                audio.impuls('taster', an);
+                audio.impuls(typ, phase, rasten);
             else
                 void tonStarten().then(bereit => {
                     if (bereit && ton && wurzel.isConnected)
-                        audio.impuls('taster', an);
+                        audio.impuls(typ, phase, rasten);
                 });
         }
         function bedienen(id) {
             const bedienung = modell.bedienung.find(b => b.id === id);
             if (!bedienung || (bedienung.art === 'taster' && tastTimer.has(id)))
                 return;
-            stellungen[id] = stellungen[id] ? 0 : 1;
-            schalterKlang(!!stellungen[id]);
+            const alt = stellungen[id] ?? 0;
+            stellungen[id] = bedienung.stufen ? (alt + 1) % bedienung.stufen : alt ? 0 : 1;
+            schalterKlang(bedienung.art, !!stellungen[id], bedienung.stufen ? Math.abs(stellungen[id] - alt) : undefined);
             aktualisieren();
             if (bedienung.art !== 'taster')
                 return;
             tastTimer.set(id, window.setTimeout(() => {
                 tastTimer.delete(id);
                 stellungen[id] = 0;
-                schalterKlang(false);
+                schalterKlang('taster', false);
                 if (wurzel.isConnected)
                     aktualisieren();
             }, aufgabe === 'alarm' ? 160 : 650));
@@ -2549,6 +2607,8 @@ const Temperaturalarm = (() => {
                 bild = '<path d="M-15 -35V-20 M-15 20V35 M15 -35V-20 M15 20V35 M-5 -20v40 M5 -20v40 M-15 -20q-17 7 0 14q-17 7 0 14q-17 6 0 12 M15 -20q17 7 0 14q17 7 0 14q17 6 0 12"/>';
             else if (t.zeichen === 'ch-schema3')
                 bild = `<path d="M-20 -30V-10 M20 -30V-10 M0 30V13 L${st ? 20 : -20} -10"/>`;
+            else if (t.zeichen === 'wahlschalter')
+                bild = `<path d="M-20 -30V-12 M20 -30V-12 M0 30V13 L${st === 1 ? -20 : st === 2 ? 20 : 0} -12"/>`;
             else if (t.zeichen.startsWith('spule'))
                 bild = '<path d="M0 -30V-11 M0 11V30 M-21 -11H21V11H-21Z"/>';
             else {
@@ -2560,6 +2620,8 @@ const Temperaturalarm = (() => {
                     bild += '<path d="M-48 -9H-26V9H-48Z M-26 0H-10" stroke-dasharray="4 2"/><text x="-37" y="4" text-anchor="middle">ϑ</text>';
                 if (t.zeichen.startsWith('taster'))
                     bild += '<path d="M-28 0H-12 M-29 -7V7" stroke-dasharray="4 2"/>';
+                if (t.katalog === 'motorschutz')
+                    bild += '<text x="23" y="4">t</text>';
             }
             if (t.eigen) {
                 const typ = t.eigen.form ?? 'kasten';
@@ -2608,17 +2670,28 @@ const Temperaturalarm = (() => {
         }
         function frontBedienung(b, x, y) {
             const an = !!stellungen[b.id];
+            const stufe = stellungen[b.id] ?? 0;
+            const stellung = b.art === 'taster' ? (an ? 'gedrückt' : 'losgelassen') : b.art === 'schalter' ? (an ? 'I' : '0')
+                : b.stufen ? String(stufe) : (an ? '2' : '1');
+            const zustand = b.art === 'taster' ? stellung : `Stellung ${stellung}`;
+            const marke = (wert, x, y, anker = '') => `<text class="ta-front-markierung${stellung === wert ? ' ta-aktiv' : ''}" x="${x}" y="${y}"${anker ? ` text-anchor="${anker}"` : ''}>${wert}</text>`;
+            const wahl = b.stufen
+                ? `<circle class="ta-front-wahler" cx="20" cy="15" r="14"/>
+          <path d="${['M20 15L20 28', 'M20 15L8 8', 'M20 15L32 8'][stufe] ?? 'M20 15L20 28'}"/>
+          ${marke('0', 20, 8, 'middle')}${marke('1', 3, 9, 'end')}${marke('2', 37, 9)}`
+                : `<circle class="ta-front-wahler" cx="20" cy="15" r="14"/>
+            <path d="M20 15L${an ? 27 : 13} 8"/>${marke('1', 3, 9, 'end')}${marke('2', 37, 9)}`;
             const bild = b.art === 'schalter'
                 ? `<rect class="ta-front-schalter" x="4" y="2" width="47" height="26" rx="7"/>
           <rect class="ta-front-wippe" x="${an ? 27 : 7}" y="5" width="21" height="20" rx="4"/>
-          <text x="${an ? 37.5 : 17.5}" y="19" text-anchor="middle">${an ? 'I' : 'O'}</text>`
+          <text class="ta-front-markierung${an ? '' : ' ta-aktiv'}" x="17.5" y="19" text-anchor="middle">0</text>
+          <text class="ta-front-markierung${an ? ' ta-aktiv' : ''}" x="37.5" y="19" text-anchor="middle">I</text>`
                 : b.art === 'wahl'
-                    ? `<circle class="ta-front-wahler" cx="20" cy="15" r="14"/>
-            <path d="M20 15L${an ? 27 : 13} 8"/><text x="3" y="9" text-anchor="end">1</text><text x="37" y="9">2</text>`
-                    : '<circle class="ta-front-taster" cx="20" cy="15" r="14"/><circle class="ta-front-taster-rand" cx="20" cy="15" r="9"/>';
-            const name = b.name + ' bedienen';
-            return `<g class="ta-frontbedienung" transform="translate(${x} ${y})" ${attrs('bedienen', b.id, name, an)}>
-        <title>${esc(name)}</title>
+                    ? wahl
+                    : `<g class="ta-front-stoessel" transform="translate(0 ${an ? 3 : 0})"><circle class="ta-front-taster" cx="20" cy="15" r="14"/><circle class="ta-front-taster-rand" cx="20" cy="15" r="9"/></g>`;
+            const name = b.name + ' bedienen' + (b.stufen ? ', Stellung ' + stufe : '');
+            return `<g class="ta-frontbedienung ta-stellung-${b.art}" transform="translate(${x} ${y})" data-stellung="${stellung}" ${attrs('bedienen', b.id, name, an)}>
+        <title>${esc(b.id + ' · ' + zustand)}</title>
         <rect class="ta-fronttreffer" x="-5" y="-8" width="62" height="46" rx="7"/>
         ${bild}</g>`;
         }
@@ -2657,13 +2730,17 @@ const Temperaturalarm = (() => {
             const element = bedienung && direktBedienbar && !eigen?.bild ? '' : eigen?.bild
                 ? `<image x="1" y="-4" width="${breite - 36}" height="43" href="${eigen.bild}" preserveAspectRatio="xMinYMid meet"/>`
                 : signal?.art === 'motor' ? `<g transform="translate(24 15)"><circle class="ta-einsatz" r="18"/>
-            <g data-rotor="${id}" transform="rotate(${rotoren.get(id)?.winkel ?? 0})">
+            <g class="ta-laeufer${motorZustand(id) === 'laeuft' ? ' ta-laeuft' : motorZustand(id) === 'auslauf' ? ' ta-auslauf' : ''}" data-rotor="${id}" data-drehrichtung="rechts" style="animation-delay:-${motorVerzoegerung(id)}ms">
+              <circle r="14" fill="none"/>
               <path class="ta-fluegel" d="M-2 -2Q-12 -16 1 -15L4 -3Q20 -3 13 7L2 4Q-6 19 -12 9Z"/></g></g>
-            <text x="50" y="18" data-motorstand="${id}">${aktiv ? 'Läuft' : (rotoren.get(id)?.tempo ?? 0) > 0 ? 'Auslauf' : 'Still'}</text>`
-                    : teile.some(t => t.katalog === 'schuetz') ? `<g class="ta-schuetzfenster">
+            <text x="50" y="18" data-motorstand="${id}">${motorZustand(id) === 'laeuft' ? 'Läuft' : motorZustand(id) === 'auslauf' ? 'Auslauf' : 'Still'}</text>
+            <text class="ta-drehrichtung" x="46" y="31" aria-hidden="true">↻</text><text class="ta-drehrichtung" x="56" y="31">Rechtslauf</text>`
+                    : teile.some(t => t.katalog === 'schuetz') ? `<g class="ta-schuetzfenster" data-angezogen="${aktiv}">
           <rect class="ta-einsatz" x="4" y="1" width="40" height="23" rx="4"/>
-          <path d="M10 5v4m12-4v4m12-4v4 M10 ${aktiv ? 10 : 17}h24" fill="none" stroke="currentColor" stroke-width="3"/>
-          <text x="52" y="18">${aktiv ? 'Angezogen' : 'Abgefallen'}</text></g>`
+          <path d="M10 5v4m12-4v4m12-4v4" fill="none" stroke="currentColor" stroke-width="3"/>
+          <rect class="ta-anker" x="8" y="15" width="32" height="5" rx="1"/>
+          <g class="ta-kontaktfenster" aria-hidden="true"><rect x="46" y="1" width="18" height="23" rx="3"/><text x="55" y="17" text-anchor="middle">${aktiv ? 'I' : '0'}</text></g>
+          <text x="70" y="17">${aktiv ? 'Angezogen' : 'Abgefallen'}</text></g>`
                         : minuterie ? `<g class="ta-zeitknopf" ${bearbeitbar() ? attrs('zeitrad', minuterie.id, 'Nachlaufzeit einstellen') : ''}>
             <circle class="ta-einsatz" cx="20" cy="15" r="15"/><path d="M20 15v-11" transform="rotate(${Math.log10(dauer) * 70 - 120} 20 15)"/>
             <text x="42" y="19">${dauer} s</text></g>`
@@ -2676,7 +2753,7 @@ const Temperaturalarm = (() => {
         ${bedienung && !bearbeitbar() ? attrs('bedienen', bedienung.id, bedienung.name + ' bedienen') : attrs('geraet', id, id + ' · ' + modell.geraete[id], auswahl === id)}>
         <rect class="ta-koerper" x="-18" y="-31" width="${breite}" height="112" rx="9"/>
         <path class="ta-lueftung" d="M-11 49H${breite - 25} M-11 55H${breite - 25}"/>
-        <title>${esc(id + ' · ' + (modell.geraete[id] ?? id))}</title>
+        <title data-zustand="${id}">${esc(id + ' · ' + (modell.geraete[id] ?? id))}${zustandsText(id)}</title>
         <text x="-4" y="-11" class="ta-geraet-id">${id}</text><text x="-4" y="43" class="ta-geraet-name">${esc((modell.geraete[id] ?? id).slice(0, Math.floor(breite / 6)))}</text>
         ${element}</g>`;
         }
@@ -3111,7 +3188,10 @@ const Temperaturalarm = (() => {
                     : t?.katalog === 'sicherung' || t?.katalog === 'leitungsschutz' ? 'Vereinfachte Sofortauslösung bei Überschreiten der eingestellten Stromschwelle.'
                         : t?.katalog === 'motor' ? 'Motor als Wirkwiderstand. Drehzahl und Anlaufstrom werden nicht berechnet.'
                             : t?.katalog === 'treppenautomat' ? '24-V-Modell mit getrenntem Ausgangskontakt. Die Nachlaufzeit beginnt beim Loslassen.'
-                                : t?.katalog === 'stromstoss' ? 'Jeder neue Tastimpuls wechselt den Kontaktzustand.' : '';
+                                : t?.katalog === 'stromstoss' ? 'Jeder neue Tastimpuls wechselt den Kontaktzustand.'
+                                    : t?.katalog === 'motorschutz' ? 'Thermisch verzögert: löst erst aus, wenn der Strom länger als die Verzögerung über In liegt.'
+                                        : t?.katalog === 'wahlschalter' ? 'Drei Stellungen: in Stellung 1 verbindet C mit 1, in Stellung 2 mit 2, in 0 mit nichts.'
+                                            : t?.katalog === 'endschalter' ? 'Positionsschalter: bleibt in seiner Stellung stehen, bis man ihn von Hand umlegt.' : '';
             const klemmeInfo = !a && !messen && t?.katalog === 'reihenklemme' ? klemmeInspektor(t) : '';
             return `
         ${aktion('zum-plan', symbol('arrowL', 16) + 'Zum Plan', '', 'class="ta-sprung"')}
@@ -3142,6 +3222,7 @@ const Temperaturalarm = (() => {
           <div class="ta-bauteile">${aktion('kontakt-sprung', 'Spule zeigen', spule.id)}
           ${kontaktspiegel.map(k => aktion('kontakt-sprung', esc(modell.pinNamen(k.von) + ' ↔ ' + modell.pinNamen(k.nach) + (k.zu ? ' · geschlossen' : ' · offen')), modell.pinTeile.get(k.von).id)).join('')}</div>` : ''}
         ${bemerkung ? `<small>${bemerkung}</small>` : ''}
+        ${t && !a && !messen && werteAnzeige(teilWerte(t)) ? `<p class="ta-geraetewerte">${esc(werteAnzeige(teilWerte(t)))}</p>` : ''}
         ${klemmeInfo}${teilAktionen}${abzweigAktion}
         ${fehlersuche && !messen && !a ? `<h2>Fehlersuche am Bauteil</h2>
           <p>${!versorgt ? 'Versorgung ist ausgeschaltet.' : fehlersuche.versorgt ? 'Strom fliesst durch das Bauteil.'
@@ -4308,7 +4389,7 @@ const Temperaturalarm = (() => {
             zeichenflaeche.setPointerCapture(e.pointerId);
             gehalten = { id, zeiger: e.pointerId };
             stellungen[id] = 1;
-            schalterKlang(true);
+            schalterKlang('taster', true);
             aktualisieren();
         });
         const loslassen = (e) => {
@@ -4316,7 +4397,7 @@ const Temperaturalarm = (() => {
                 return;
             stellungen[gehalten.id] = 0;
             gehalten = null;
-            schalterKlang(false);
+            schalterKlang('taster', false);
             aktualisieren();
         };
         for (const ereignis of ['pointerup', 'pointercancel', 'lostpointercapture'])
@@ -4608,16 +4689,21 @@ const Temperaturalarm = (() => {
                     if (art !== 'motor')
                         continue;
                     const an = istAn(id);
-                    const r = rotoren.get(id) ?? { tempo: 0, winkel: 0 };
-                    if (!an && !r.tempo)
-                        continue;
-                    r.tempo = Math.max(0, Math.min(1, r.tempo + delta * (an ? 2 : -1 / 1.35)));
-                    r.winkel = (r.winkel + r.tempo * delta * 260) % 360;
-                    rotoren.set(id, r);
-                    for (const rotor of wurzel.querySelectorAll(`[data-rotor="${id}"]`))
-                        rotor.setAttribute('transform', `rotate(${r.winkel})`);
+                    const r = rotoren.get(id) ?? { an: false, stopp: 0 };
+                    if (an !== r.an) {
+                        r.an = an;
+                        r.stopp = an ? 0 : performance.now();
+                        rotoren.set(id, r);
+                    }
+                    const zustand = motorZustand(id);
+                    for (const rotor of wurzel.querySelectorAll(`[data-rotor="${id}"]`)) {
+                        rotor.classList.toggle('ta-laeuft', zustand === 'laeuft');
+                        rotor.classList.toggle('ta-auslauf', zustand === 'auslauf');
+                    }
                     for (const text of wurzel.querySelectorAll(`[data-motorstand="${id}"]`))
-                        text.textContent = an ? 'Läuft' : r.tempo ? 'Auslauf' : 'Still';
+                        text.textContent = zustand === 'laeuft' ? 'Läuft' : zustand === 'auslauf' ? 'Auslauf' : 'Still';
+                    for (const title of wurzel.querySelectorAll(`[data-zustand="${id}"]`))
+                        title.textContent = `${id} · ${modell.geraete[id] ?? id}${zustandsText(id)}`;
                 }
             }
             if (pausiert || zieh?.bewegt || !modell.zeitAngaben.some(([id]) => modell.zeitLaeuft(id, ergebnis, uhren)))
