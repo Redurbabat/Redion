@@ -238,17 +238,23 @@ try {
     for (const t of m.ansichtText) assert.ok(t.passt, warum('Ansichtsname abgeschnitten: «' + t.name + '»'));
     assert.equal(m.waagrechtUeberlauf, false, warum('waagrechter Scrollbalken auf dem Dokument'));
 
-    /* Plan-Fokus (Vollbild) bei 853 × 480. Der Bauleiter verlangt hier ≥ 60 %. Gemessen: deutlich
-       darunter, weil die App-Kopfleiste (106 px), die Werkstatt-Kopfzeile und die Werkzeugleiste
-       im Fenster bleiben. 60 % wären nur ohne Werkzeugleiste zu erreichen — das ist eine
-       Entscheidung des Bauleiters und wird hier NICHT stillschweigend abgeschwächt, sondern als
-       BEFUND ausgegeben (siehe Schlussmeldung). */
+    /* Plan-Fokus (Vollbild) bei 853 × 480 (Windows 150 %). Zusage (Etappe 10, Bauleiter-Ziel 60 %):
+       der Plan füllt im Planfokus mindestens 60 % der Fensterfläche. Vorher 41 % (Stand ohne den
+       Planfokus-Zuschnitt in temperaturalarm.css, Abschnitt „§37 Planfokus bei 853 × 480"). Der Knopf
+       «Planfokus» verlässt den Modus wieder, Esc ebenso; beides wird geprüft. */
     if (g.breite === 853) {
       await labor.getByRole('button', { name: 'Planfokus', exact: true }).click();
       const vollbild = await leisteMessen(page);
-      console.log('  BEFUND Plan-Fokus 853 × 480: Plan ' + Math.round(vollbild.planAnteil * 100)
-        + ' % (Bauleiter-Ziel 60 %, nicht erreicht ohne Werkzeugleiste im Plan-Fokus)');
-      await labor.getByRole('button', { name: 'Planfokus', exact: true }).click().catch(() => undefined);
+      assert.ok(vollbild.planAnteil >= 0.6, warum('Planfokus: Plan nur ' + Math.round(vollbild.planAnteil * 100) + ' % der Fensterfläche (verlangt 60 %)'));
+      assert.ok(vollbild.knoepfe.length >= 1, warum('Planfokus: keine Werkzeugzeile mehr sichtbar'));
+      await labor.locator('.ta-haupt').focus();
+      await page.keyboard.press('Escape');
+      assert.equal(await labor.getAttribute('data-planfokus'), 'false', warum('Esc beendet den Planfokus nicht'));
+      await labor.getByRole('button', { name: 'Planfokus', exact: true }).click();
+      assert.equal(await labor.getAttribute('data-planfokus'), 'true', warum('Planfokus lässt sich nicht erneut öffnen'));
+      await labor.getByRole('button', { name: 'Planfokus', exact: true }).click();
+      assert.equal(await labor.getAttribute('data-planfokus'), 'false', warum('der Knopf «Planfokus» verlässt den Modus nicht'));
+      console.log('  Planfokus 853 × 480: Plan ' + Math.round(vollbild.planAnteil * 100) + ' % (Zusage ≥ 60 %), Esc und Knopf beenden ihn');
     }
 
     /* Inspektor (Alt+2) klappt am Beispiel ein und aus. */

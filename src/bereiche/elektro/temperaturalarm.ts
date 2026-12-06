@@ -4087,7 +4087,9 @@ const Temperaturalarm = (() => {
           ? aktion('ader-farbe', farbpunkt(neueAderfarbe) + farbname, '',
             `aria-label="Aderfarbe für neue Adern: ${farbname}" title="Farbe für neue Adern"`) : '';
         const verdrahten = werkstatt.fehlerAktiv(projekt) ? '' : aktion('modus', 'Verdrahten', 'verdrahten', `aria-pressed="${tatigkeit === 'zeichnen'}"`);
-        const messen = aktion('modus', 'Messen', 'messen', `aria-label="Spannung messen" title="Spannung messen" aria-pressed="${modus === 'messen'}"`);
+        // In den Tätigkeitsansichten steht «Messen» schon als Tätigkeit in der Reihe; dieser Knopf heisst dort
+        // «Spannung» (gleicher Schalter, gleicher aria-label), damit der Name nur einmal sichtbar ist.
+        const messen = aktion('modus', tatigkeitsAnsicht ? 'Spannung' : 'Messen', 'messen', `aria-label="Spannung messen" title="Spannung messen" aria-pressed="${modus === 'messen'}"`);
         const durchgang = aktion('modus', 'Durchgang prüfen', 'durchgang', `aria-pressed="${modus === 'durchgang'}"`);
         const klemme = ansicht === 'geraete' && anschlussseite && ersterPin ? aktion('klemme-schema', 'Klemme im Schema') : '';
         if (!tatigkeitsAnsicht) {
