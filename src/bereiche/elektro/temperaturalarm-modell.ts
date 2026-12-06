@@ -238,11 +238,15 @@ const TemperaturalarmModell = (() => {
   };
   function materialliste(p: Projekt) {
     const m = fuerProjekt(p);
-    const geraete = new Map<string, number>();
+    // Je Bauteilname: Anzahl und die Kennzeichen (BMK), ohne Doppelte, für die Materialtabelle.
+    const geraete = new Map<string, { anzahl: number; kennzeichen: string[] }>();
     for (const t of m.teile) {
       const id = benutzbar(t);
       const name = t.eigen?.name ?? (id ? katalog[id].name : t.zeichen);
-      geraete.set(name, (geraete.get(name) ?? 0) + 1);
+      const eintrag = geraete.get(name) ?? { anzahl: 0, kennzeichen: [] };
+      eintrag.anzahl += 1;
+      if (!eintrag.kennzeichen.includes(t.bmk)) eintrag.kennzeichen.push(t.bmk);
+      geraete.set(name, eintrag);
     }
     const kabel = p.kabel.map(k => ({ von: k.von, nach: k.nach, typ: k.typ ?? '', meter: kabellaenge(p, k) }));
     const kabeltypen = new Map<string, number | null>();
@@ -250,7 +254,8 @@ const TemperaturalarmModell = (() => {
       const typ = k.typ || 'Ohne Typ';
       kabeltypen.set(typ, k.meter === null ? null : (kabeltypen.get(typ) ?? 0) + k.meter);
     }
-    return { geraete: [...geraete], kabel, kabeltypen: [...kabeltypen] };
+    const geraeteListe: [string, number, string][] = [...geraete].map(([name, e]) => [name, e.anzahl, e.kennzeichen.join(', ')]);
+    return { geraete: geraeteListe, kabel, kabeltypen: [...kabeltypen] };
   }
 
 

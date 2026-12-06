@@ -1271,7 +1271,11 @@ const Temperaturalarm = (() => {
       });
     }
 
-    async function druckPDF(variante: 'plan' | 'aufgabe' | 'loesung' = 'plan', einBlatt = false) {
+    // Die Wahl, was auf das Übungsblatt A4 kommt. Sie gilt für diese Sitzung (bis zum Schliessen des Werkstatt-Fensters).
+    type BlattWahl = { aufgabe: boolean; material: boolean; messung: boolean; kopf: boolean };
+    let blattWahl: BlattWahl = { aufgabe: true, material: true, messung: true, kopf: true };
+
+    async function druckPDF(variante: 'plan' | 'aufgabe' | 'loesung' = 'plan', einBlatt = false, wahl: BlattWahl = blattWahl) {
       const name = modell.titel;
       const auftrag = projekt.entwurf?.auftrag;
       const aktuell = projekt, aktuellesModell = modell;
@@ -1281,6 +1285,8 @@ const Temperaturalarm = (() => {
       const vorher = ansicht;
       let schema: string, grundriss: string;
       let adern: string[][], klemmen: string[][];
+      // Nur für das A4-Blatt: Materialzeilen und Messprotokoll-Zeilen (Messstelle, Schaltzustand, Soll).
+      let materialZeilen: string[][] = [], messZeilen: string[][] = [];
       try {
         projekt = quelle;
         modell = werkstatt.fuerProjekt(quelle);
@@ -1290,6 +1296,24 @@ const Temperaturalarm = (() => {
         grundriss = grundrissBild();
         adern = projekt.adern.map(a => [a.id.slice(1), modell.pinNamen(a.von), a.nach ? modell.pinNamen(a.nach) : 'Offen', leiterVon(a) ?? '—']);
         klemmen = [...modell.pinTeile].map(([p, t]) => [modell.pinNamen(p), t.bmk, modell.geraete[t.bmk] ?? t.bmk]);
+        if (einBlatt) {
+          materialZeilen = werkstatt.materialliste(quelle).geraete.map(([bezeichnung, menge, kennzeichen]) => [String(menge), bezeichnung, kennzeichen]);
+          if (wahl.messung) {
+            // Soll-Werte nur in der Musterlösung: dieselbe Schaltung, ohne Fehler, im Ausgangszustand gemessen.
+            const erg = modell.takt(projekt, temperatur, {}, {}, {}).ergebnis;
+            messZeilen = (auftrag?.fehlersuche?.schritte ?? []).map(s => {
+              let soll = '';
+              if (variante === 'loesung') {
+                if (s.art === 'durchgang') soll = modell.durchgang(projekt, erg, s.von, s.nach) ? 'Durchgang' : 'kein Durchgang';
+                else {
+                  const spannung = modell.spannung(projekt, erg, s.von, s.nach);
+                  soll = spannung === null ? 'nicht bestimmbar' : Stromfluss.zeige(spannung, 'V');
+                }
+              }
+              return [s.von + ' – ' + s.nach, s.hinweis, soll];
+            });
+          }
+        }
       } finally {
         projekt = aktuell;
         modell = aktuellesModell;
@@ -1344,6 +1368,107 @@ const Temperaturalarm = (() => {
         .ta-aderetiketten path { fill: none; stroke: #253b51; }
         .ta-aderetiketten text { font-size: 12px; font-weight: bold; }
       `;
+      // Übungsblatt und Musterlösung auf A4 quer: Kopf, Schaltplan, dann die gewählten Teile in dieser Reihenfolge.
+      // Passt ein Teil nicht mehr auf die Seite, beginnt eine neue A4-Seite — nie abgeschnitten, nie überlappend.
+      if (einBlatt) {
+        const titel = variante === 'loesung' ? 'Musterlösung' : 'Übungsblatt';
+        const rand = 40, inhalt = breite - 80, unten = hoehe - 50;
+        const umbrechen = (c: CanvasRenderingContext2D, text: string, max: number): string[] => {
+          const zeilen: string[] = [];
+          for (const absatz of text.split('\n')) {
+            let zeile = '';
+            for (const wort of absatz.split(/\s+/).filter(Boolean)) {
+              const vorschlag = zeile ? zeile + ' ' + wort : wort;
+              if (zeile && c.measureText(vorschlag).width > max) { zeilen.push(zeile); zeile = wort; }
+              else zeile = vorschlag;
+            }
+            zeilen.push(zeile);
+          }
+          return zeilen;
+        };
+        let { canvas, ctx } = seite(titel, 1);
+        let y = 124;
+        const neueSeite = async () => {
+          await sammeln(canvas);
+          ({ canvas, ctx } = seite(titel + ' · Fortsetzung', seiten.length + 1));
+          y = 124;
+        };
+        const platz = async (hoehe: number) => { if (y + hoehe > unten) await neueSeite(); };
+        const tabelle = async (kopf: string[], spalten: number[], breiten: number[], zeilen: string[][]) => {
+          const kopfZeichnen = () => {
+            ctx.font = 'bold 16px sans-serif';
+            kopf.forEach((text, i) => ctx.fillText(text, spalten[i]!, y, breiten[i]!));
+            y += 26;
+            ctx.font = '16px sans-serif';
+          };
+          await platz(52);
+          kopfZeichnen();
+          ctx.font = '16px sans-serif';
+          for (const [i, zeile] of zeilen.entries()) {
+            // Eine Zelle umbricht in mehrere Zeilen, statt gestaucht zu werden; die Zeile wird so hoch wie ihr längster Text.
+            const umbrueche = zeile.map((text, j) => umbrechen(ctx, text, breiten[j]!));
+            const hoehe = 20 * (Math.max(1, ...umbrueche.map(u => u.length)) - 1) + 24;
+            if (y + hoehe > unten) { await neueSeite(); kopfZeichnen(); }
+            ctx.fillStyle = i % 2 ? '#eff3f8' : '#fff';
+            ctx.fillRect(rand, y - 18, inhalt, hoehe - 1);
+            ctx.fillStyle = '#172534';
+            umbrueche.forEach((textZeilen, j) => textZeilen.forEach((text, k) => ctx.fillText(text, spalten[j]!, y + 20 * k, breiten[j]!)));
+            y += hoehe;
+          }
+          y += 14;
+        };
+        const ueberschrift = async (text: string) => {
+          await platz(60);
+          ctx.font = 'bold 20px sans-serif';
+          ctx.fillText(text, rand, y, inhalt);
+          y += 30;
+          ctx.font = '18px sans-serif';
+        };
+        if (wahl.kopf) {
+          ctx.font = '17px sans-serif';
+          ctx.fillText('Name _______________________________     Datum ____________________     Klasse __________', rand, y, inhalt);
+          y += 44;
+        }
+        const svg = new DOMParser().parseFromString(schema.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '), 'image/svg+xml').documentElement;
+        svg.setAttribute('width', '820');
+        svg.setAttribute('height', '490');
+        const stil = svg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'style');
+        stil.textContent = svgStil;
+        svg.prepend(stil);
+        const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));
+        try {
+          const bild = new Image();
+          bild.src = url;
+          await bild.decode();
+          const w = 772, h = w * bild.height / bild.width;
+          ctx.drawImage(bild, (breite - w) / 2, y, w, h);
+          y += h + 28;
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+        if (wahl.aufgabe) {
+          await ueberschrift('Aufgabenstellung');
+          for (const zeile of umbrechen(ctx, auftrag?.text ?? '', inhalt)) {
+            await platz(26);
+            ctx.fillText(zeile, rand, y, inhalt);
+            y += 26;
+          }
+          y += 14;
+        }
+        if (wahl.material) {
+          await ueberschrift('Materialliste');
+          await tabelle(['Menge', 'Bezeichnung', 'Kennzeichen'], [rand, 150, 800], [100, 640, 260],
+            materialZeilen.length ? materialZeilen : [['—', 'Keine Bauteile eingesetzt', '']]);
+        }
+        if (wahl.messung) {
+          await ueberschrift('Messprotokoll');
+          const zeilen = messZeilen.length ? messZeilen.map(z => [...z, '']) : Array.from({ length: 8 }, () => ['', '', '', '']);
+          await tabelle(['Messstelle', 'Schaltzustand', 'Soll', 'Ist'], [rand, 300, 620, 860], [250, 310, 230, 200], zeilen);
+        }
+        await sammeln(canvas);
+        await dateien.speichern(await PdfOriginal.ausBildern(seiten), dateiname + (variante === 'loesung' ? '-musterloesung-A4' : '-uebungsblatt-A4') + '.pdf');
+        return;
+      }
       if (variante === 'aufgabe' && !einBlatt) {
         let { canvas, ctx } = seite('Aufgabenblatt', 1);
         ctx.font = '18px sans-serif';
@@ -1390,38 +1515,14 @@ const Temperaturalarm = (() => {
           const bild = new Image();
           bild.src = url;
           await bild.decode();
-          const w = einBlatt ? 772 : breite - 80;
+          const w = breite - 80;
           ctx.drawImage(bild, 40, 105, w, w * bild.height / bild.width);
-          if (einBlatt) {
-            ctx.font = '16px sans-serif';
-            ctx.fillText('Name _______________________     Datum ______________', 40, 610);
-            ctx.fillText('Messstelle / Betriebszustand', 40, 652);
-            ctx.fillText('Messwert und Einheit', 472, 652);
-            for (const y of [682, 716, 750]) ctx.fillRect(40, y, w, 1);
-            ctx.font = 'bold 19px sans-serif'; ctx.fillText('Arbeitsauftrag', 830, 134);
-            const text = auftrag?.text ?? '';
-            let schrift = 16, zeilen: string[] = [];
-            for (; schrift >= 8; schrift--) {
-              ctx.font = schrift + 'px sans-serif'; zeilen = [];
-              for (const absatz of text.split('\n')) {
-                let zeile = '';
-                for (const wort of absatz.split(/\s+/)) {
-                  if (zeile && ctx.measureText(zeile + ' ' + wort).width > 250) { zeilen.push(zeile); zeile = ''; }
-                  zeile += (zeile ? ' ' : '') + wort;
-                }
-                zeilen.push(zeile);
-              }
-              if (zeilen.length * (schrift+3) < 570) break;
-            }
-            const abstand = Math.min(schrift+3, 570 / Math.max(1, zeilen.length));
-            zeilen.forEach((z,i) => ctx.fillText(z, 830, 163+i*abstand, 250));
-          }
           await sammeln(canvas);
         } finally {
           URL.revokeObjectURL(url);
         }
       }
-      for (const { titel, kopf, zeilen } of variante === 'aufgabe' || einBlatt ? [] : [
+      for (const { titel, kopf, zeilen } of variante === 'aufgabe' ? [] : [
         { titel: 'Klemmenliste', kopf: ['Klemme', 'Bauteil', 'Bezeichnung'], zeilen: klemmen },
         { titel: 'Aderliste', kopf: ['Ader', 'Von', 'Nach', 'Kennzeichen'], zeilen: adern }
       ]) {
@@ -1444,7 +1545,32 @@ const Temperaturalarm = (() => {
         }
       }
       const ende = variante === 'aufgabe' ? '-Aufgabenblatt' : variante === 'loesung' ? '-Musterloesung' : '';
-      await dateien.speichern(await PdfOriginal.ausBildern(seiten), dateiname + ende + (einBlatt ? '-A4' : '') + '.pdf');
+      await dateien.speichern(await PdfOriginal.ausBildern(seiten), dateiname + ende + '.pdf');
+    }
+
+    // Der Dialog «Übungsblatt drucken»: Checkboxen für die Teile des A4-Blatts, die Wahl bleibt in dieser Sitzung.
+    function uebungsblattDialog() {
+      const haken = (name: string, text: string, an: boolean) =>
+        `<label class="ta-check"><input type="checkbox" name="${name}"${an ? ' checked' : ''}> ${text}</label>`;
+      dialog('Übungsblatt drucken', `<fieldset><legend>Was auf das Blatt kommt</legend>
+        ${haken('aufgabe', 'Aufgabenstellung', blattWahl.aufgabe)}
+        ${haken('material', 'Materialliste', blattWahl.material)}
+        ${haken('messung', 'Messprotokoll', blattWahl.messung)}
+        ${haken('kopf', 'Name / Datum / Klasse', blattWahl.kopf)}
+        </fieldset>
+        <small>Passt die Auswahl nicht auf eine A4-Seite, folgt eine zweite Seite. Die Musterlösung hat dieselben Teile, mit Soll-Werten.</small>`,
+      'PDF speichern', daten => {
+        blattWahl = { aufgabe: daten.has('aufgabe'), material: daten.has('material'), messung: daten.has('messung'), kopf: daten.has('kopf') };
+        blattDrucken('aufgabe', blattWahl);
+        return undefined;
+      });
+    }
+
+    function blattDrucken(variante: 'aufgabe' | 'loesung', wahl: BlattWahl) {
+      lauftext('Der Plan wird als PDF erstellt.');
+      void druckPDF(variante, true, wahl)
+        .then(() => lauftext('Plan-PDF erstellt.'))
+        .catch(() => lauftext('Das Plan-PDF konnte nicht erstellt werden.'));
     }
 
     function planWerkzeuge(): string {
@@ -4419,14 +4545,14 @@ const Temperaturalarm = (() => {
           break;
         }
         case 'pdf-hintergrund': pdfDialog(); return;
-        case 'blatt-a4':
-        case 'muster-a4':
+        case 'blatt-a4': uebungsblattDialog(); return;
+        case 'muster-a4': blattDrucken('loesung', blattWahl); return;
         case 'plan-drucken':
         case 'aufgabe-drucken':
         case 'loesung-drucken': {
           lauftext('Der Plan wird als PDF erstellt.');
           const aktion = ziel?.dataset.aktion;
-          void druckPDF(aktion === 'aufgabe-drucken' || aktion === 'blatt-a4' ? 'aufgabe' : aktion === 'loesung-drucken' || aktion === 'muster-a4' ? 'loesung' : 'plan', aktion === 'blatt-a4' || aktion === 'muster-a4')
+          void druckPDF(aktion === 'aufgabe-drucken' ? 'aufgabe' : aktion === 'loesung-drucken' ? 'loesung' : 'plan', false)
             .then(() => lauftext('Plan-PDF erstellt.'))
             .catch(() => lauftext('Das Plan-PDF konnte nicht erstellt werden.'));
           return;
