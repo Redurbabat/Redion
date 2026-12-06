@@ -345,7 +345,12 @@ const Temperaturalarm = (() => {
       const signal = modell.signale.find(a => a.id === id);
       if (signal?.art === 'motor') {
         const z = motorZustand(id);
-        return ' · ' + (z === 'laeuft' ? 'läuft · Rechtslauf' : z === 'auslauf' ? 'läuft aus · Rechtslauf' : 'still');
+        const motor = modell.teile.find(t => t.id === id && t.katalog === 'motorbrett');
+        if (motor) {
+          const richtung = modell.motorwerte(projekt, ergebnis, motor).phasefolge;
+          return ' · ' + (richtung === 'rechts' ? 'Rechtslauf' : richtung === 'links' ? 'Linkslauf' : 'Drehfeld nicht bestimmt');
+        }
+        return ' · ' + (z === 'laeuft' ? 'läuft · Rechtslauf (Modell)' : z === 'auslauf' ? 'läuft aus · Rechtslauf (Modell)' : 'still');
       }
       if (signal?.art === 'relais') return relay(id) ? ' · angezogen' : ' · abgefallen';
       return '';
@@ -3910,9 +3915,10 @@ const Temperaturalarm = (() => {
       const aktiv = geraetAktiv(id);
       if (teile.some(t => t.katalog === 'motorbrett')) return `
         <g class="ta-gehaeuse${abgeblendet} ta-motor-front${auswahl === id ? ' markiert' : ''}${aktiv ? ' aktiv' : ''}" transform="translate(${x} ${y})"
-          ${attrs('geraet', id, id + ' · Motorenklemmenbrett', auswahl === id)}>
+          ${attrs('geraet', id, id + ' · Motorenklemmenbrett' + zustandsText(id), auswahl === id)}>
           <rect class="ta-koerper" x="-17" y="-33" width="171" height="110" rx="7"/>
           <text x="-3" y="-15" class="ta-geraet-id">${id} · 3~</text>
+          <text x="-3" y="56" class="ta-drehrichtung">${werkstatt.fehlerAktiv(projekt) ? '' : modell.motorwerte(projekt, ergebnis, teile.find(t => t.katalog === 'motorbrett')!).phasefolge === 'rechts' ? 'Rechtslauf' : modell.motorwerte(projekt, ergebnis, teile.find(t => t.katalog === 'motorbrett')!).phasefolge === 'links' ? 'Linkslauf' : 'Drehfeld: —'}</text>
         </g>`;
       const minuterie = teile.find(t => t.katalog === 'treppenautomat');
       const dauer = minuterie?.werte?.dauer ?? 30;
@@ -4347,13 +4353,13 @@ const Temperaturalarm = (() => {
     function messanzeigeInhalt(): string {
       const zange = modus === 'messen' && stromzange;
       if (zange && !versorgt) return '<p class="ta-anzeige-wert">Schalte die Versorgung ein, um Strom zu messen.</p>';
-      const gewaehlt = zangenVerlauf.find(z => z.ader === zangenAder);
+      const gewaehlt = projekt.adern.find(a => a.id === zangenAder);
       const ergebnis = messErgebnis();
       const hauptwert = zange
-        ? (gewaehlt ? `${gewaehlt.leiter ?? 'Ader ' + gewaehlt.ader.slice(1)}: ${wert(gewaehlt.strom, 'A')}` : 'Ader mit der Stromzange anklicken')
+        ? (gewaehlt ? `${leiterVon(gewaehlt) ?? 'Ader ' + gewaehlt.id.slice(1)}: ${wert(stroeme.get(gewaehlt.id) ?? null, 'A')} (live)` : 'Ader mit der Stromzange anklicken')
         : ergebnis === 'Unterbrochen' ? 'OL · Unterbrochen' : (ergebnis || 'Spitzen setzen');
       const spitzen = `rot: ${ersterPin ? esc(modell.pinNamen(ersterPin)) : '—'} · schwarz: ${zweiterPin ? esc(modell.pinNamen(zweiterPin)) : '—'}`;
-      const tabelle = zange && zangenVerlauf.length ? `<table class="ta-zangen"><caption>Gemessene Leiter</caption>
+      const tabelle = zange && zangenVerlauf.length ? `<table class="ta-zangen"><caption>Vergleich · Werte zum Messzeitpunkt</caption>
         <thead><tr><th scope="col">Leiter</th><th scope="col">Ader</th><th scope="col">Strom</th></tr></thead>
         <tbody>${zangenVerlauf.map(z => `<tr><td>${esc(z.leiter ?? '—')}</td><td>${esc(z.ader.slice(1))}</td><td>${esc(wert(z.strom, 'A'))}</td></tr>`).join('')}</tbody>
         </table>${aktion('zangen-leeren', 'Vergleich leeren')}` : '';
@@ -4577,7 +4583,10 @@ const Temperaturalarm = (() => {
         ${!a && !messen && t?.katalog === 'amperemeter' ? `<strong class="ta-wert">${wert(ergebnis.werte[t.id]?.Ibetrag, 'A')}</strong><small>Strom in Reihe</small>` : ''}
         ${motor ? `<h2>Motorenklemmenbrett · ${motor.art}</h2><ul class="ta-kabelliste">
           ${motor.wicklungen.map(w => `<li>${w.nr}1–${w.nr}2 · ${wert(w.volt, 'V')} · ${wert(w.ampere, 'A')}</li>`).join('')}</ul>
-          ${!lernfehler && motor.fehlt ? `<p>${motor.fehlt.phase} fehlt am Klemmenbrett.</p>` : ''}
+          ${!lernfehler ? `<p><b>Drehfeld:</b> ${motor.phasefolge === 'rechts' ? 'Rechtslauf' : motor.phasefolge === 'links' ? 'Linkslauf' : 'Nicht bestimmt'}</p>
+            <p>${motor.einspeisung.map(v => esc(v.phase + ' → ' + (v.nr ?? '—'))).join(' · ')}</p>
+            <small>Modell aus Phasenfolge und Verdrahtung; keine berechnete mechanische Drehzahl.</small>` : ''}
+          ${!lernfehler && motor.fehlt ? `<p>${motor.fehlt.phase} fehlt am Klemmenbrett oder ist nicht eindeutig zugeordnet.</p>` : ''}
           ${aktion('messpaar', 'Wicklung U messen', messPaar(t!.id + ':U1', t!.id + ':U2'))}` : ''}
         ${spule && kontaktspiegel?.length ? `<h2>Spule und Kontakte · ${esc(spule.bmk)}</h2>
           <div class="ta-bauteile">${aktion('kontakt-sprung', 'Spule zeigen', spule.id)}
