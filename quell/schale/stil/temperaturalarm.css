@@ -686,6 +686,7 @@
   .ta-labor[data-planfokus="true"] .ta-header h1 { font-size: 1rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .ta-labor[data-planfokus="true"] .ta-beschreibung { display: none; }
   .ta-labor[data-planfokus="true"] .ta-ansichtsbereich { padding-block: 0 2px; }
+  /* §37 Nebenweg mit Maus im kurzen Planfokus. Bei Touch behalten die Ansichten 44 px. */
   .ta-labor[data-planfokus="true"] .ta-ansichten button { min-height: 36px; }
   .ta-labor[data-planfokus="true"] .ta-werkzeuge { padding-block: 1px; }
 }
