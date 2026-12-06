@@ -77,6 +77,14 @@ try {
     await pin('G1:L').press('Enter');
     assert.ok(await pin('P1:X1').evaluate(el => el.classList.contains('ta-anschlussziel')));
     if (!mobil) {
+      const ecke = await punkt(350, 220);
+      await page.mouse.move(ecke.x, ecke.y);
+      await plan.locator('.ta-drahtvorschau path').waitFor();
+      await page.mouse.click(ecke.x, ecke.y);
+      await page.keyboard.press('Escape');
+      assert.equal(await plan.locator('.ta-ader').count(), 0);
+      assert.equal(await plan.locator('.ta-drahtvorschau path').count(), 0);
+      await pin('G1:L').press('Enter');
       await pin('P1:X1').hover();
       await plan.locator('.ta-drahtvorschau text').getByText('H1:X1').waitFor();
     }

@@ -608,3 +608,8 @@
 .ta-plan .ta-klemmschlitz, .ta-plan .ta-zeitknopf path { fill: none; stroke: var(--text); stroke-width: 2; }
 .ta-zeitknopf[data-aktion] { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .ta-plan [data-rotor] { transform: none; } }
+.ta-zeitdiagramm { width: 100%; max-height: 440px; }
+.ta-zeitdiagramm path { stroke: var(--ta-flow); stroke-width: 2; fill: none; }
+.ta-zeitdiagramm text { fill: var(--text); font-size: 12px; }
+.ta-startbild svg { width: 100%; height: auto; }
+.ta-startbild .ta-fluss, .ta-startbild .ta-aderauswahl { display: none; }

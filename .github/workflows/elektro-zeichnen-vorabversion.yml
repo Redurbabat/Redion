@@ -1,0 +1,47 @@
+name: Elektro-Zeichnen für Windows
+on:
+  push:
+    tags: [elektro-zeichnen-v1804]
+permissions:
+  contents: read
+jobs:
+  setup:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.20.0'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefix windows --no-audit --no-fund
+      - run: npm ci --prefix plugins/red-ion --ignore-scripts --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm --prefix windows run prepare:app
+      - run: npm --prefix plugins/red-ion run build
+      - working-directory: windows
+        run: .\node_modules\.bin\electron-builder.cmd --win nsis --x64 --publish never '--config.artifactName=Redion-Zeichnen-Windows-x64.${ext}'
+      - run: node windows/compare-web.mts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: redion-zeichnen-setup
+          path: build/windows-dist/Redion-Zeichnen-Windows-x64.exe
+          if-no-files-found: error
+          compression-level: 0
+  download:
+    needs: setup
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: redion-zeichnen-setup
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" Redion-Zeichnen-Windows-x64.exe --verify-tag --prerelease --latest=false \
+            --title "Elektro-Werkstatt · Zeichnen und Übungsblätter" \
+            --notes "Windows-x64-Setup mit Adervorschau, Abzweigungen, gekoppelten Ansichten, Übungsvorschau, Zeitachse und A4-Querblättern. Unsignierte Vorabversion."
