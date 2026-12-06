@@ -66,6 +66,7 @@ try {
     await beispiel('stern');
     await click('M1');
     await inspektor.getByRole('heading', { name: 'Motorenklemmenbrett · Stern' }).waitFor();
+    await inspektor.getByText('Drehfeld: Rechtslauf', { exact: true }).waitFor();
     await click('Wicklung U messen');
     assert.match((await labor.locator('.ta-planmeldung .ta-wert').textContent())!, /230(?:[.,]\d+)?\s*V/);
     assert.equal(await graph.locator('.ta-ader[data-id="a1"].aktiv,.ta-ader[data-id="a2"].aktiv,.ta-ader[data-id="a3"].aktiv').count(), 3);
