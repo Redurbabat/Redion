@@ -2671,6 +2671,7 @@ const Temperaturalarm = (() => {
         if (!neu) return 'Diese Beschriftung kann nicht gespeichert werden.';
         setzen(neu, 'Lernbeschriftung ' + id);
         hinweis = 'Beschriftung gespeichert. Prüfe die Lösung, wenn du fertig bist.';
+        return undefined;
       });
     }
 
