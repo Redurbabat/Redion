@@ -113,6 +113,15 @@
 }
 .ta-labor .ta-stromknopf[aria-pressed="true"] { color: var(--text); border-color: var(--ta-flow); background: color-mix(in srgb, var(--ta-flow) 13%, var(--bg)); }
 .ta-labor .ta-stromknopf[aria-pressed="true"]::before { background: var(--ta-flow); }
+.ta-stromstatus { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 38px; padding: 0 10px; border: 1px solid var(--ta-line); border-radius: 8px; background: var(--bg); color: var(--text); font-size: .88rem; white-space: nowrap; }
+.ta-stromstatus svg { flex: none; width: 16px; height: 16px; color: var(--ta-dim); }
+.ta-labor[data-zustand="ein"] .ta-stromstatus { border-color: var(--ta-flow); }
+.ta-labor[data-zustand="ein"] .ta-stromstatus svg { color: var(--ta-flow); }
+:root[data-theme="dark"] .ta-labor[data-zustand="ein"] .ta-stromstatus svg { color: var(--ta-flow-bright); }
+.ta-labor[data-zustand="pausiert"] .ta-stromstatus { border-color: var(--ta-potential); }
+.ta-labor[data-zustand="pausiert"] .ta-stromstatus svg { color: var(--ta-potential); }
+.ta-labor[data-zustand="schutz"] .ta-stromstatus { border-color: var(--ta-ende); }
+.ta-labor[data-zustand="schutz"] .ta-stromstatus svg { color: var(--ta-ende); }
 .ta-header-aktionen button, .ta-werkzeuge button, .ta-sprung {
   display: inline-flex;
   align-items: center;
@@ -272,6 +281,14 @@
   background: color-mix(in srgb, var(--ta-blue) 12%, var(--bg));
   color: var(--ta-blue);
 }
+.ta-taetigkeit { display: inline-flex; align-items: stretch; flex: none; border: 1px solid var(--ta-line); border-radius: 8px; overflow: hidden; background: var(--bg); }
+.ta-taetigkeit > span { display: flex; align-items: center; padding-inline: 8px 4px; color: var(--ta-dim); font-size: .84rem; }
+.ta-labor .ta-werkzeuggruppe .ta-taetigkeit button { min-height: 38px; padding-inline: 11px; border: 0; border-radius: 0; background: transparent; color: var(--text); font-size: .88rem; }
+.ta-labor .ta-werkzeuggruppe .ta-taetigkeit button + button { border-inline-start: 1px solid var(--ta-line); }
+.ta-labor .ta-werkzeuggruppe .ta-taetigkeit button:not([aria-checked="true"]):hover { background: var(--ta-flaeche); }
+.ta-labor .ta-werkzeuggruppe .ta-taetigkeit button[aria-checked="true"] { background: color-mix(in srgb, var(--ta-blue) 12%, var(--bg)); color: var(--ta-blue); font-weight: 650; }
+.ta-labor .ta-werkzeuggruppe .ta-taetigkeit button:disabled { color: var(--ta-dim); opacity: .55; cursor: not-allowed; }
+.ta-taetigkeit-hinweis { align-self: center; padding-inline: 6px; color: var(--ta-dim); font-size: .88rem; }
 .ta-labor .ta-einpassen, .ta-labor .ta-fokusknopf { min-width: 44px; padding: 6px 8px; }
 .ta-labor .ta-einpassen[aria-pressed="true"] { background: var(--ta-flaeche); border-color: var(--ta-line); color: var(--text); }
 .ta-labor .ta-menuegruppe button:is([data-aktion="undo"], [data-aktion="redo"]) { width: 40px; padding: 0; }
@@ -509,12 +526,16 @@
   .ta-labor .ta-ansichtwahl select { flex: none; width: 8.25rem; max-width: 42vw; min-width: 0; appearance: auto; color: var(--ta-blue); font-weight: 650; }
   .ta-werkzeuge { padding: var(--ta-abstand-2); gap: var(--ta-abstand-1); }
   .ta-werkzeugoptionen { margin-inline-start: 0; }
+  /* Telefon: die Tätigkeitsreihe bleibt eine Zeile und rollt seitlich, damit der Plan oben bleibt. */
+  .ta-werkzeuggruppe:has(.ta-taetigkeit) { flex: 1 1 100%; flex-wrap: nowrap; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
+  .ta-werkzeuggruppe:has(.ta-taetigkeit) > * { flex: none; }
   .ta-labor :is(.ta-einpassen, .ta-fokusknopf, .ta-anschlussknopf) { min-width: 44px; padding: 6px; }
   :is(.ta-einpassen, .ta-fokusknopf, .ta-anschlussknopf) span { display: none; }
   .ta-plaene.ta-mit-vergleich { grid-template-columns: minmax(0, 1fr); }
   .ta-vergleich { border-inline-start: 0; border-block-start: 1px solid var(--ta-line); }
   .ta-haupt, .ta-inspektor { scroll-margin-block-start: 62px; }
   .ta-labor button, .ta-labor select, .ta-labor details[data-werkstattmenue] summary { min-height: 44px; }
+  .ta-labor .ta-werkzeuggruppe .ta-taetigkeit button { min-height: 44px; }
 }
 
 .ta-labor [hidden] { display: none; }

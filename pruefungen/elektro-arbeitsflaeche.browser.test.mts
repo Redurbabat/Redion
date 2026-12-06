@@ -48,7 +48,10 @@ try {
     assert.ok(await taste('Spannung messen').isVisible());
     const kompakt = labor.locator('.ta-bild');
     const y = await kompakt.evaluate(el => el.getBoundingClientRect().top);
-    assert.ok(y < (handy ? 410 : 320), 'Schaltung beginnt zu weit unten: ' + y);
+    // Absichtlich grösser als früher (Paket B): am Rechner braucht die Tätigkeitszeile eine
+    // zweite Zeile (320 → 380); am Telefon bricht die Kopfzeile wegen des Stromstatus um
+    // (+49 px gemessen, 376 → 425, Schwelle 440).
+    assert.ok(y < (handy ? 440 : 380), 'Schaltung beginnt zu weit unten: ' + y);
     assert.ok((await kompakt.boundingBox())!.width >= (handy ? 298 : 1030));
     assert.ok(await labor.locator('.ta-inspektor').evaluate(el =>
       el.getBoundingClientRect().top > el.closest('.ta-arbeit')!.querySelector('.ta-bild')!.getBoundingClientRect().bottom));
