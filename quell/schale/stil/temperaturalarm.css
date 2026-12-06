@@ -94,18 +94,20 @@
   transform: translateY(-2px) rotate(45deg);
 }
 .ta-labor details[data-werkstattmenue][open] summary { border-color: var(--ta-blue); }
-.ta-labor .ta-stromknopf { font-size: .88rem; min-height: 38px; white-space: nowrap; }
+.ta-labor .ta-stromknopf { display: inline-flex; align-items: center; gap: 7px; font-size: .88rem; min-height: 38px; white-space: nowrap; }
 .ta-stromknopf::before {
   content: '';
   display: inline-block;
   width: 7px;
   height: 7px;
-  margin-inline-end: 6px;
-  background: currentColor;
+  border: 1.5px solid currentColor;
   border-radius: 50%;
 }
-.ta-labor .ta-stromknopf[aria-pressed="true"] { color: var(--text); border-color: var(--ta-flow); background: color-mix(in srgb, var(--ta-flow) 13%, var(--bg)); }
-.ta-labor .ta-stromknopf[aria-pressed="true"]::before { background: var(--ta-flow); }
+.ta-labor .ta-stromknopf[data-stromzustand="an"] { color: var(--text); border-color: var(--ta-flow); background: color-mix(in srgb, var(--ta-flow) 13%, var(--bg)); }
+.ta-stromknopf[data-stromzustand="an"]::before { background: var(--ta-flow); border-color: var(--ta-flow); }
+.ta-labor .ta-stromknopf:is([data-stromzustand="schutz"], [data-stromzustand="pause"]) { color: var(--text); border-color: var(--ta-potential); background: color-mix(in srgb, var(--ta-potential) 12%, var(--bg)); }
+.ta-stromknopf[data-stromzustand="pause"]::before { width: 7px; height: 10px; border-width: 0 2px; border-radius: 0; }
+.ta-stromknopf[data-stromzustand="schutz"]::before { border-radius: 1px; transform: rotate(45deg); }
 .ta-header-aktionen button, .ta-werkzeuge button, .ta-sprung {
   display: inline-flex;
   align-items: center;
@@ -157,7 +159,8 @@
 .ta-signale { padding: 0 10px 8px; gap: 5px; }
 .ta-signale:empty { display: none; }
 .ta-signale span { padding: 3px 7px; border: 1px solid var(--ta-line); border-radius: 5px; font-size: .8rem; }
-.ta-signale span.aktiv { border-color: var(--ta-flow); }
+.ta-labor .ta-stromweg { min-height: 38px; padding: 4px 8px; font-size: .8rem; text-align: start; }
+.ta-signale .aktiv { border-color: var(--ta-flow); }
 .ta-schaltfolge { padding: 8px 12px 14px; border-block-start: 1px solid var(--ta-line); font-size: .86rem; }
 .ta-schaltfolge h2 { margin: 0; font-size: .95rem; }
 .ta-schaltfolge :is(ol,p) { margin-block: 6px 0; }
@@ -310,8 +313,9 @@
 .ta-messverlauf h2 { font-size: .9rem; margin: 0; }
 .ta-messverlauf ol { display: grid; gap: 5px; max-height: 30dvh; overflow-y: auto; margin-block: 6px 0; }
 .ta-messverlauf p { margin-block: 6px 0; color: var(--ta-dim); }
-.ta-labor .ta-planstatus button { flex: none; min-width: 44px; min-height: 44px; padding: 0; border-color: transparent; background: transparent; color: var(--ta-dim); font-size: 1.25rem; }
+.ta-labor .ta-planstatus > button { flex: none; min-width: 44px; min-height: 44px; padding: 0; border-color: transparent; background: transparent; color: var(--ta-dim); font-size: 1.25rem; }
 .ta-labor .ta-planstatus button:hover { color: var(--ta-blue); background: var(--ta-flaeche); }
+.ta-labor .ta-planstatus .ta-planaktion { min-height: 44px; text-align: start; font-size: .82rem; color: var(--ta-blue); }
 .ta-bild { overflow: auto; min-width: 0; background: var(--ta-flaeche); }
 .ta-bild[data-gezoomt="true"] { max-height: max(320px, calc(100dvh - 310px)); }
 .ta-plaene { display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -339,6 +343,7 @@
 .ta-plan { display: block; width: 100%; min-width: 595px; background: var(--bg); }
 .ta-bild[data-eingepasst="true"] .ta-plan { min-width: 0; }
 .ta-bild:not([data-gezoomt="true"]) .ta-plan[data-schaltausschnitt="true"] { max-height: max(280px, calc(100dvh - 335px)); }
+.ta-labor[data-planfokus="true"] .ta-bild:not([data-gezoomt="true"]) .ta-plan[data-schaltausschnitt="true"] { max-height: max(300px, calc(100dvh - 250px)); }
 .ta-labor button.ta-sprung { display: none; }
 .ta-inspektor.ta-inspektor-offen button.ta-sprung { display: inline-flex; justify-self: start; }
 .ta-plan text { fill: var(--text); font-family: inherit; font-size: 12px; pointer-events: none; paint-order: stroke; }
@@ -359,7 +364,7 @@
 .ta-ader.fehler .ta-aderlinie { stroke: var(--ta-ende); stroke-width: 4; }
 .ta-ader.aktiv .ta-aderlinie { stroke: var(--ta-flow); stroke-width: 3.3; }
 .ta-fluss { stroke: var(--ta-flow-bright); stroke-width: 3.5; stroke-dasharray: 6 5; pointer-events: none; animation: ta-strom 1.1s ease-in-out infinite alternate; }
-.ta-plan[data-pausiert="true"] .ta-fluss { animation: none; }
+.ta-plan[data-pausiert="true"] .ta-fluss, body[data-bewegung="ruhig"] .ta-fluss { animation: none; }
 @keyframes ta-strom { to { opacity: .38; } }
 @media (prefers-reduced-motion: reduce) { .ta-fluss { animation: none; } }
 .ta-adertreffer { stroke: transparent; stroke-width: 15; pointer-events: stroke; }
@@ -416,6 +421,7 @@
 .ta-kabel.markiert { stroke: var(--ta-blue); stroke-width: 6; }
 .ta-kabel-offen { stroke-dasharray: 5 5; }
 .ta-legende { padding: 8px 11px; border-block-start: 1px solid var(--ta-zeichnungsrand); color: var(--ta-dim); font-size: .85rem; }
+.ta-plananleitung { margin: 0; padding: 3px 11px 8px; color: var(--ta-dim); font-size: .85rem; }
 .ta-inspektor {
   padding: 12px;
   display: grid;
@@ -489,6 +495,7 @@
 
 @container ta-labor (max-width: 580px) {
   .ta-header { gap: 6px; margin-bottom: 8px; }
+  .ta-labor .ta-stromweg { min-height: 44px; }
   .ta-kopfaktionen { width: 100%; }
   .ta-kopfaktionen > button, .ta-labor .ta-kopfaktionen details[data-werkstattmenue] summary { padding-inline: 7px; }
   .ta-kopfaktionen details[data-werkstattmenue], .ta-werkzeugoptionen details[data-werkstattmenue] { position: static; }
@@ -499,6 +506,10 @@
   .ta-ansichtwahl { display: flex; align-items: center; gap: 8px; color: var(--ta-dim); font-size: .88rem; }
   .ta-labor .ta-ansichtwahl select { flex: 1; min-width: 0; appearance: auto; color: var(--ta-blue); font-weight: 650; }
   .ta-werkzeuge { padding: 7px; gap: 5px; }
+  .ta-werkzeuggruppe { gap: 2px; }
+  .ta-werkzeuggruppe button { min-width: 44px; padding-inline: 6px; }
+  .ta-aderfarbwahl[data-automatisch="true"] > span:not(.ta-farbpunkt) { display: none; }
+  .ta-aderfarbwahl .ta-farbpunkt { margin-inline-end: 0; }
   .ta-werkzeugoptionen { margin-inline-start: 0; }
   .ta-labor :is(.ta-einpassen, .ta-fokusknopf, .ta-anschlussknopf) { min-width: 44px; padding: 6px; }
   :is(.ta-einpassen, .ta-fokusknopf, .ta-anschlussknopf) span { display: none; }
@@ -566,6 +577,7 @@
 .ta-stromlegende i { display: inline-block; width: 22px; border-block-start: 3px dashed var(--ta-flow); }
 .ta-stromlegende i.ta-legende-potential { border-block-start: 3px dotted var(--ta-potential); }
 .ta-stromlegende i.ta-legende-inaktiv { border-block-start: 2px solid var(--ta-inaktiv); }
+.ta-stromlegende i.ta-legende-offen { width: 22px; border-block-start: 2px dashed var(--ta-ende); }
 @container ta-labor (max-width: 580px) {
   .ta-tabelle table { table-layout: fixed; font-size: .77rem; }
   .ta-tabelle th, .ta-tabelle td { padding-inline: 4px; white-space: normal; overflow-wrap: anywhere; }
@@ -611,5 +623,11 @@
 .ta-zeitdiagramm { width: 100%; max-height: 440px; }
 .ta-zeitdiagramm path { stroke: var(--ta-flow); stroke-width: 2; fill: none; }
 .ta-zeitdiagramm text { fill: var(--text); font-size: 12px; }
+.ta-zeitmarke { stroke: var(--ta-blue); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.ta-zeitwahl, .ta-zeitstand { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.ta-zeitwahl { margin-block: 6px; }
+.ta-zeitwahl input { flex: 1 1 110px; min-width: 0; min-height: 44px; accent-color: var(--ta-blue); }
+.ta-zeitwahl button { min-height: 44px; }
+.ta-zeitstand span { color: var(--ta-dim); }
 .ta-startbild svg { width: 100%; height: auto; }
 .ta-startbild .ta-fluss, .ta-startbild .ta-aderauswahl { display: none; }

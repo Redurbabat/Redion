@@ -1,4 +1,4 @@
 "use strict";
 /*! ERZEUGT — NICHT VON HAND ÄNDERN. Quelle: src/kern/einstellung/stand.ts (npm run bauen:ts). */
-const Stand = { fassung: 1804, inhalt: '9f9f4b436e244fc5', gebaut: '2026-12-05T23:59:03.386Z' };
+const Stand = { fassung: 1807, inhalt: 'e7d42afbddb74408', gebaut: '2026-12-06T00:15:46.663Z' };
 window.Stand = Stand;

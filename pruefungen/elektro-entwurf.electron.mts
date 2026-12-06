@@ -1,19 +1,25 @@
 import { werkstattKlick } from './elektro-bedienung.mts';
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { _electron as electron } from 'playwright';
+import { promisify } from 'node:util';
+import { _electron as electron, type Page } from 'playwright';
 
 declare const Store: { setMeta(k: string, v: unknown): void; flush(): Promise<void> };
 declare const Elektrostart: { oeffne(): void };
 declare const RedionDesktop: { pick(): Promise<void> };
+declare const Stand: { fassung: number };
 
 const require = createRequire(import.meta.url);
 const root = path.resolve(import.meta.dirname, '..');
 const paket = process.argv.find(s => s.startsWith('--packaged='))?.slice('--packaged='.length);
+const updateSetup = process.argv.find(s => s.startsWith('--update-setup='))?.slice('--update-setup='.length);
+const bilder = process.argv.find(s => s.startsWith('--bilder='))?.slice('--bilder='.length);
+assert.ok(!updateSetup || (paket && process.platform === 'win32'), 'Updateprüfung benötigt eine installierte Windows-App.');
 const temp = await mkdtemp(path.join(os.tmpdir(), 'redion-elektro-'));
 const kennung = randomBytes(16).toString('hex');
 const appData = paket ? path.join(os.tmpdir(), 'Redion-Testprofile', kennung) : path.join(temp, 'appdata');
@@ -31,6 +37,8 @@ const starten = (aufnahme?: string) => electron.launch({
       ...(aufnahme ? [aufnahme] : [])]
 });
 
+const offline = (seite: Page) => seite.context().route(/^https?:\/\//, route => route.abort());
+
 let app: Awaited<ReturnType<typeof electron.launch>> | undefined;
 try {
   app = await starten();
@@ -44,9 +52,11 @@ try {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [files.datei] });
   }, { datei, planDatei });
   const page = await app.firstWindow();
+  await offline(page);
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.waitForFunction(() => typeof Store !== 'undefined' && !!document.querySelector('#page')?.firstElementChild);
+  const fassungVorher = await page.evaluate(() => Stand.fassung);
   assert.match(page.url(), /^redion-local:\/\/app\/index.html/);
   await page.evaluate(async () => {
     Store.setMeta('rundgangGesehen', true);
@@ -109,15 +119,30 @@ try {
   await page.evaluate(() => Store.flush());
   assert.deepEqual(errors, []);
   await app.close();
+  app = undefined;
+  if (updateSetup && paket) {
+    const installation = path.dirname(path.resolve(root, paket));
+    await promisify(execFile)(path.resolve(root, updateSetup), ['/S', '/D=' + installation], { timeout: 180_000 });
+  }
   app = await starten();
   const neu = await app.firstWindow();
+  await offline(neu);
   await neu.waitForFunction(() => typeof Store !== 'undefined' && !!document.querySelector('#page')?.firstElementChild);
+  if (updateSetup) {
+    const fassungNachher = await neu.evaluate(() => Stand.fassung);
+    assert.ok(fassungNachher > fassungVorher, `Setup hat Fassung ${fassungVorher} nicht aktualisiert.`);
+    console.log(`Windows-Setup: Fassung ${fassungVorher} → ${fassungNachher}.`);
+  }
   const wieder = neu.locator('.ta-labor');
   const liste = wieder.getByRole('combobox', { name: 'Projekt', exact: true, includeHidden: true });
   await wieder.locator('.ta-zuletzt button').nth(2).waitFor({ state: 'attached' });
   assert.equal(await liste.inputValue(), importId);
   await werkstattKlick(wieder, 'S1 · Taster');
   await wieder.locator('.ta-signale').getByText('P1 · Glocke ertönt', { exact: true }).waitFor();
+  if (bilder) {
+    await mkdir(bilder, { recursive: true });
+    await neu.screenshot({ path: path.join(bilder, 'Redion-Windows-Projekt-nach-Update.png') });
+  }
   await app.close();
   app = await starten(datei);
   const dateiStart = await app.firstWindow();

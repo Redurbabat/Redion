@@ -1174,6 +1174,20 @@ const TemperaturalarmModell = (() => {
       return { pins: [a, b] as [string, string], offen, kontakt, versorgt: !!ergebnis.werte[last.id]?.fliesst };
     }
 
+    function offenerVersorgungskontakt(projekt: Projekt, ergebnis: Ergebnis, bmk: string) {
+      if (!ergebnis.ok || ergebnis.konvergiert === false) return null;
+      const kont = kontakte(ergebnis);
+      const kanten = [...wirksameAdern(projekt), ...kont.filter(k => k.zu)];
+      const anschluesse = (t: Teil) => t.klemmen.filter(nr => nr !== 'PE').map(nr => t.id + ':' + nr);
+      const quellen = teile.filter(t => ['wechselspannung', 'drehstromquelle'].includes(t.zeichen)).flatMap(anschluesse);
+      const vonQuelle = new Set(quellen.flatMap(pin => [...erreichbar(pin, kanten)]));
+      const lastKlemmen = teile.filter(t => t.bmk === bmk).flatMap(anschluesse);
+      const vonLast = new Set(lastKlemmen.flatMap(pin => [...erreichbar(pin, kanten)]));
+      const unterbrochen = (last: string, quelle: string) =>
+        vonLast.has(last) && !vonQuelle.has(last) && vonQuelle.has(quelle);
+      return kont.find(k => !k.zu && (unterbrochen(k.von, k.nach) || unterbrochen(k.nach, k.von))) ?? null;
+    }
+
     const aderstroeme = (projekt: Projekt, ergebnis: Ergebnis): Map<string, number | null> => {
       const strom = new Map<string, number | null>();
       const last = new Map<string, Punkt>();
@@ -1347,7 +1361,7 @@ const TemperaturalarmModell = (() => {
       const soll = vorlage.adern[Number(ader.id.slice(1)) - 1];
       return soll && soll[0] === ader.von ? soll[1] : null;
     };
-    return { ...vorlage, zeitAngaben, zeitLaeuft, takt, signalAn, kontakte, schutzteile, motorwerte, motorBestromt, durchgang, diagnose, grenze, vorlagenZiel, fabrik, pinTeile, pinNamen, pinKoordinaten, rechnen, schritt, spannung, aderstroeme, adernMitPotential, stromweg, leiterKennzeichen, istProjekt, istPin, istGeraet };
+    return { ...vorlage, zeitAngaben, zeitLaeuft, takt, signalAn, kontakte, schutzteile, motorwerte, motorBestromt, durchgang, diagnose, offenerVersorgungskontakt, grenze, vorlagenZiel, fabrik, pinTeile, pinNamen, pinKoordinaten, rechnen, schritt, spannung, aderstroeme, adernMitPotential, stromweg, leiterKennzeichen, istProjekt, istPin, istGeraet };
   }
   const bauteilId = (id: unknown) => typeof id === 'string' && /^[A-Z][A-Za-z0-9]{0,20}$/.test(id);
   const istText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;

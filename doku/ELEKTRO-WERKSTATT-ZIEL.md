@@ -1,0 +1,63 @@
+# Elektro-Werkstatt für Windows
+
+Das Ziel umfasst 50 Punkte. Die Abnahme ist eine Motor-Minuterie, die in der
+installierten Windows-App offline auf einem leeren Blatt gezeichnet,
+verdrahtet, bedient, gemessen, als Übung gespeichert und auf A4 gedruckt wird.
+Nach dem Update muss sich das Projekt wieder öffnen lassen.
+
+| Nr. | Umsetzung und Abnahme |
+|---|---|
+| 1 | Planfokus schliesst Palette und Anschlussleiste. Höhe und Tastatur-Rückweg prüfen. |
+| 2 | Fünf Ansichten in fester Reihenfolge. Pfeiltasten am Rechner und Auswahlliste auf schmalem Bildschirm prüfen. |
+| 3 | Im Messmodus liegen Durchgang und Messspitzen griffbereit. Bauteile bleiben im Werkzeugmenü erreichbar. |
+| 4 | Versorgung zeigt Ein, Aus, Pause und ausgelösten Schutz. Alle Zustände prüfen. |
+| 5 | Redions Abstände, Fokus, Kontrast und Touch-Ziele an HIG-Grundsätzen prüfen. |
+| 6 | Bauteilsuche besteht. Vorschau von Symbol und Anschlüssen ergänzen. |
+| 7 | Raster und Ausrichtung bestehen. Pfeiltasten für ausgewählte Bauteile prüfen und ergänzen. |
+| 8 | Mehrfachauswahl, Ausrichtung und Kopie bestehen. Gruppen, interne Adern und Rückgängig zusammen abnehmen. |
+| 9 | Gerät mit Vorschau der Klemmenzuordnung ersetzen und Verdrahtung übernehmen. |
+| 10 | Rückgängig und Wiederholen mit der Bezeichnung des Bearbeitungsschritts. |
+| 11 | Rechtwinklige Vorschau, Wegpunkte und Abbruch bestehen. Bestehende Ecken per Maus und Tastatur umsetzen. |
+| 12 | Farbe und Kennzeichen bestehen. Auswahl mehrerer Adern und gemeinsame Änderung ergänzen. |
+| 13 | Kreuzung und Abzweig bestehen. Unterscheidbarkeit im Schwarzweiss-PDF prüfen. |
+| 14 | Kabelwege und Aderzuordnung bestehen. Kabel an beiden Enden kennzeichnen. |
+| 15 | Reihenklemmen bestehen. Nummern, Brücken und durchgehende Anschlussliste abnehmen. |
+| 16 | Seitengleiche Klemmenmarkierung besteht. Auswahl beim Wechsel aller fünf Ansichten prüfen. |
+| 17 | Abschnitte und Sprünge zwischen Spule und Kontakt bestehen. Haupt- und Steuerstromkreis einer eigenen Übung abnehmen. |
+| 18 | Gerätefront und Anschlussseite bestehen. Bauformen, Klemmen und Lesbarkeit verbessern. |
+| 19 | Grundriss, Massstab und Hintergrund bestehen. Raum- und Gerätedarstellung abnehmen. |
+| 20 | Installationswege bestehen. Kabel und Dosen auf einer ausgewählten Strecke anzeigen. |
+| 21 | Strom, Spannung ohne Stromfluss, inaktive Ader und offenes Ende in der Legende unterscheiden. Ruhige Darstellung und Aderfarben prüfen. |
+| 22 | Stromweg einer Lampe oder eines Motors aus der Statusanzeige öffnen. Einen belegten Stromweg und fehlenden Strom prüfen. |
+| 23 | Erkannten offenen Versorgungskontakt im Plan anspringen. Verdeckte Fehler in Übungen bleiben bei dieser Anzeige verborgen. |
+| 24 | Zeitmarker und gespeicherte Zustände betrachten. Zur Live-Zeit wechseln und dabei den Stromkreis unverändert lassen. |
+| 25 | FI/RCD und Leitungsschutz bestehen. Motorschutz und weitere Auslösefälle abbilden. |
+| 26 | Mechanische Schalterklänge bestehen. Taster, Wippe und Wahlschalter hörbar unterscheiden. |
+| 27 | Schütz- und Motorgeräusche bestehen. Anlauf, Betrieb und Auslauf im selben Versuch abnehmen. |
+| 28 | Motorbewegung und Schalterstellung bestehen. Mechanik und reduzierte Bewegung weiter prüfen. |
+| 29 | Geräteeigenschaften bestehen. Nennwerte und Lastwirkungen an Beispielen überprüfen. |
+| 30 | Katalog und eigene Gerätemodelle bestehen. Modelle für weitere Geräte am Temperatur-Alarm abnehmen. |
+| 31 | Spannungs- und Durchgangsmessung mit Messspitzen besteht. Platzierung und Werte auf der Anschlussseite abnehmen. |
+| 32 | Virtuelle Stromzange pro Leiter, ohne die Verdrahtung zu ändern. |
+| 33 | Messprotokoll besteht. Schaltzustand zum Zeitpunkt der Messung dokumentieren. |
+| 34 | Unterbrochene Ader als verdeckter Übungsfehler besteht. Weitere Fehlertypen ergänzen. |
+| 35 | Hinweise auf Adern und Kontakte bestehen. Zuordnung der übrigen Prüfergebnisse zum konkreten Bauteil ergänzen. |
+| 36 | Lehrmittel-Kapitel zum Schemazeichnen, zu Anschlüssen und Schaltgeräten ermittelt. Bauteilweisen Abgleich dokumentieren. |
+| 37 | Eigene Übung und Startplanvorschau bestehen. Aufgaben mit fehlenden Geräten und Beschriftung abnehmen. |
+| 38 | Vorlagen für Alarm, Licht, Schütz, Minuterie und Drehstrom bestehen. Einstieg und Reihenfolge aufbauen. |
+| 39 | Funktionsprüffälle bestehen. Alternative korrekte Leitungsverläufe und ergänzende Prüfungen mit eigenen Plänen abnehmen. |
+| 40 | Einseitiges A4-Querformat für Aufgabe und Muster besteht. Materialliste und Messprotokoll optional integrieren. |
+| 41 | Lokale Projektspeicherung besteht. Wiederherstellung nach unterbrochenem Schreibvorgang prüfen. |
+| 42 | Projektstände benennen, später öffnen und als Kopie weiterbearbeiten. |
+| 43 | Übernahme zwischen Fachzeichnen und Werkstatt besteht. Ansichten und Rückweg aus der Fachzeichnungsseite prüfen. |
+| 44 | Projektdatei besteht. Import älterer Projekte und Vollständigkeit aller neuen Felder prüfen. |
+| 45 | Aderetiketten und Materialliste bestehen. Klemmen- und Aderliste einheitlich exportieren. |
+| 46 | Direkter PowerShell-Download. Release erzeugt zusätzlich eine SHA-256-Datei. |
+| 47 | Windows-Test installiert v1804, speichert ein Projekt, installiert das neue Setup und öffnet das Testprofil erneut. |
+| 48 | Elektro-UI, Ton, Speichern und PDF in installierter Windows-App offline abnehmen. |
+| 49 | Installierte App bei 125 und 150 Prozent sowie im kleinen Fenster prüfen. |
+| 50 | Bildschirmfotos von Plan, Stromweg und Schaltfolge. Windows-Test sichert zusätzlich ein Foto des geöffneten Projekts nach dem Update. |
+
+Erst nach nachgewiesener Bedienung auf der jeweiligen Plattform gilt der
+zugehörige Teil als abgenommen. Das bereitgestellte Lehrmittel bleibt im
+privaten Arbeitsbereich.

@@ -1,7 +1,7 @@
 name: Elektro-Zeichnen für Windows
 on:
   push:
-    tags: [elektro-zeichnen-v1804]
+    tags: ['elektro-zeichnen-v*']
 permissions:
   contents: read
 jobs:
@@ -23,6 +23,26 @@ jobs:
       - working-directory: windows
         run: .\node_modules\.bin\electron-builder.cmd --win nsis --x64 --publish never '--config.artifactName=Redion-Zeichnen-Windows-x64.${ext}'
       - run: node windows/compare-web.mts
+      - name: Installiertes Elektroprojekt aus der vorherigen Version öffnen
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $install = Join-Path $env:RUNNER_TEMP 'Redion-Update'
+          $vorher = Join-Path $env:RUNNER_TEMP 'Redion-Zeichnen-v1804.exe'
+          Invoke-WebRequest -Uri 'https://github.com/Redurbabat/Redion/releases/download/elektro-zeichnen-v1804/Redion-Zeichnen-Windows-x64.exe' -OutFile $vorher
+          if ((Get-FileHash -Path $vorher -Algorithm SHA256).Hash -ne 'b29f0fde176361a967a6f33e746302edf4acc4f3dd1c25ed72277a4bb3f676d0') {
+            throw 'Prüfsumme der vorherigen Version stimmt nicht überein.'
+          }
+          $setup = Start-Process -FilePath $vorher -ArgumentList @('/S', "/D=$install") -PassThru -Wait
+          if ($setup.ExitCode -ne 0) { throw "Installation von v1804 fehlgeschlagen ($($setup.ExitCode))." }
+          $app = Join-Path $install 'Redion.exe'
+          if (-not (Test-Path -LiteralPath $app -PathType Leaf)) { throw "Installierte EXE fehlt: $app" }
+          node pruefungen/elektro-entwurf.electron.mts "--packaged=$app" --update-setup=build/windows-dist/Redion-Zeichnen-Windows-x64.exe --bilder=build/elektro-windows-test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: redion-zeichnen-windows-test
+          path: build/elektro-windows-test/*.png
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: redion-zeichnen-setup
@@ -42,6 +62,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$GITHUB_REF_NAME" Redion-Zeichnen-Windows-x64.exe --verify-tag --prerelease --latest=false \
+          sha256sum Redion-Zeichnen-Windows-x64.exe > Redion-Zeichnen-Windows-x64.exe.sha256
+          gh release create "$GITHUB_REF_NAME" Redion-Zeichnen-Windows-x64.exe Redion-Zeichnen-Windows-x64.exe.sha256 --verify-tag --prerelease --latest=false \
             --title "Elektro-Werkstatt · Zeichnen und Übungsblätter" \
-            --notes "Windows-x64-Setup mit Adervorschau, Abzweigungen, gekoppelten Ansichten, Übungsvorschau, Zeitachse und A4-Querblättern. Unsignierte Vorabversion."
+            --notes "Windows-x64-Setup mit ruhiger Werkzeugleiste, sichtbarem Stromzustand, Stromweg, Kontaktprüfung und auswählbarer Schaltfolge. Das Setup wurde mit einem Projekt aus v1804 geprüft. Unsignierte Vorabversion."

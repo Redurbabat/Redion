@@ -484,6 +484,13 @@ test('Eigenes Gerät erhält stabile Anschluss-IDs, Massstab und Materialliste �
 
 test('Motor-Minuterie: Tasterzweig diagnostizieren und reparieren', () => {
   const fertig = m.beispiel('motor-minuterie', 'motorMinuterie');
+  const motor = m.fuerProjekt(fertig);
+  const ruhe = motor.takt(fertig, 20, {}, {}, {}).ergebnis;
+  const kontakt = motor.offenerVersorgungskontakt(fertig, ruhe, 'M1');
+  assert.equal(kontakt?.von, 'Q1k1:1');
+  assert.equal(kontakt?.nach, 'Q1k1:2');
+  const an = motor.takt(fertig, 20, { S1: 1 }, {}, {}).ergebnis;
+  assert.equal(motor.offenerVersorgungskontakt(fertig, an, 'M1'), null);
   assert.equal(m.pruefen(fertig).ergebnisse.length, 6);
   assert.equal(m.pruefen(fertig).bestanden, true);
   const uebung = m.lernkopie('teilweise', fertig);
