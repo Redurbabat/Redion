@@ -2183,8 +2183,28 @@ const Stromfluss = ((
       faelle, nichtModelliert };
   };
 
+  /**
+   * Virtuelle Spannungsmessung an zwei Klemmen des aktuell berechneten Plans.
+   * Gleichstrom mit Vorzeichen, Wechselstrom als Betrag der Zeigerdifferenz
+   * (Effektivwert). Keine Betrags-Subtraktion bei verschiedenen Phasen.
+   * Bezugspotentiale freischwebender Netze bleiben Modellannahmen.
+   */
+  const spannungZwischen = (netzVon: ReadonlyMap<string, number>, e: Ergebnis | null,
+                            rot: string, schwarz: string): number | null => {
+    if (!e?.ok || e.konvergiert === false || !rot || !schwarz || rot === schwarz) return null;
+    const a = netzVon.get(rot), b = netzVon.get(schwarz);
+    if (a === undefined || b === undefined) return null;
+    const u = e.spannung[a], v = e.spannung[b];
+    if (u === undefined || v === undefined || !Number.isFinite(u) || !Number.isFinite(v)) return null;
+    if (!e.wechsel) return u - v;
+    const wa = e.spannungWinkel[a], wb = e.spannungWinkel[b];
+    if (wa === undefined || wb === undefined || !Number.isFinite(wa) || !Number.isFinite(wb)) return null;
+    return Math.hypot(u * Math.cos(bogen(wa)) - v * Math.cos(bogen(wb)),
+                      u * Math.sin(bogen(wa)) - v * Math.sin(bogen(wb)));
+  };
+
   return {
-    VERHALTEN, verhalten, stellungenVon, netze, rechne, pruefeSchalter, zeige, loese,
+    VERHALTEN, verhalten, stellungenVon, netze, rechne, spannungZwischen, pruefeSchalter, zeige, loese,
     loeseKomplex, leiterrollen,
     /* für Prüfungen sichtbar gemacht */ klemmen, aufStrecke
   };
