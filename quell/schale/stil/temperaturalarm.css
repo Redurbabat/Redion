@@ -688,3 +688,8 @@
   .ta-aderetiketten path, .ta-kabeletikett path { stroke: #000; }
   .ta-aderetiketten text, .ta-kabeletikett text { fill: #000; }
 }
+/* Klemmenplan (Verdrahtung): Leisten-Tabellen und Brücken in der Geräteansicht. */
+.ta-klemmenleisten { margin-top: 16px; }
+.ta-klemmenleisten h3 { margin: 14px 0 6px; font-size: 1rem; }
+@media (pointer: coarse) { .ta-klemmenleisten button { min-height: var(--touch-min, 44px); } }
+.ta-ader.ta-bruecke .ta-aderlinie { stroke: #2b2f36; stroke-width: 6; stroke-linecap: round; }

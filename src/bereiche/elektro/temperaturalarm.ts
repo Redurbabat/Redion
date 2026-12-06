@@ -2158,6 +2158,8 @@ const Temperaturalarm = (() => {
           : `M${x} ${y} V${y + 16 * richtung} L${spitze[0]} ${spitze[1]}`;
         return { d, spitze, richtung: a.abgezogen ? [Math.sign(spitze[0] - x) || 1, 0] : [18, 16 * richtung] };
       }
+      // Eine Brücke zeichnet die Geräteansicht als kurzen, geraden Brückenkamm zwischen den Klemmen.
+      if (a.bruecke && ansicht === 'geraete') return { d: `M${x} ${y} L${u} ${v}` };
       if (projekt.entwurf && ansicht === 'stromlauf') {
         return { d: pfadOrthogonal(a).map(([px, py], i) => (i ? 'L' : 'M') + px + ' ' + py).join(' ') };
       }
@@ -2244,7 +2246,7 @@ const Temperaturalarm = (() => {
       const abgeblendet = fokusAdern.size > 0 && !fokusAdern.has(a.id);
       const zeichen = leiterVon(a);
       const gruppiert = aderGruppe.has(a.id);
-      return `<g class="ta-ader${aktiv ? ' aktiv' : ''}${potential ? ' potential' : ''}${!a.nach ? ' lose' : ''}${markiert === a.id ? ' markiert' : ''}${gruppiert ? ' gruppiert' : ''}${fehler ? ' fehler' : ''}${abgeblendet ? ' abgeblendet' : ''}"
+      return `<g class="ta-ader${aktiv ? ' aktiv' : ''}${potential ? ' potential' : ''}${!a.nach ? ' lose' : ''}${a.bruecke ? ' ta-bruecke' : ''}${markiert === a.id ? ' markiert' : ''}${gruppiert ? ' gruppiert' : ''}${fehler ? ' fehler' : ''}${abgeblendet ? ' abgeblendet' : ''}"
         ${attrs('ader', a.id, 'Ader ' + a.id.slice(1) + (zeichen ? ' · ' + zeichen : '') + ' · ' + modell.pinNamen(a.von) + (a.nach ? ' zu ' + modell.pinNamen(a.nach) : ' · lose') + (a.farbe ? ' · ' + a.farbe : '') + (aktiv ? ' · Strom fliesst' : '') + (gruppiert ? ' · in der Mehrfachauswahl' : ''), markiert === a.id)}>
         <title>${esc(modell.pinNamen(a.von))} → ${a.nach ? esc(modell.pinNamen(a.nach)) : 'Offen'} · ${wert(strom, 'A')}${zeichen ? ' · ' + zeichen : ''}${potential ? ' · Spannung zum Bezugspunkt' : ''}</title>
         <path class="ta-adertreffer" d="${d}"/>${markiert === a.id || gruppiert ? `<path class="ta-aderauswahl" d="${d}"/>` : ''}
@@ -2677,7 +2679,68 @@ const Temperaturalarm = (() => {
           <td>${a.nach ? aktion('pin', esc(modell.pinNamen(a.nach)), a.nach) : '<span class="ta-offen">Offen</span>'}</td>
           <td>${leiterMarke(leiterVon(a))}${a.farbe ? farbpunkt(a.farbe) + esc(a.farbe) : ''}</td>
           <td>${projekt.kabel.flatMap((k, i) => kabelAdern(k).some(w => w.id === a.id) ? [esc(kabelName(k, i))] : []).join(', ') || '–'}</td>
-          <td>${wert(stroeme.get(a.id), 'A')}</td></tr>`).join('')}</tbody></table></div>`;
+          <td>${wert(stroeme.get(a.id), 'A')}</td></tr>`).join('')}</tbody></table></div>${klemmenBild()}`;
+    }
+
+    // Klemmenplan: je Leiste eine Tabelle mit einer Zeile je Reihenklemme. Anschluss 1 (Von) und
+    // Anschluss 2 (Nach) zeigen die Gegenstellen; die Brücke verbindet Anschluss 1 mit der nächsten Klemme.
+    const kenn = (t: { id: string; klemmennummer?: number }) => t.klemmennummer === undefined ? t.id : 'Klemme ' + t.klemmennummer;
+    function klemmenBild(): string {
+      const leisten = werkstatt.klemmenLeisten(projekt);
+      if (!leisten.length) return '';
+      const bearb = bearbeitbar();
+      const zelle = (pin: string) => {
+        const liste = projekt.adern.filter(a => !a.bruecke && (a.von === pin || a.nach === pin));
+        if (!liste.length) return '<span class="ta-offen">Frei</span>';
+        return liste.map(a => {
+          const gegen = a.von === pin ? a.nach : a.von;
+          return aktion('ader', 'Ader ' + esc(a.id.slice(1)) + ' zu ' + esc(gegen ? modell.pinNamen(gegen) : 'Offen'), a.id);
+        }).join('<br>');
+      };
+      const bruecke = (t: { id: string; klemmennummer?: number }, naechste?: { id: string; klemmennummer?: number }) => {
+        const pin = t.id + ':1';
+        const br = projekt.adern.find(a => a.bruecke && (a.von === pin || a.nach === pin));
+        if (br) {
+          const partner = modell.teile.find(k => k.id === (br.von === pin ? br.nach : br.von)!.split(':')[0]);
+          const text = 'Brücke zu ' + esc(partner ? kenn(partner) : '');
+          return bearb ? aktion('klemme-bruecke', text + ' lösen', t.id, `aria-pressed="true" aria-label="${esc(kenn(t))}: ${text} lösen"`) : text;
+        }
+        if (!naechste) return '–';
+        return bearb ? aktion('klemme-bruecke', 'Brücke zur nächsten Klemme', t.id,
+          `aria-pressed="false" aria-label="${esc(kenn(t))}: Brücke zur nächsten Klemme"`) : '–';
+      };
+      return `<section class="ta-klemmenleisten"><h2>Klemmenleisten</h2>${leisten.map(({ name, klemmen }) => `
+        <h3>Leiste ${esc(name)}</h3>
+        ${bearb ? `<div class="ta-reihe">${aktion('klemme-nummerieren', 'Klemmen nummerieren', name,
+          `aria-label="Klemmen der Leiste ${esc(name)} nummerieren"`)}</div>` : ''}
+        <div class="ta-tabelle"><table><caption>Leiste ${esc(name)}</caption>
+          <thead><tr><th scope="col">Klemme</th><th scope="col">Von (Anschluss 1)</th><th scope="col">Nach (Anschluss 2)</th><th scope="col">Brücke</th>${bearb ? '<th scope="col">Reihenfolge</th><th scope="col">Leiste</th>' : ''}</tr></thead>
+          <tbody>${klemmen.map((t, i) => `<tr data-klemme="${esc(t.id)}" class="${auswahl === t.bmk ? 'markiert' : ''}">
+            <th scope="row">${aktion('klemme', esc(kenn(t)), t.id, `aria-label="${esc(kenn(t))} anzeigen" aria-pressed="${auswahl === t.bmk}"`)}</th>
+            <td>${zelle(t.id + ':1')}</td>
+            <td>${zelle(t.id + ':2')}</td>
+            <td>${bruecke(t, klemmen[i + 1])}</td>
+            ${bearb ? `<td>${aktion('klemme-hoch', 'nach oben', t.id, `aria-label="${esc(kenn(t))} nach oben"${i === 0 ? ' disabled' : ''}`)}
+              ${aktion('klemme-runter', 'nach unten', t.id, `aria-label="${esc(kenn(t))} nach unten"${i === klemmen.length - 1 ? ' disabled' : ''}`)}</td>
+              <td>${aktion('klemme-leiste', 'Leiste', t.id, `aria-label="Leiste von ${esc(kenn(t))} ändern"`)}</td>` : ''}
+          </tr>`).join('')}</tbody></table></div>`).join('')}</section>`;
+    }
+
+    // Inspektor: die Gegenstellen beider Anschlüsse einer ausgewählten Reihenklemme.
+    function klemmeInspektor(t: { id: string; klemmennummer?: number }): string {
+      const leiste = werkstatt.klemmenLeisten(projekt).find(g => g.klemmen.some(k => k.id === t.id));
+      const anschluss = (nr: '1' | '2') => {
+        const pin = t.id + ':' + nr;
+        const liste = projekt.adern.filter(a => a.von === pin || a.nach === pin);
+        if (!liste.length) return '<span class="ta-offen">frei</span>';
+        return liste.map(a => {
+          const gegen = a.von === pin ? a.nach : a.von;
+          const text = gegen ? modell.pinNamen(gegen) : 'Offen';
+          return aktion('ader', (a.bruecke ? 'Brücke zu ' : 'Ader ' + esc(a.id.slice(1)) + ' zu ') + esc(text), a.id);
+        }).join('<br>');
+      };
+      return `<h2>${esc(kenn(t))} · Leiste ${esc(leiste?.name ?? '')}</h2>
+        <ul class="ta-kabelliste"><li>Anschluss 1: ${anschluss('1')}</li><li>Anschluss 2: ${anschluss('2')}</li></ul>`;
     }
 
     // Die Leiste „Neue Ader“: nur während eine Ader gezeichnet wird.
@@ -2938,6 +3001,7 @@ const Temperaturalarm = (() => {
         : t?.katalog === 'motor' ? 'Motor als Wirkwiderstand. Drehzahl und Anlaufstrom werden nicht berechnet.'
         : t?.katalog === 'treppenautomat' ? '24-V-Modell mit getrenntem Ausgangskontakt. Die Nachlaufzeit beginnt beim Loslassen.'
         : t?.katalog === 'stromstoss' ? 'Jeder neue Tastimpuls wechselt den Kontaktzustand.' : '';
+      const klemmeInfo = !a && !messen && t?.katalog === 'reihenklemme' ? klemmeInspektor(t) : '';
       return `
         ${aktion('zum-plan', symbol('arrowL', 16) + 'Zum Plan', '', 'class="ta-sprung"')}
         <h2>${messen ? (modus === 'messen' ? 'Spannungsmessung' : 'Durchgangsprüfung') : 'Auswahl'}</h2>
@@ -2971,7 +3035,7 @@ const Temperaturalarm = (() => {
             esc(modell.pinNamen(k.von) + ' ↔ ' + modell.pinNamen(k.nach) + (k.zu ? ' · geschlossen' : ' · offen')),
             modell.pinTeile.get(k.von)!.id)).join('')}</div>` : ''}
         ${bemerkung ? `<small>${bemerkung}</small>` : ''}
-        ${teilAktionen}${abzweigAktion}
+        ${klemmeInfo}${teilAktionen}${abzweigAktion}
         ${fehlersuche && !messen && !a ? `<h2>Fehlersuche am Bauteil</h2>
           <p>${!versorgt ? 'Versorgung ist ausgeschaltet.' : fehlersuche.versorgt ? 'Strom fliesst durch das Bauteil.'
             : fehlersuche.offen ? 'Eine lose Ader liegt am Anschlussweg dieses Bauteils.'
@@ -3503,6 +3567,40 @@ const Temperaturalarm = (() => {
           setzen(neu);
           ersterPin = zweiterPin = offen = markiert = null;
           break;
+        }
+        case 'klemme': gruppeZeigen(id); break;
+        case 'klemme-hoch':
+        case 'klemme-runter': {
+          const neu = bearbeitbar() ? werkstatt.klemmeVerschieben(projekt, id, ziel?.dataset.aktion === 'klemme-hoch' ? -1 : 1) : null;
+          if (!neu) return;
+          setzen(neu);
+          ersterPin = zweiterPin = offen = markiert = null;
+          break;
+        }
+        case 'klemme-nummerieren': {
+          const neu = bearbeitbar() ? werkstatt.klemmenNummerieren(projekt, id) : null;
+          if (!neu) return;
+          setzen(neu);
+          break;
+        }
+        case 'klemme-bruecke': {
+          const neu = bearbeitbar() ? werkstatt.klemmeBruecke(projekt, id) : null;
+          if (!neu) { lauftext('Eine Brücke braucht eine nächste Klemme in derselben Leiste.'); return; }
+          setzen(neu);
+          ersterPin = zweiterPin = offen = markiert = null;
+          break;
+        }
+        case 'klemme-leiste': {
+          const t = modell.teile.find(k => k.id === id);
+          if (!t || !bearbeitbar()) return;
+          dialog('Leiste ändern', `<p>Alle Reihenklemmen mit demselben Leistennamen bilden eine Leiste.</p>
+            <label>Leistenname <input name="leiste" maxlength="12" value="${esc(t.leiste ?? t.bmk)}" required></label>`, 'Speichern', daten => {
+            const neu = werkstatt.klemmeLeisteSetzen(projekt, t.id, String(daten.get('leiste') ?? ''));
+            if (!neu) return 'Der Leistenname braucht 1 bis 12 Zeichen.';
+            setzen(neu);
+            return undefined;
+          });
+          return;
         }
         case 'ader-loeschen': {
           if (!projekt.entwurf || !markiert || werkstatt.fehlerAktiv(projekt)) return;
