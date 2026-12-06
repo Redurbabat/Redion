@@ -695,3 +695,7 @@
 .ta-klemmenleisten h3 { margin: 14px 0 6px; font-size: 1rem; }
 @media (pointer: coarse) { .ta-klemmenleisten button { min-height: var(--touch-min, 44px); } }
 .ta-ader.ta-bruecke .ta-aderlinie { stroke: var(--text); stroke-width: 6; stroke-linecap: round; }
+
+/* Gerätewerte: Hinweis unter jedem Feld im Teildialog, Werte mit Einheit im Inspektor. */
+.ta-dialog small.ta-hinweis { color: var(--ta-dim); margin-top: -8px; line-height: 1.35; }
+.ta-inspektor .ta-geraetewerte { font-weight: 600; font-variant-numeric: tabular-nums; margin: 0 0 6px; }

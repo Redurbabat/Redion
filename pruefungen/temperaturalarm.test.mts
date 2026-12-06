@@ -575,3 +575,149 @@ test('Klemmenleisten: ungültige Werte werden abgelehnt, alte Projekte laden unv
   assert.equal(zu((k: any) => { k.adern.push({ id: m.naechsteAder(k), von: 'X1:1', nach: null, ziel: 'X1:2', bruecke: true }); }), false);
   assert.equal(zu((k: any) => { k.entwurf.teile.at(-1).leiste = 'X1'; k.entwurf.teile.at(-1).klemmennummer = 1; }), true);
 });
+
+/* ---- Gerätewerte, Motorschutz, Endschalter, Wahlschalter, Katalog-Alarm ---- */
+
+const verdrahtet = (p: any, kanten: string[][]) => {
+  p.adern = kanten.map(([von, nach], i) => ({ id: 'a' + (i + 1), von, nach, ziel: nach }));
+  return p;
+};
+/** Ein Rechenschritt für ein eigenes Projekt, ohne Zeit. */
+const rechne = (p: any, temp: number, spulen: Record<string, boolean> = {}, stellungen: Record<string, number> = {}) =>
+  m.fuerProjekt(p).takt(p, temp, stellungen, spulen, {}, 0).ergebnis;
+const kopieMit = (p: any, teil: string, werte: Record<string, number | undefined>) => {
+  const k = structuredClone(p);
+  const t = k.entwurf.teile.find((x: { id: string }) => x.id === teil);
+  for (const [key, wert] of Object.entries(werte)) {
+    if (wert === undefined) delete t.werte[key];
+    else t.werte[key] = wert;
+  }
+  return k;
+};
+
+test('Gerätewerte: Leistung P rechnet R = Un² / P, ohne P bleibt der Standardwert', () => {
+  let p = m.einfuegen(m.leer('lampe-p'), 'quelle', null, [80, 250]);
+  p = m.einfuegen(p, 'lampe', null, [300, 250]);
+  p = verdrahtet(p, [['G1:L', 'P1:X1'], ['P1:X2', 'G1:N']]);
+  assert.ok(m.istProjekt(p));
+  // Ohne P: R = 529 Ω wie bisher, bei 24 V also etwa 1,1 W.
+  assert.ok(Math.abs(rechne(p, 20, {}).werte.P1.P - 24 * 24 / 529) < 0.01);
+  const mit = kopieMit(p, 'P1', { P: 100 });
+  assert.ok(m.istProjekt(mit));
+  assert.ok(Math.abs(rechne(mit, 20, {}).werte.P1.P - 100) < 0.01);
+  for (const wert of [0, -5, 100001]) assert.equal(m.istProjekt(kopieMit(p, 'P1', { P: wert })), false, 'P=' + wert);
+  const zurueck = m.importieren(m.exportieren(mit), 'import');
+  assert.equal(zurueck.entwurf.teile.find((t: { id: string }) => t.id === 'P1').werte.P, 100);
+});
+
+test('Gerätewerte: Ein Motor mit mehr Leistung zieht mehr Strom und löst die Sicherung mit kleinem In aus', () => {
+  let p = m.einfuegen(m.leer('motor-p'), 'quelle', null, [80, 250]);
+  p = m.einfuegen(p, 'sicherung', null, [260, 250]);
+  p = m.einfuegen(p, 'motor', null, [440, 250]);
+  p = verdrahtet(p, [['G1:L', 'F1:1'], ['F1:2', 'M1:U1'], ['M1:U2', 'G1:N']]);
+  assert.ok(m.istProjekt(p));
+  const schwach = m.fuerProjekt(kopieMit(p, 'M1', { P: 100 })).takt(kopieMit(p, 'M1', { P: 100 }), 20, {}, {}, {}, 0);
+  assert.equal(schwach.schutz.F1, undefined);
+  assert.ok(Math.abs(m.aderstroeme(kopieMit(p, 'M1', { P: 100 }), schwach.ergebnis).get('a2') - 100 / 24) < 0.01);
+  const starkP = kopieMit(p, 'M1', { P: 750 });
+  const stark = m.fuerProjekt(starkP).takt(starkP, 20, {}, {}, {}, 0);
+  assert.equal(stark.schutz.F1.art, 'Überstrom');
+  assert.ok(Math.abs(stark.schutz.F1.ampere - 750 / 24) < 0.1);
+});
+
+test('Motorschutzschalter löst erst nach der eingestellten Zeit aus, nicht sofort', () => {
+  let p = m.einfuegen(m.leer('motorschutz'), 'quelle', null, [80, 250]);
+  p = m.einfuegen(p, 'motorschutz', null, [260, 250]);
+  p = m.einfuegen(p, 'lampe', null, [440, 250]);
+  p = kopieMit(p, 'P1', { P: 100 });
+  p = verdrahtet(p, [['G1:L', 'Q1:1'], ['Q1:2', 'P1:X1'], ['P1:X2', 'G1:N']]);
+  assert.ok(m.istProjekt(p));
+  assert.equal(p.entwurf.teile.find((t: { id: string }) => t.id === 'Q1').katalog, 'motorschutz');
+  const modell = m.fuerProjekt(p);
+  let schutz = {}, uhren = {}, spulen = {};
+  for (let s = 1; s <= 4; s++) {
+    const r = modell.takt(p, 20, {}, spulen, uhren, 1, true, schutz);
+    assert.equal(r.schutz.Q1, undefined, 'nach ' + s + ' s noch nicht ausgelöst');
+    assert.equal(r.ergebnis.werte.P1.fliesst, true, 'nach ' + s + ' s leuchtet die Lampe');
+    ({ spulen, uhren, schutz } = r);
+  }
+  const fuenf = modell.takt(p, 20, {}, spulen, uhren, 1, true, schutz);
+  assert.equal(fuenf.schutz.Q1?.art, 'Überstrom');
+  assert.equal(fuenf.ergebnis.werte.P1.fliesst, false);
+  // Die Schutz-Rücksetzung der Werkstatt setzt Schutz und Zeit zurück.
+  assert.equal(modell.takt(p, 20, {}, {}, {}, 0, true, {}).ergebnis.werte.P1.fliesst, true);
+});
+
+test('Endschalter: rastender Schliesser an 13 und 14, bedienbar wie ein Schalter', () => {
+  let p = m.einfuegen(m.leer('endschalter'), 'quelle', null, [80, 250]);
+  p = m.einfuegen(p, 'endschalter', null, [260, 250]);
+  p = m.einfuegen(p, 'lampe', null, [440, 250]);
+  p = verdrahtet(p, [['G1:L', 'B1:13'], ['B1:14', 'P1:X1'], ['P1:X2', 'G1:N']]);
+  assert.ok(m.istProjekt(p));
+  assert.equal(m.katalog.endschalter.nr, '13 14');
+  assert.equal(m.katalog.endschalter.praefix, 'B');
+  const modell = m.fuerProjekt(p);
+  assert.equal(modell.bedienung.find((b: { id: string }) => b.id === 'B1')?.art, 'schalter');
+  assert.equal(modell.takt(p, 20, { B1: 0 }, {}, {}, 0).ergebnis.werte.P1.fliesst, false);
+  assert.equal(modell.takt(p, 20, { B1: 1 }, {}, {}, 0).ergebnis.werte.P1.fliesst, true);
+});
+
+test('Wahlschalter: drei Stellungen, 0 verbindet nichts, 1 verbindet C mit 1, 2 mit 2', () => {
+  let p = m.einfuegen(m.leer('wahl'), 'quelle', null, [80, 250]);
+  p = m.einfuegen(p, 'wahlschalter', null, [260, 250]);
+  p = m.einfuegen(p, 'lampe', null, [440, 150]);
+  p = m.einfuegen(p, 'lampe', null, [440, 350]);
+  p = verdrahtet(p, [['G1:L', 'S1:C'], ['S1:1', 'P1:X1'], ['S1:2', 'P2:X1'], ['P1:X2', 'G1:N'], ['P2:X2', 'G1:N']]);
+  assert.ok(m.istProjekt(p));
+  assert.equal(m.katalog.wahlschalter.nr, 'C 1 2');
+  assert.equal(m.katalog.wahlschalter.praefix, 'S');
+  const modell = m.fuerProjekt(p);
+  assert.equal(modell.bedienung.find((b: { id: string }) => b.id === 'S1')?.stufen, 3);
+  const [null0, eins, zwei] = [0, 1, 2].map(st => modell.takt(p, 20, { S1: st }, {}, {}, 0).ergebnis.werte);
+  assert.equal(null0.P1.fliesst, false);
+  assert.equal(null0.P2.fliesst, false);
+  assert.equal(eins.P1.fliesst, true);
+  assert.equal(eins.P2.fliesst, false);
+  assert.equal(zwei.P1.fliesst, false);
+  assert.equal(zwei.P2.fliesst, true);
+});
+
+test('Temperatur-Alarm aus Katalogteilen in einem leeren Projekt: Hupe ab der Schaltschwelle', () => {
+  let p = m.einfuegen(m.leer('alarm-katalog'), 'quelle', null, [80, 250]);
+  p = m.einfuegen(p, 'fuehler', null, [200, 120]);
+  p = m.einfuegen(p, 'relais', null, [200, 380]);
+  p = m.einfuegen(p, 'schliesser', 'K1', [360, 120]);
+  p = m.einfuegen(p, 'horn', null, [520, 120]);
+  p = verdrahtet(p, [['G1:L', 'B1:1'], ['B1:2', 'K1:A1'], ['K1:A2', 'G1:N'],
+    ['G1:L', 'K1k1:13'], ['K1k1:14', 'P1:X1'], ['P1:X2', 'G1:N']]);
+  assert.ok(m.istProjekt(p));
+  const bei = (temp: number) => {
+    let r = rechne(p, temp);
+    for (let i = 0; i < 3; i++) r = rechne(p, temp, r.spulen);
+    return r;
+  };
+  assert.equal(bei(49).werte.P1.fliesst, false);
+  assert.equal(bei(50).spulen.K1, true);
+  assert.equal(bei(50).werte.P1.fliesst, true);
+});
+
+test('Spulenspannung: eine 230-V-Spule zieht an 24 V nicht an, die 24-V-Spule zieht an', () => {
+  let p = m.einfuegen(m.leer('spule-un'), 'quelle', null, [80, 250]);
+  p = m.einfuegen(p, 'relais', null, [260, 250]);
+  p = verdrahtet(p, [['G1:L', 'K1:A1'], ['K1:A2', 'G1:N']]);
+  assert.equal(rechne(kopieMit(p, 'K1', { Un: 24 }), 20).spulen.K1, true);
+  assert.equal(rechne(kopieMit(p, 'K1', { Un: 230 }), 20).spulen.K1, false);
+});
+
+test('Alte Projekte ohne Gerätewerte rechnen wie vor der Änderung', () => {
+  const verteilung = m.beispiel('verteilung', 'verteilung');
+  const f = m.fuerProjekt(verteilung).takt(verteilung, 20, { S1: 1 }, {}, {}, 0);
+  assert.equal(f.schutz.F2.art, 'Überstrom');
+  assert.ok(Math.abs(f.schutz.F2.ampere - 19.594842760284337) < 1e-9);
+  const stern = m.beispiel('stern', 'stern');
+  const s = m.fuerProjekt(stern).takt(stern, 20, {}, {}, {}, 0);
+  assert.ok(Math.abs(m.aderstroeme(stern, s.ergebnis).get('a1') - 3.833333333563333) < 1e-9);
+  const minuterie = m.beispiel('motorMinuterie', 'motorMinuterie');
+  const mm = m.fuerProjekt(minuterie).takt(minuterie, 20, { S1: 1 }, {}, {}, 0);
+  assert.ok(Math.abs(mm.ergebnis.werte.M1.P - 8.72668756221904) < 1e-9);
+});
