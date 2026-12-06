@@ -127,6 +127,7 @@ const Temperaturalarm = (() => {
     let teilAuswahl: string | null = null;
     let knotenEin = false;
     let markiert: string | null = null;
+    let kabelWahl: number | null = null;
     let offen: string | null = null;
     let modus: 'verdrahten' | 'messen' | 'durchgang' = werkstatt.fehlerAktiv(projekt) ? 'messen' : 'verdrahten';
     let versorgt = true;
@@ -859,10 +860,13 @@ const Temperaturalarm = (() => {
         .ta-aderlinie, .ta-kabel, .ta-wand, .ta-tuer, .ta-masslinie { stroke: #253b51; stroke-width: 1.65; fill: none; }
         .ta-ader.lose .ta-aderlinie { stroke-dasharray: 4 3; }
         .ta-wand { stroke-width: 5; } .ta-kabel, .ta-masslinie { stroke: #205a9f; }
+        /* Schwarzweiss-Druck: Adern und Verbindungspunkte schwarz, der Abstand einer Kreuzung weiss.
+           Die Aderfarben (Isolation) entfallen, damit der Druck ohne Farbe lesbar bleibt. */
+        .ta-aderlinie, .ta-kabel { stroke: #000; } .ta-isolation { display: none; }
         .ta-kreuzungsabstand, .ta-tueroeffnung { fill: none; stroke: white; stroke-width: 7; }
         .ta-symbol path, .ta-symbol > circle, .ta-symbol .ta-motorbrett { fill: none; stroke: #172534; stroke-width: 1.6; }
         .ta-klemme, .ta-ort circle, .ta-raum { fill: white; stroke: #253b51; stroke-width: 1.5; }
-        .ta-verbindungspunkt, .ta-loses-ende { fill: #253b51; } .ta-planhintergrund { opacity: .75; }
+        .ta-verbindungspunkt, .ta-loses-ende { fill: #000; } .ta-planhintergrund { opacity: .75; }
         .ta-aderetiketten rect { fill: white; stroke: #253b51; }
         .ta-aderetiketten path { fill: none; stroke: #253b51; }
         .ta-aderetiketten text { font-size: 12px; font-weight: bold; }
@@ -2188,34 +2192,64 @@ const Temperaturalarm = (() => {
         ${spitze ? `<circle class="ta-loses-ende" cx="${spitze[0]}" cy="${spitze[1]}" r="3"/>${richtung ? unterbrechung(spitze, richtung) : ''}` : ''}${aktiv ? `<path class="ta-fluss ta-fluss-kontur" d="${d}"/><path class="ta-fluss" d="${d}"/>` : ''}</g>`;
     }
 
+    // Kabelbezeichnung je Ader (nur im Stromlaufschema); eine Ader gehoert hoechstens einem Kabel.
+    function kabelBezeichnungen(): Map<string, string> {
+      const namen = new Map<string, string>();
+      if (ansicht !== 'stromlauf') return namen;
+      projekt.kabel.forEach((k, i) => kabelAdern(k).forEach(w => namen.set(w.id, kabelName(k, i))));
+      return namen;
+    }
+
     function aderEtiketten(kennzeichen: boolean, nummern: boolean): string {
       const pfad = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       const belegt: { x: number; y: number; breite: number; hoehe: number }[] = [];
       const punkte = ansicht === 'stromlauf' ? modell.teile.map(t => t.punkt) : geraete().map(geraetePosition);
       for (const [x, y] of punkte) belegt.push({ x, y, breite: 32, hoehe: 38 });
+      // Kabelbezeichnungen liegen nahe den Klemmen und dürfen dort über Bauteile hinweg, nur nicht über Aderetiketten.
+      const etiketten: { x: number; y: number; breite: number; hoehe: number }[] = [];
+      const kabelNamen = kabelBezeichnungen();
       const sortiert = projekt.adern.map(ader => ({ ader, zeichen: kennzeichen ? leiterVon(ader) : undefined }))
         .sort((a, b) => Number(b.ader.id === markiert) - Number(a.ader.id === markiert));
-      return sortiert.map(({ ader, zeichen }) => {
-        const text = [nummern ? ader.id.slice(1) : '', zeichen].filter(Boolean).join(' · ');
+      // Zuerst die Aderetiketten in der Mitte, danach die Kabelbezeichnung nahe Anfang und Ende der Ader.
+      const eintraege = [
+        ...sortiert.map(({ ader, zeichen }) => ({
+          ader, text: [nummern ? ader.id.slice(1) : '', zeichen].filter(Boolean).join(' · '),
+          anteile: [.46, .31, .65, .22, .77], kabel: false })),
+        ...sortiert.flatMap(({ ader }) => {
+          const name = kabelNamen.get(ader.id);
+          return name ? [
+            { ader, text: name, anteile: [.1, .14, .18, .06, .22, .26, .3], kabel: true },
+            { ader, text: name, anteile: [.9, .86, .82, .94, .78, .74, .7], kabel: true }] : [];
+        })
+      ];
+      return eintraege.map(({ ader, text, anteile, kabel }) => {
         if (!text) return '';
         pfad.setAttribute('d', leitungsweg(ader).d);
         const laenge = pfad.getTotalLength();
         if (laenge < 12) return '';
         const breite = Math.max(14, Math.ceil(text.length * 3.6 + 3));
         const hoehe = 9;
-        for (const anteil of [.46, .31, .65, .22, .77]) {
+        for (const anteil of anteile) {
           const punkt = pfad.getPointAtLength(laenge * anteil);
           const danach = pfad.getPointAtLength(laenge * anteil + 3);
           const waagrecht = Math.abs(punkt.x - danach.x) > Math.abs(punkt.y - danach.y);
           for (const seite of [1, -1]) {
             const x = Math.round(punkt.x + (waagrecht ? 0 : seite * (breite + 4)));
             const y = Math.round(punkt.y + (waagrecht ? seite * (hoehe + 4) : 0));
+            const hindernisse = kabel ? etiketten : belegt;
             if (x < breite || x > 820 - breite || y < hoehe || y > 490 - hoehe ||
-              belegt.some(b => Math.abs(x - b.x) < breite + b.breite + 3 && Math.abs(y - b.y) < hoehe + b.hoehe + 3)) continue;
+              hindernisse.some(b => Math.abs(x - b.x) < breite + b.breite + 3 && Math.abs(y - b.y) < hoehe + b.hoehe + 3)) continue;
             belegt.push({ x, y, breite, hoehe });
+            etiketten.push({ x, y, breite, hoehe });
             const randX = waagrecht ? x : x - seite * breite;
             const randY = waagrecht ? y - seite * hoehe : y;
             const dimmen = fokusAdern.size && !fokusAdern.has(ader.id);
+            if (kabel) return `<g class="ta-kabeletikett${dimmen ? ' abgeblendet' : ''}" data-kabel-etikett="${esc(text)}" data-ader="${ader.id}">
+              <path d="M${punkt.x.toFixed(1)} ${punkt.y.toFixed(1)}L${randX} ${randY}"/>
+              <rect x="${x - breite}" y="${y - hoehe}" width="${breite * 2}" height="${hoehe * 2}" rx="4"/>
+              <text x="${x}" y="${y + 4}" text-anchor="middle">${esc(text)}</text>
+            </g>`;
+            const zeichen = kennzeichen ? leiterVon(ader) : undefined;
             return `<g${zeichen ? ` data-leiter="${zeichen}"` : ''} data-ader="${ader.id}"
               class="${ader.id === markiert ? 'markiert' : ''}${dimmen ? ' abgeblendet' : ''}">
               <path d="M${punkt.x.toFixed(1)} ${punkt.y.toFixed(1)}L${randX} ${randY}"/>
@@ -2257,6 +2291,13 @@ const Temperaturalarm = (() => {
           <text y="4" text-anchor="middle">${esc(name)}</text></g>`;
     }
 
+    // Echter Verbindungspunkt: ein Abzweigknoten J… oder eine Klemme, an der drei oder mehr Adern enden.
+    // Eine reine Kreuzung ohne Verbindung bekommt keinen Punkt.
+    function verbindungspunkt(pin: string, klemme: boolean): boolean {
+      if (!klemme) return true;
+      return projekt.adern.filter(w => w.nach && (w.von === pin || w.nach === pin)).length >= 3;
+    }
+
     function pinSvg(pin: string, text: boolean): string {
       const [x, y] = koordinaten(pin);
       const gewaehlterPin = (!!vergleich && vergleichPin === pin) || ersterPin === pin || zweiterPin === pin || offen === pin;
@@ -2267,7 +2308,7 @@ const Temperaturalarm = (() => {
       const aderEnde = a && (a.von === pin || a.nach === pin);
       return `<g class="ta-pin${gewaehlterPin ? ' markiert' : ''}${offen === pin || lernMarkierung === pin ? ' fehler' : ''}${anschlussMoeglich(pin) ? ' ta-anschlussziel' : ''}${aderEnde ? ' ta-aderende' : ''}${messspitze}"
         transform="translate(${x} ${y})" ${attrs('pin', pin, label, gewaehlterPin)}>
-        <title>${esc(label)}</title><circle class="ta-pintreffer" r="15"/><circle class="ta-klemme${text ? '' : ' ta-verbindungspunkt'}" r="${text ? 5 : 4}"/>
+        <title>${esc(label)}</title><circle class="ta-pintreffer" r="15"/><circle class="ta-klemme" r="${text ? 5 : 4}"/>${verbindungspunkt(pin, text) ? '<circle class="ta-verbindungspunkt" r="3.5"/>' : ''}
         ${ansicht === 'geraete' && anschlussseite && text ? `<path class="ta-klemmschlitz" d="M-3 2l6-4"/>${projekt.adern.filter(w => w.nach && (w.von === pin || w.nach === pin)).slice(0, 2).map((w,i) =>
           `<g pointer-events="none" transform="translate(${i * 5 - 2} -5)"><rect x="-2" y="-7" width="4" height="7" fill="#b5bbc0"/><rect x="-2" y="-13" width="4" height="7" fill="${w.farbe ? werkstatt.aderfarben[w.farbe] : '#737d83'}"/></g>`).join('')}` : ''}
         ${messspitze ? `<g class="ta-spitzenkopf" pointer-events="none"><path d="M1 -1l6-7" stroke="#aeb7bd"/><path d="M7 -8l8-9" stroke="${ersterPin === pin ? '#d84245' : '#32363b'}" stroke-width="5"/></g>` : ''}
@@ -2462,7 +2503,7 @@ const Temperaturalarm = (() => {
         ${real ? '' : modell.teile.filter(t => sichtbar.has(t.bmk)).map(zeichenSvg).join('')}
         ${Object.keys(modell.knoten).map(p => pinSvg(p, false)).join('')}
         ${[...modell.pinTeile].filter(([, t]) => sichtbar.has(t.bmk)).map(([p]) => pinSvg(p, true)).join('')}
-        <g class="ta-aderetiketten" aria-hidden="true">${zeigenKennzeichen || zeigenNummern ? aderEtiketten(zeigenKennzeichen, zeigenNummern) : ''}</g>
+        <g class="ta-aderetiketten" aria-hidden="true">${aderEtiketten(zeigenKennzeichen, zeigenNummern)}</g>
         ${direktBedienbar ? [...sichtbar].map(id => {
           const b = bedienungen.get(id);
           return b ? frontBedienung(b, ...geraetePosition(id)) : '';
@@ -2483,14 +2524,34 @@ const Temperaturalarm = (() => {
       });
     }
 
+    // Bezeichnung eines Kabelwegs; ohne eigenen Namen gilt die laufende Nummer (W1, W2, …).
+    function kabelName(kabel: Projekt['kabel'][number], index: number): string {
+      return kabel.name?.trim() || 'W' + (index + 1);
+    }
+
+    // Ader einem Kabelweg zuordnen (oder mit null entfernen). Eine Ader gehoert hoechstens einem Kabel.
+    function kabelFuerAderSetzen(aderId: string, index: number | null) {
+      if (!bearbeitbar() || (index !== null && !projekt.kabel[index])) return;
+      const kabel = projekt.kabel.map((k, i) => {
+        const ids = kabelAdern(k).map(w => w.id);
+        const hat = ids.includes(aderId);
+        if (i === index && !hat) return { ...k, adern: [...ids, aderId] };
+        if (i !== index && hat) return { ...k, adern: ids.filter(id => id !== aderId) };
+        return k;
+      });
+      setzen({ ...projekt, kabel });
+    }
+
     function grundrissBild() {
       const installation = ansicht === 'installation';
       const kabelPfad = (punkte: Punkt[]) => punkte.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
       const kabel = installation ? projekt.kabel.map((k, i) => {
         const d = kabelPfad([projekt.orte[k.von]!, ...k.punkte, projekt.orte[k.nach]!]);
         const laenge = werkstatt.kabellaenge(projekt, k);
-        const ausgewaehlt = markiert && kabelAdern(k).some(a => a.id === markiert);
-        return `<path class="ta-kabel${ausgewaehlt ? ' markiert' : ''}" data-kabel="${i}" d="${d}"><title>Kabelweg ${i + 1} · ${k.von} bis ${k.nach}${laenge === null ? '' : ' · ' + meter(laenge)}</title></path>`;
+        const ausgewaehlt = kabelWahl === i || (!!markiert && kabelAdern(k).some(a => a.id === markiert));
+        const name = kabelName(k, i);
+        return `<path class="ta-kabeltreffer" d="${d}" ${attrs('kabel-waehlen', String(i), 'Kabelweg ' + name + ' auswählen: ' + k.von + ' bis ' + k.nach)}/>
+          <path class="ta-kabel${ausgewaehlt ? ' markiert' : ''}" data-kabel="${i}" d="${d}" aria-hidden="true"><title>${esc(name)} · ${k.von} bis ${k.nach}${laenge === null ? '' : ' · ' + meter(laenge)}</title></path>`;
       }).join('') : '';
       const kal = projekt.entwurf?.plan?.kalibrierung;
       const referenz = !installation && kal ? `<path class="ta-massstab" d="M${kal.von.join(' ')}L${kal.nach.join(' ')}"/>
@@ -2532,12 +2593,13 @@ const Temperaturalarm = (() => {
           aktion('leiter-filter', art, art, `aria-pressed="${leiterFilter === art}" title="${werkstatt.leiter[art]}"`)).join('')}
       </div>` : '';
       return `${filter}<div class="ta-tabelle"><table><caption>Adern und Klemmen</caption>
-        <thead><tr><th scope="col">Ader</th><th scope="col">Von</th><th scope="col">Nach</th><th scope="col">Leiter</th><th scope="col">Strom</th></tr></thead>
+        <thead><tr><th scope="col">Ader</th><th scope="col">Von</th><th scope="col">Nach</th><th scope="col">Leiter</th><th scope="col">Kabel</th><th scope="col">Strom</th></tr></thead>
         <tbody>${sichtbar.map(a => `<tr data-ader="${a.id}" class="${a.id === markiert || passtZuGeraet(a) ? 'markiert' : ''}">
           <th scope="row">${aktion('ader', a.id.slice(1), a.id, `aria-label="Ader ${a.id.slice(1)}"`)}</th>
           <td>${aktion('pin', esc(modell.pinNamen(a.von)), a.von)}</td>
           <td>${a.nach ? aktion('pin', esc(modell.pinNamen(a.nach)), a.nach) : '<span class="ta-offen">Offen</span>'}</td>
           <td>${leiterMarke(leiterVon(a))}${a.farbe ? farbpunkt(a.farbe) + esc(a.farbe) : ''}</td>
+          <td>${projekt.kabel.flatMap((k, i) => kabelAdern(k).some(w => w.id === a.id) ? [esc(kabelName(k, i))] : []).join(', ') || '–'}</td>
           <td>${wert(stroeme.get(a.id), 'A')}</td></tr>`).join('')}</tbody></table></div>`;
     }
 
@@ -2718,6 +2780,16 @@ const Temperaturalarm = (() => {
       ziel.focus({ preventScroll: true });
     }
 
+    // Kabel einer Ader: Auswahl aller Kabelwege des Projekts plus "Kein Kabel".
+    function kabelWahlFeld(a: Ader): string {
+      if (!projekt.kabel.length) return '<p><small>Lege im Installationsplan einen Kabelweg an, um die Ader zuzuordnen.</small></p>';
+      const aktuell = projekt.kabel.findIndex(k => kabelAdern(k).some(w => w.id === a.id));
+      return `<label class="ta-kabelwahl"><span>Kabel</span> <select data-kabel-ader="${a.id}" aria-label="Kabel">
+        <option value="">Kein Kabel</option>
+        ${projekt.kabel.map((k, i) => `<option value="${i}"${i === aktuell ? ' selected' : ''}>${esc(kabelName(k, i))} · ${esc(k.von)} → ${esc(k.nach)}</option>`).join('')}
+      </select></label>`;
+    }
+
     function inspektor() {
       const a = gespeicherteAder();
       const t = teilGewahlt();
@@ -2769,6 +2841,7 @@ const Temperaturalarm = (() => {
           ${offen && a.nach && offen !== a.nach ? `<p class="ta-fehlerziel">Vorlage: ${esc(modell.pinNamen(offen))}</p>` : ''}
           ${lernfehler ? '' : a.nach ? aktion('abziehen', 'Ader abziehen') : aktion('anschliessen', 'Lose Ader anschliessen')}
           ${bearbeitbar() ? aktion('ader-kennzeichen', 'Aderkennzeichen ändern', a.id) : ''}
+          ${bearbeitbar() && (ansicht === 'stromlauf' || ansicht === 'verdrahtung') ? kabelWahlFeld(a) : ''}
           ${a.nach && bearbeitbar() ? aktion('strommesser', 'Amperemeter in Ader einsetzen') : ''}
           ${projekt.entwurf && !lernfehler ? aktion('ader-loeschen', 'Ader entfernen') : ''}`
         : auswahl ? `<p><b>${auswahl}</b> · ${esc(modell.geraete[auswahl] ?? auswahl)}</p>`
@@ -2805,7 +2878,9 @@ const Temperaturalarm = (() => {
               + aktion('kontakt-zeigen', 'Offenen Kontakt zeigen',
                 messPaar(fehlersuche.kontakt.von, fehlersuche.kontakt.nach)) : ''}</div>` : ''}
         ${ansicht === 'installation' && projekt.kabel.length ? `<h2>Kabelwege</h2><ul class="ta-kabelliste">
-          ${projekt.kabel.map((k, i) => `<li>${k.von} → ${k.nach} · ${meter(werkstatt.kabellaenge(projekt, k))}${k.typ ? ' · ' + esc(k.typ) : ''}
+          ${projekt.kabel.map((k, i) => `<li class="${kabelWahl === i ? 'markiert' : ''}"><b>${esc(kabelName(k, i))}</b> · ${k.von} → ${k.nach} · ${meter(werkstatt.kabellaenge(projekt, k))}${k.typ ? ' · ' + esc(k.typ) : ''}
+            <small>Adern: ${kabelAdern(k).map(w => esc(aderName(w))).join('; ') || 'keine zugeordnet'}</small>
+            ${aktion('kabel-name', 'Kabel benennen', String(i), `aria-label="Kabel benennen: ${esc(kabelName(k, i))}"`)}
             ${aktion('kabel-adern', 'Adern zuordnen', String(i), `aria-label="Adern dem Kabelweg ${k.von} bis ${k.nach} zuordnen"`)}
             ${aktion('kabel-typ', 'Kabeltyp', String(i), `aria-label="Kabeltyp von ${k.von} bis ${k.nach}"`)}${aktion('kabel-loeschen', 'Entfernen', String(i), `aria-label="Kabelweg ${k.von} bis ${k.nach} entfernen"`)}</li>`).join('')}</ul>` : ''}
         ${(!lernfehler && diagnose.length) || !ergebnis.ok || ergebnis.konvergiert === false
@@ -3589,6 +3664,22 @@ const Temperaturalarm = (() => {
         case 'kabel-loeschen':
           setzen({ ...projekt, kabel: projekt.kabel.filter((_k, i) => i !== Number(id)) });
           break;
+        case 'kabel-waehlen': {
+          const index = Number(id);
+          kabelWahl = kabelWahl === index ? null : index;
+          break;
+        }
+        case 'kabel-name': {
+          const index = Number(id), kabel = projekt.kabel[index];
+          if (!kabel || !bearbeitbar()) return;
+          dialog('Kabel benennen', `<label>Bezeichnung <input name="name" maxlength="40" placeholder="z. B. W1"
+            value="${esc(kabel.name ?? '')}"></label>`, 'Name speichern', daten => {
+            const name = String(daten.get('name') ?? '').trim();
+            const { name: _vorher, ...weg } = kabel;
+            setzen({ ...projekt, kabel: projekt.kabel.map((k, i) => i === index ? { ...weg, ...(name ? { name } : {}) } : k) });
+          });
+          return;
+        }
         case 'warm': temperatur = 65; break;
         case 'kalt': temperatur = 20; break;
         case 'bedienen': bedienen(id); return;
@@ -3718,6 +3809,12 @@ const Temperaturalarm = (() => {
       const y = e.detail ? (e.clientY - r.top) / r.height : .5;
       zeichenflaeche.scrollTo(x * zeichenflaeche.scrollWidth - zeichenflaeche.clientWidth / 2,
         y * zeichenflaeche.scrollHeight - zeichenflaeche.clientHeight / 2);
+    });
+    wurzel.addEventListener('change', e => {
+      const feld = e.target;
+      if (!(feld instanceof HTMLSelectElement) || !feld.dataset.kabelAder) return;
+      kabelFuerAderSetzen(feld.dataset.kabelAder, feld.value === '' ? null : Number(feld.value));
+      aktualisieren();
     });
     wurzel.querySelector<HTMLSelectElement>('[data-feld="vergleich"]')!.addEventListener('change', e => {
       const sicht = (e.target as HTMLSelectElement).value;

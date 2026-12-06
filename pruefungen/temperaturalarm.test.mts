@@ -513,3 +513,19 @@ test('Minuterie BE: zweiter Taster setzt den Nachlauf erneut auf die eingestellt
   weiter(1);
   assert.equal(stand.ergebnis.werte.M1.fliesst, false);
 });
+
+test('Kabelweg: Name und Adernzuordnung sind optional, überstehen Export und Import und werden geprüft', () => {
+  const alt = m.fabrik('kabel-alt', 'fertig');
+  alt.kabel = [{ von: 'S1', nach: 'P1', punkte: [[110, 200], [260, 200]] }];
+  assert.equal(m.istProjekt(alt), true);
+  assert.equal(m.importieren(m.exportieren(alt), 'kabel-alt-import').kabel[0].name, undefined);
+  const benannt = structuredClone(alt);
+  benannt.kabel[0] = { ...benannt.kabel[0], name: 'W7', adern: ['a1', 'a2'] };
+  assert.equal(m.istProjekt(benannt), true);
+  const wieder = m.importieren(m.exportieren(benannt), 'kabel-import');
+  assert.equal(wieder.kabel[0].name, 'W7');
+  assert.deepEqual([...wieder.kabel[0].adern], ['a1', 'a2']);
+  assert.equal(m.istProjekt({ ...benannt, kabel: [{ ...benannt.kabel[0], name: 'x'.repeat(41) }] }), false);
+  assert.equal(m.istProjekt({ ...benannt, kabel: [{ ...benannt.kabel[0], name: 7 }] }), false);
+  assert.equal(m.importieren(m.exportieren({ ...benannt, kabel: [{ ...benannt.kabel[0], name: 'x'.repeat(41) }] }), 'zu-lang'), null);
+});

@@ -470,6 +470,10 @@
 .ta-aderetiketten rect { fill: var(--bg); stroke: var(--ta-leiter, var(--ta-line)); stroke-width: 1.5; }
 .ta-aderetiketten path { fill: none; stroke: var(--ta-leiter, var(--ta-line)); stroke-width: 1.2; }
 .ta-aderetiketten text { fill: var(--text); font-size: 12px; font-weight: 700; }
+.ta-kabeletikett rect { fill: var(--bg); stroke: var(--ta-blue); stroke-width: 1.5; }
+.ta-kabeletikett path { fill: none; stroke: var(--ta-blue); stroke-width: 1.2; }
+.ta-kabeletikett text { fill: var(--ta-blue); font-size: 12px; font-weight: 700; }
+.ta-kabeltreffer { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; }
 .ta-leitermarke {
   display: inline-block;
   min-width: 28px;
@@ -492,6 +496,10 @@
 .ta-offen { color: var(--text); border-bottom: 2px dotted var(--ta-ende); }
 .ta-kabelliste { list-style: none; padding: 0; margin: 0; }
 .ta-kabelliste li { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 5px; }
+.ta-kabelliste li.markiert { outline: 2px solid var(--ta-blue); outline-offset: 2px; border-radius: 6px; }
+.ta-kabelliste li small { flex-basis: 100%; }
+.ta-kabelwahl { display: grid; gap: 4px; }
+.ta-kabelwahl select { min-height: 44px; }
 .ta-kabel-aderwahl { display: grid; gap: 6px; max-height: 44dvh; overflow: auto; }
 .ta-meldung { color: var(--ta-dim); }
 .ta-meldung:empty { margin: 0; }
@@ -576,7 +584,7 @@
 .ta-plan[data-drag="true"] :is(.ta-symbol,.ta-gehaeuse,.ta-ort,.ta-knick) { cursor: grab; touch-action: none; }
 .ta-plan[data-drag="true"] :is(.ta-symbol,.ta-gehaeuse,.ta-ort,.ta-knick):active { cursor: grabbing; }
 .ta-knick rect { fill: var(--bg); stroke: var(--ta-blue); stroke-width: 2; }
-.ta-verbindungspunkt { fill: var(--ta-dim); }
+.ta-verbindungspunkt { fill: var(--text); pointer-events: none; }
 .ta-ausrichtung, .ta-kreuzung { pointer-events: none; }
 .ta-ausrichtung path { fill: none; stroke: var(--ta-blue); stroke-width: 1; stroke-dasharray: 3 4; }
 .ta-kreuzungsabstand { fill: none; stroke: var(--bg); stroke-width: 7; }
@@ -650,3 +658,25 @@
 .ta-zeitdiagramm text { fill: var(--text); font-size: 12px; }
 .ta-startbild svg { width: 100%; height: auto; }
 .ta-startbild .ta-fluss, .ta-startbild .ta-aderauswahl { display: none; }
+
+/* Druck (Schwarzweiss): Adern und Verbindungspunkte schwarz, der Abstand einer Kreuzung weiss.
+   Die Aderfarben entfallen; der Graustufen-Filter macht auch farbige Hinweise im Plan grau. */
+@media print {
+  .ta-plan { filter: grayscale(1); background: #fff; }
+  .ta-plan .ta-raster, .ta-plan .ta-fluss, .ta-plan .ta-fluss-kontur, .ta-plan .ta-aderauswahl,
+  .ta-plan .ta-ausrichtung, .ta-plan .ta-drahtvorschau, .ta-plan .ta-knick, .ta-plan .ta-potentialsaum { display: none; }
+  .ta-plan text { fill: #000; }
+  .ta-plan .ta-klemme { fill: #fff; stroke: #000; }
+  .ta-plan .ta-symbol path, .ta-plan .ta-symbol > circle, .ta-plan .ta-koerper { stroke: #000; }
+  .ta-kreuzungsabstand { stroke: #fff; }
+  .ta-aderlinie, .ta-kabel { stroke: #000; }
+  /* Zustandsfarben (Strom, Fehler, Kreuzung unter Strom) entfallen im Druck; die Schrift bleibt schwarz. */
+  .ta-plan .ta-ader .ta-aderlinie, .ta-plan .ta-ader.aktiv .ta-aderlinie, .ta-plan .ta-ader.fehler .ta-aderlinie,
+  .ta-plan .ta-kreuzung .ta-aderlinie, .ta-plan .ta-kreuzung.aktiv .ta-aderlinie {
+    stroke: #000; stroke-width: 1.65; }
+  .ta-isolation { display: none; }
+  .ta-verbindungspunkt, .ta-loses-ende { fill: #000; }
+  .ta-aderetiketten rect, .ta-kabeletikett rect { fill: #fff; stroke: #000; }
+  .ta-aderetiketten path, .ta-kabeletikett path { stroke: #000; }
+  .ta-aderetiketten text, .ta-kabeletikett text { fill: #000; }
+}
