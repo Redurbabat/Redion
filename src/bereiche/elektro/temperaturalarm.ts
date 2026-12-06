@@ -682,32 +682,63 @@ const Temperaturalarm = (() => {
       kontakt();
     }
 
-    const einstellungen: Record<string, { name: string; min: number; max: number; schritt: string }> = {
-      In: { name: 'Auslöseschwelle in Ampere', min: 0.01, max: 1000, schritt: 'any' },
-      Idn: { name: 'Fehlerstromschwelle in Ampere', min: 0.001, max: 1, schritt: 'any' },
-      U: { name: 'Spannung in Volt', min: 1, max: 1000, schritt: 'any' },
-      Un: { name: 'Nennspannung in Volt', min: 1, max: 1000, schritt: 'any' },
-      ue: { name: 'Übersetzung Primärspannung / Sekundärspannung', min: 0.001, max: 1000, schritt: 'any' },
-      T: { name: 'Schaltschwelle in °C', min: 0, max: 100, schritt: 'any' },
-      R: { name: 'Modellwiderstand in Ohm', min: 0.1, max: 10000000, schritt: 'any' },
-      dauer: { name: 'Verzögerung in Sekunden', min: 1, max: 3600, schritt: '1' }
+    const einstellungen: Record<string, { name: string; min: number; max: number; schritt: string; hinweis: string; optional?: true }> = {
+      In: { name: 'Auslöseschwelle in Ampere', min: 0.01, max: 1000, schritt: 'any',
+        hinweis: 'Ab diesem Strom spricht die Schutzeinrichtung an: die Sicherung sofort, der Motorschutz nach der Verzögerung.' },
+      Idn: { name: 'Fehlerstromschwelle in Ampere', min: 0.001, max: 1, schritt: 'any',
+        hinweis: 'Ab diesem Fehlerstrom schaltet der FI/RCD ab.' },
+      U: { name: 'Spannung in Volt', min: 1, max: 1000, schritt: 'any',
+        hinweis: 'Spannung, mit der die Quelle das Netz speist.' },
+      Un: { name: 'Nennspannung in Volt', min: 1, max: 1000, schritt: 'any',
+        hinweis: 'Eine Spule zieht erst an, wenn mehr als ein Viertel dieser Spannung anliegt. Bei Lampen und Motoren ist sie die Nennspannung für P.' },
+      ue: { name: 'Übersetzung Primärspannung / Sekundärspannung', min: 0.001, max: 1000, schritt: 'any',
+        hinweis: 'Primärspannung geteilt durch Sekundärspannung.' },
+      T: { name: 'Schaltschwelle in °C', min: 0, max: 100, schritt: 'any',
+        hinweis: 'Der Temperaturkontakt schliesst, sobald die Temperatur diesen Wert erreicht.' },
+      R: { name: 'Modellwiderstand in Ohm', min: 0.1, max: 10000000, schritt: 'any',
+        hinweis: 'Mit diesem Widerstand rechnet die Simulation. Eine Leistung P hat Vorrang.' },
+      dauer: { name: 'Verzögerung in Sekunden', min: 1, max: 3600, schritt: '1',
+        hinweis: 'Zeit des Zeitrelais, Nachlauf des Treppenautomaten oder Auslösezeit des Motorschutzes.' },
+      P: { name: 'Leistung in Watt', min: 0.1, max: 100000, schritt: 'any', optional: true,
+        hinweis: 'Die Simulation rechnet R = Un² / P. Ohne Eingabe bleibt der Standardwert.' }
     };
+    const einheiten: Record<string, string> = { In: 'A', Idn: 'A', U: 'V', Un: 'V', ue: '', T: '°C', R: 'Ω', dauer: 's', P: 'W' };
+    /** Die Werte eines Bauteils wie in der Werkstatt gerechnet, mit Einheit. */
+    const teilWerte = (t: (typeof modell.teile)[number]): Record<string, number> => {
+      const art = werkstatt.benutzbar(t);
+      const katalog: { name: string; werte?: Record<string, number> } | undefined = art ? werkstatt.katalog[art] : undefined;
+      return { ...katalog?.werte, ...t.werte };
+    };
+    const werteAnzeige = (werte: Record<string, number>): string => Object.entries(werte)
+      .filter(([key]) => Object.hasOwn(einheiten, key))
+      .map(([key, v]) => key + ' ' + String(v).replace('.', ',') + (einheiten[key] ? ' ' + einheiten[key] : ''))
+      .join(' · ');
     function teilDialog() {
       const e = projekt.entwurf;
       const t = teilGewahlt();
       if (!bearbeitbar() || !e || !t) return;
       const art = werkstatt.benutzbar(t);
-      const katalog: { name: string; werte?: Record<string, number> } | undefined = art ? werkstatt.katalog[art] : undefined;
-      const werte = { ...katalog?.werte, ...t.werte };
-      const felder = Object.entries(werte).filter(([key]) => Object.hasOwn(einstellungen, key));
+      const werte = teilWerte(t);
+      // Die Leistung gibt es nur bei Lampe und Motor. Sie darf leer bleiben.
+      const schluessel = Object.keys(werte).filter(key => Object.hasOwn(einstellungen, key));
+      if ((art === 'lampe' || art === 'motor') && !schluessel.includes('P')) schluessel.push('P');
       dialog(t.id + ' bearbeiten', `<label>Beschriftung <input name="name" required maxlength="45" value="${esc(e.namen[t.bmk] ?? t.bmk)}"></label>
-        ${felder.map(([schluessel, wert]) => {
-          const f = einstellungen[schluessel]!;
-          return `<label>${f.name} <input required type="number" name="${schluessel}" min="${f.min}" max="${f.max}" step="${f.schritt}" value="${wert}"></label>`;
+        ${schluessel.map(key => {
+          const f = einstellungen[key]!;
+          const wert = werte[key];
+          return `<label>${f.name} <input${f.optional ? '' : ' required'} type="number" name="${key}" min="${f.min}" max="${f.max}" step="${f.schritt}" value="${wert ?? ''}" aria-describedby="hinweis-${key}"></label>
+        <small id="hinweis-${key}" class="ta-hinweis">${f.hinweis}</small>`;
         }).join('')}`, 'Bauteil speichern', daten => {
         const name = String(daten.get('name') ?? '').trim();
         if (!name) return 'Gib eine Beschriftung ein.';
-        const naechste = { ...werte, ...Object.fromEntries(felder.map(([key]) => [key, Number(daten.get(key))])) };
+        const naechste: Record<string, number> = { ...werte };
+        for (const key of schluessel) {
+          const roh = String(daten.get(key) ?? '').trim();
+          if (roh === '' && einstellungen[key]!.optional) { delete naechste[key]; continue; }
+          const zahl = Number(roh);
+          if (!Number.isFinite(zahl)) return 'Gib für ' + einstellungen[key]!.name + ' eine Zahl ein.';
+          naechste[key] = zahl;
+        }
         schreiben({ ...e, namen: { ...e.namen, [t.bmk]: name },
           teile: e.teile.map(k => k.id === t.id ? { ...k, werte: naechste } : k) });
         return undefined;
@@ -1612,7 +1643,7 @@ const Temperaturalarm = (() => {
       const eingaben = (prefix: string, stand?: Pick<typeof faelle[number], 'temperatur' | 'sekunden' | 'stellungen'>) => `
         ${modell.bedienung.length ? `<fieldset><legend>Bedienung bei der Prüfung</legend>${modell.bedienung.map(b =>
           `<label class="ta-check"><input type="checkbox" name="${prefix}stell-${b.id}" ${stand?.stellungen[b.id] ? 'checked' : ''}>
-          ${esc(b.name)} · ${b.art === 'taster' ? 'gedrückt' : b.art === 'wahl' ? 'Stellung 2' : 'ein'}</label>`).join('')}</fieldset>` : ''}
+          ${esc(b.name)} · ${b.art === 'taster' ? 'gedrückt' : b.stufen ? 'Stellung 1' : b.art === 'wahl' ? 'Stellung 2' : 'ein'}</label>`).join('')}</fieldset>` : ''}
         ${modell.temperatur ? `<label>Prüftemperatur in °C <input name="${prefix}grad" type="number" min="0" max="100" required value="${stand?.temperatur ?? temperatur}"></label>` : ''}
         <label>Simulierte Prüfzeit in Sekunden <input name="${prefix}zeit" type="number" min="0" max="3600" required value="${stand?.sekunden ?? 0}"></label>`;
       const aufgabenSchritt = (schritt: number, stand?: Pick<typeof faelle[number], 'temperatur' | 'sekunden' | 'stellungen'>) => `
@@ -1859,7 +1890,7 @@ const Temperaturalarm = (() => {
         }
         stellungen = Object.fromEntries(Object.entries(stellungen).filter(([id]) => bedienbar.has(id)));
         const spulen = new Set(modell.teile.filter(t => t.zeichen.startsWith('spule')).map(t => t.bmk));
-        uhren = Object.fromEntries(Object.entries(uhren).filter(([id]) => spulen.has(id)));
+        uhren = Object.fromEntries(Object.entries(uhren).filter(([id]) => spulen.has(id) || id.startsWith('schutz:')));
         if (auswahl && !modell.istGeraet(auswahl)) auswahl = teilAuswahl = null;
         if (teilAuswahl && !modell.teile.some(t => t.id === teilAuswahl)) teilAuswahl = null;
       }
@@ -1976,7 +2007,7 @@ const Temperaturalarm = (() => {
     function bedienen(id: string) {
       const bedienung = modell.bedienung.find(b => b.id === id);
       if (!bedienung || (bedienung.art === 'taster' && tastTimer.has(id))) return;
-      stellungen[id] = stellungen[id] ? 0 : 1;
+      stellungen[id] = bedienung.stufen ? ((stellungen[id] ?? 0) + 1) % bedienung.stufen : stellungen[id] ? 0 : 1;
       schalterKlang(bedienung.art, !!stellungen[id]);
       aktualisieren();
       if (bedienung.art !== 'taster') return;
@@ -2451,6 +2482,7 @@ const Temperaturalarm = (() => {
       else if (t.zeichen === 'klingel') bild = '<path d="M0 -30V-15 M0 15V30 M-18 0a18 15 0 0 0 36 0H-18Z M-8 8q4-6 8 0t8 0 M0 -15V0"/>';
       else if (t.zeichen === 'transformator') bild = '<path d="M-15 -35V-20 M-15 20V35 M15 -35V-20 M15 20V35 M-5 -20v40 M5 -20v40 M-15 -20q-17 7 0 14q-17 7 0 14q-17 6 0 12 M15 -20q17 7 0 14q17 7 0 14q17 6 0 12"/>';
       else if (t.zeichen === 'ch-schema3') bild = `<path d="M-20 -30V-10 M20 -30V-10 M0 30V13 L${st ? 20 : -20} -10"/>`;
+      else if (t.zeichen === 'wahlschalter') bild = `<path d="M-20 -30V-12 M20 -30V-12 M0 30V13 L${st === 1 ? -20 : st === 2 ? 20 : 0} -12"/>`;
       else if (t.zeichen.startsWith('spule')) bild = '<path d="M0 -30V-11 M0 11V30 M-21 -11H21V11H-21Z"/>';
       else {
         const geschlossen = t.zeichen === 'schuetz-oeffner' ? st === 0 : st === 1;
@@ -2458,6 +2490,7 @@ const Temperaturalarm = (() => {
         if (t.zeichen === 'schuetz-oeffner') bild += '<path d="M-7 -12H7"/>';
         if (t.zeichen === 'temperaturfuehler') bild += '<path d="M-48 -9H-26V9H-48Z M-26 0H-10" stroke-dasharray="4 2"/><text x="-37" y="4" text-anchor="middle">ϑ</text>';
         if (t.zeichen.startsWith('taster')) bild += '<path d="M-28 0H-12 M-29 -7V7" stroke-dasharray="4 2"/>';
+        if (t.katalog === 'motorschutz') bild += '<text x="23" y="4">t</text>';
       }
       if (t.eigen) {
         const typ = t.eigen.form ?? 'kasten';
@@ -2503,19 +2536,29 @@ const Temperaturalarm = (() => {
 
     function frontBedienung(b: Bedienung, x: number, y: number) {
       const an = !!stellungen[b.id];
-      // Stellung als Wort für Taster und Schalter, als Ziffer für den Wechsler; die Zahl steht im data-stellung.
-      const stellung = b.art === 'taster' ? (an ? 'gedrückt' : 'losgelassen') : b.art === 'schalter' ? (an ? 'I' : '0') : (an ? '2' : '1');
+      const stufe = stellungen[b.id] ?? 0;
+      // Stellung als Wort für Taster und Schalter, als Ziffer für den Wechsler; der Wahlschalter mit drei Stellungen zeigt 0, 1 oder 2.
+      const stellung = b.art === 'taster' ? (an ? 'gedrückt' : 'losgelassen') : b.art === 'schalter' ? (an ? 'I' : '0')
+        : b.stufen ? String(stufe) : (an ? '2' : '1');
       const zustand = b.art === 'taster' ? stellung : `Stellung ${stellung}`;
+      const marke = (wert: string, x: number, y: number, anker = '') =>
+        `<text class="ta-front-markierung${stellung === wert ? ' ta-aktiv' : ''}" x="${x}" y="${y}"${anker ? ` text-anchor="${anker}"` : ''}>${wert}</text>`;
+      // Der Wahlschalter mit drei Stellungen: 0 zeigt nach unten, 1 nach links, 2 nach rechts.
+      const wahl = b.stufen
+        ? `<circle class="ta-front-wahler" cx="20" cy="15" r="14"/>
+          <path d="${['M20 15L20 28', 'M20 15L8 8', 'M20 15L32 8'][stufe] ?? 'M20 15L20 28'}"/>
+          ${marke('0', 20, 8, 'middle')}${marke('1', 3, 9, 'end')}${marke('2', 37, 9)}`
+        : `<circle class="ta-front-wahler" cx="20" cy="15" r="14"/>
+            <path d="M20 15L${an ? 27 : 13} 8"/>${marke('1', 3, 9, 'end')}${marke('2', 37, 9)}`;
       const bild = b.art === 'schalter'
         ? `<rect class="ta-front-schalter" x="4" y="2" width="47" height="26" rx="7"/>
           <rect class="ta-front-wippe" x="${an ? 27 : 7}" y="5" width="21" height="20" rx="4"/>
           <text class="ta-front-markierung${an ? '' : ' ta-aktiv'}" x="17.5" y="19" text-anchor="middle">0</text>
           <text class="ta-front-markierung${an ? ' ta-aktiv' : ''}" x="37.5" y="19" text-anchor="middle">I</text>`
         : b.art === 'wahl'
-          ? `<circle class="ta-front-wahler" cx="20" cy="15" r="14"/>
-            <path d="M20 15L${an ? 27 : 13} 8"/><text class="ta-front-markierung${an ? '' : ' ta-aktiv'}" x="3" y="9" text-anchor="end">1</text><text class="ta-front-markierung${an ? ' ta-aktiv' : ''}" x="37" y="9">2</text>`
+          ? wahl
           : `<g class="ta-front-stoessel" transform="translate(0 ${an ? 3 : 0})"><circle class="ta-front-taster" cx="20" cy="15" r="14"/><circle class="ta-front-taster-rand" cx="20" cy="15" r="9"/></g>`;
-      const name = b.name + ' bedienen';
+      const name = b.name + ' bedienen' + (b.stufen ? ', Stellung ' + stufe : '');
       return `<g class="ta-frontbedienung ta-stellung-${b.art}" transform="translate(${x} ${y})" data-stellung="${stellung}" ${attrs('bedienen', b.id, name, an)}>
         <title>${esc(b.id + ' · ' + zustand)}</title>
         <rect class="ta-fronttreffer" x="-5" y="-8" width="62" height="46" rx="7"/>
@@ -3033,7 +3076,10 @@ const Temperaturalarm = (() => {
           : t?.katalog === 'sicherung' || t?.katalog === 'leitungsschutz' ? 'Vereinfachte Sofortauslösung bei Überschreiten der eingestellten Stromschwelle.'
         : t?.katalog === 'motor' ? 'Motor als Wirkwiderstand. Drehzahl und Anlaufstrom werden nicht berechnet.'
         : t?.katalog === 'treppenautomat' ? '24-V-Modell mit getrenntem Ausgangskontakt. Die Nachlaufzeit beginnt beim Loslassen.'
-        : t?.katalog === 'stromstoss' ? 'Jeder neue Tastimpuls wechselt den Kontaktzustand.' : '';
+        : t?.katalog === 'stromstoss' ? 'Jeder neue Tastimpuls wechselt den Kontaktzustand.'
+        : t?.katalog === 'motorschutz' ? 'Thermisch verzögert: löst erst aus, wenn der Strom länger als die Verzögerung über In liegt.'
+        : t?.katalog === 'wahlschalter' ? 'Drei Stellungen: in Stellung 1 verbindet C mit 1, in Stellung 2 mit 2, in 0 mit nichts.'
+        : t?.katalog === 'endschalter' ? 'Positionsschalter: bleibt in seiner Stellung stehen, bis man ihn von Hand umlegt.' : '';
       const klemmeInfo = !a && !messen && t?.katalog === 'reihenklemme' ? klemmeInspektor(t) : '';
       return `
         ${aktion('zum-plan', symbol('arrowL', 16) + 'Zum Plan', '', 'class="ta-sprung"')}
@@ -3068,6 +3114,7 @@ const Temperaturalarm = (() => {
             esc(modell.pinNamen(k.von) + ' ↔ ' + modell.pinNamen(k.nach) + (k.zu ? ' · geschlossen' : ' · offen')),
             modell.pinTeile.get(k.von)!.id)).join('')}</div>` : ''}
         ${bemerkung ? `<small>${bemerkung}</small>` : ''}
+        ${t && !a && !messen && werteAnzeige(teilWerte(t)) ? `<p class="ta-geraetewerte">${esc(werteAnzeige(teilWerte(t)))}</p>` : ''}
         ${klemmeInfo}${teilAktionen}${abzweigAktion}
         ${fehlersuche && !messen && !a ? `<h2>Fehlersuche am Bauteil</h2>
           <p>${!versorgt ? 'Versorgung ist ausgeschaltet.' : fehlersuche.versorgt ? 'Strom fliesst durch das Bauteil.'

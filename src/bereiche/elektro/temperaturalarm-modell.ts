@@ -7,7 +7,7 @@ const TemperaturalarmModell = (() => {
   type Punkt = [number, number];
   type Geraet = string;
   type Aufgabe = 'zeit' | 'alarm' | 'besuch' | 'ruf';
-  type Bedienung = { id: string; name: string; art: 'taster' | 'schalter' | 'wahl' };
+  type Bedienung = { id: string; name: string; art: 'taster' | 'schalter' | 'wahl'; stufen?: number };
   type Signal = { id: string; name: string; art: 'relais' | 'lampe' | 'hupe' | 'summer' | 'glocke' | 'motor' };
   const leiter = {
     L: 'Aussenleiter', L1: 'Aussenleiter 1', L2: 'Aussenleiter 2', L3: 'Aussenleiter 3',
@@ -312,6 +312,9 @@ const TemperaturalarmModell = (() => {
     motorbrett: { name: 'Motorenklemmenbrett', zeichen: 'motor-klemmenbrett', nr: 'U1 V1 W1 W2 U2 V2 PE', praefix: 'M' },
     sicherung: { name: 'Sicherung', zeichen: 'sicherung', nr: '1 2', praefix: 'F', werte: { In: 10 } },
     leitungsschutz: { name: 'Leitungsschutzschalter', zeichen: 'leitungsschutzschalter', nr: '1 2', praefix: 'F', werte: { In: 10 } },
+    /* Thermisch verzögert: löst erst aus, wenn der Strom länger als `dauer`
+       Sekunden über In liegt. Das Symbol ist der Leitungsschutzschalter. */
+    motorschutz: { name: 'Motorschutzschalter', zeichen: 'leitungsschutzschalter', nr: '1 2', praefix: 'Q', werte: { In: 2.5, dauer: 5 } },
     fi: { name: 'FI/RCD', zeichen: 'fi-schutzschalter', nr: '1 3 N 2 4 N2', praefix: 'F', werte: { Idn: 0.03 } },
     widerstand: { name: 'Widerstand', zeichen: 'widerstand', nr: '1 2', praefix: 'R', werte: { R: 100 } },
     quelle: { name: 'Wechselspannungsquelle', zeichen: 'wechselspannung', nr: 'L N', praefix: 'G', werte: { U: 24 } },
@@ -319,6 +322,8 @@ const TemperaturalarmModell = (() => {
     taster: { name: 'Taster', zeichen: 'taster-schliesser', nr: '3 4', praefix: 'S' },
     schalter: { name: 'Schalter', zeichen: 'ausschalter', nr: '1 2', praefix: 'S' },
     wechsler: { name: 'Wechselschalter', zeichen: 'ch-schema3', nr: '3 1 2', praefix: 'S' },
+    wahlschalter: { name: 'Wahlschalter', zeichen: 'wahlschalter', nr: 'C 1 2', praefix: 'S' },
+    endschalter: { name: 'Endschalter (Positionsschalter)', zeichen: 'positionsschalter', nr: '13 14', praefix: 'B' },
     fuehler: { name: 'Temperaturkontakt', zeichen: 'temperaturfuehler', nr: '1 2', praefix: 'B', werte: { T: 50 } },
     relais: { name: 'Relais', zeichen: 'spule', nr: 'A1 A2', praefix: 'K', werte: { Un: 24 } },
     zeitrelais: { name: 'Zeitrelais', zeichen: 'spule-anzugsverzoegert', nr: 'A1 A2', praefix: 'K', werte: { Un: 24, dauer: 180 } },
@@ -945,8 +950,9 @@ const TemperaturalarmModell = (() => {
     for (const t of e.teile) {
       const name = e.namen[t.bmk] ?? t.bmk;
       if (t.zeichen === 'taster-schliesser') bedienung.push(aus(t.id, t.bmk + ' · ' + name));
-      if (t.zeichen === 'ausschalter') bedienung.push(aus(t.id, t.bmk + ' · ' + name, 'schalter'));
+      if (t.zeichen === 'ausschalter' || t.zeichen === 'positionsschalter') bedienung.push(aus(t.id, t.bmk + ' · ' + name, 'schalter'));
       if (t.zeichen === 'ch-schema3') bedienung.push(aus(t.id, t.bmk + ' · ' + name, 'wahl'));
+      if (t.zeichen === 'wahlschalter') bedienung.push({ ...aus(t.id, t.bmk + ' · ' + name, 'wahl'), stufen: 3 });
       if (t.zeichen.startsWith('spule')) signale.push(melder(t.bmk, t.bmk + ' · ' + name, 'relais'));
       if (t.zeichen === 'spule-anzugsverzoegert') zeitRelais[t.bmk] = t.werte?.dauer ?? 180;
       if (t.katalog === 'treppenautomat') zeitRelais[t.bmk] = t.werte?.dauer ?? 30;
@@ -1016,6 +1022,10 @@ const TemperaturalarmModell = (() => {
         const i = teil.klemmen.indexOf(nr!);
         dx = xWerte[i] ?? 0;
         dy = i < 3 ? -47 : 47;
+      }
+      if (teil.zeichen === 'wahlschalter') {
+        dx = nr === 'C' ? 0 : nr === '1' ? -20 : 20;
+        dy = nr === 'C' ? 30 : -30;
       }
       if (teil.katalog === 'fi') {
         const i = teil.klemmen.indexOf(nr!);
@@ -1099,11 +1109,15 @@ const TemperaturalarmModell = (() => {
       return { ergebnis, uhren: naechste };
     }
 
-    const schutzteile = teile.filter(t => t.katalog === 'fi' || t.katalog === 'sicherung' || t.katalog === 'leitungsschutz');
+    const schutzteile = teile.filter(t => t.katalog === 'fi' || t.katalog === 'sicherung' || t.katalog === 'leitungsschutz' || t.katalog === 'motorschutz');
+    /* Der Motorschutzschalter erwärmt sich. Seine Zeit steht in `uhren` unter
+       diesem Schlüssel und läuft nur, solange der Strom über In liegt. */
+    const erwaermungSchluessel = (id: string) => 'schutz:' + id;
     function takt(projekt: Projekt, temperatur: number, stellungen: Record<string, number>,
       spulen: Record<string, boolean>, uhren: Record<string, number>, delta = 0, versorgt = true, vorher: Schutzstand = {}) {
       const schutz: Schutzstand = Object.fromEntries(schutzteile.flatMap(t => vorher[t.id] ? [[t.id, vorher[t.id]!]] : []));
       const positionen = () => ({ ...stellungen, ...Object.fromEntries(Object.keys(schutz).map(id => [id, 1])) });
+      const erwaermung: Record<string, number> = {};
       let stand = zeitTakt(projekt, temperatur, positionen(), spulen, uhren, delta, versorgt);
       for (let i = 0; versorgt && stand.ergebnis.ok && stand.ergebnis.konvergiert !== false && i < schutzteile.length; i++) {
         let neu = false;
@@ -1114,6 +1128,16 @@ const TemperaturalarmModell = (() => {
           const fi = t.katalog === 'fi';
           const ampere = fi ? Math.hypot(werte.reduce((s, v) => s + v.Ire, 0), werte.reduce((s, v) => s + v.Iim, 0))
             : Math.max(...werte.map(v => v.Ibetrag));
+          if (t.katalog === 'motorschutz') {
+            const ueber = ampere > (t.werte?.In ?? 2.5);
+            const zeit = ueber ? (uhren[erwaermungSchluessel(t.id)] ?? 0) + delta : 0;
+            erwaermung[erwaermungSchluessel(t.id)] = zeit;
+            if (ueber && zeit >= (t.werte?.dauer ?? 5)) {
+              schutz[t.id] = { art: 'Überstrom', ampere };
+              neu = true;
+            }
+            continue;
+          }
           if (ampere > (fi ? t.werte?.Idn ?? 0.03 : t.werte?.In ?? 10)) {
             schutz[t.id] = { art: fi ? 'Fehlerstrom' : 'Überstrom', ampere };
             neu = true;
@@ -1122,7 +1146,7 @@ const TemperaturalarmModell = (() => {
         if (!neu) break;
         stand = zeitTakt(projekt, temperatur, positionen(), stand.ergebnis.spulen, stand.uhren, 0, versorgt);
       }
-      return { ...stand, schutz };
+      return { ...stand, uhren: { ...stand.uhren, ...erwaermung }, schutz };
     }
 
     function motorwerte(projekt: Projekt, e: Ergebnis, t: Teil) {
@@ -1437,7 +1461,7 @@ const TemperaturalarmModell = (() => {
       if (t.eigen !== undefined && (!istEigenesGeraet(t.eigen) || t.eigen.basis !== art)) return false;
       if (t.werte !== undefined && (!struktur(t.werte) || !Object.entries(t.werte).every(([eigenschaft, v]) =>
         typeof v === 'number' && Number.isFinite(v) &&
-        (eigenschaft === 'T' ? v >= 0 && v <= 100 : v > 0 && v <= 1e9)))) return false;
+        (eigenschaft === 'T' ? v >= 0 && v <= 100 : eigenschaft === 'P' ? v >= 0.1 && v <= 100000 : v > 0 && v <= 1e9)))) return false;
       return t.beschriftungen === undefined || (struktur(t.beschriftungen) &&
         Object.entries(t.beschriftungen).every(([nr, text]) => t.klemmen.includes(nr) && istText(text, 12)));
     })) return false;
