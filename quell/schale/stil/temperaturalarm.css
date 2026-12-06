@@ -801,3 +801,24 @@
 .ta-messtabelle th, .ta-messtabelle td { padding: 6px 8px; text-align: left; vertical-align: middle;
   border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
 .ta-messtabelle td button { min-height: var(--touch-min, 44px); min-width: var(--touch-min, 44px); }
+
+/* Übungsreihe und Lehrmittel-Abgleich (Etappe 7, Plan-Punkte 36 und 38). */
+.ta-uebungsreihe { margin: 0 0 12px; }
+.ta-uebungsreihe h3 { margin: 0 0 6px; font-size: 1rem; }
+.ta-uebungsreihe ol { margin: 0; padding-left: 1.4em; }
+.ta-uebungsreihe li { min-height: var(--touch-min, 44px); display: flex; align-items: center; }
+.ta-abgleich-zaehl { font-weight: 600; }
+.ta-abgleich-gruppe h3 { margin: 14px 0 4px; font-size: 1rem; }
+.ta-abgleich-gruppe ul { list-style: none; margin: 0; padding: 0; }
+.ta-abgleich-zeile { display: grid; grid-template-columns: 96px 1fr; gap: 4px 10px; padding: 8px 0; border-bottom: 1px solid var(--linie, rgba(0, 0, 0, .12)); }
+.ta-abgleich-zeichen { grid-row: span 3; width: 96px; height: 58px; }
+.ta-abgleich-text { display: grid; gap: 2px; }
+.ta-abgleich-text span { font-size: .9rem; opacity: .85; }
+.ta-abgleich-haken { display: flex; align-items: center; gap: 8px; min-height: var(--touch-min, 44px); }
+.ta-abgleich-haken input { width: 22px; height: 22px; }
+.ta-abgleich-notiz { display: grid; gap: 2px; font-size: .9rem; }
+.ta-abgleich-notiz textarea { font: inherit; width: 100%; max-width: 100%; box-sizing: border-box; }
+@media (max-width: 760px) {
+  .ta-abgleich-zeile { grid-template-columns: 1fr; }
+  .ta-abgleich-zeichen { grid-row: auto; }
+}
