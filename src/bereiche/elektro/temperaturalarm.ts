@@ -2662,6 +2662,18 @@ const Temperaturalarm = (() => {
       prueffallAnzeigen();
     }
 
+    function lernBeschriftungDialog(id: string) {
+      const e = projekt.entwurf;
+      if (!e?.lernkopie || e.diagnoseStand || !e.auftrag?.ohneBeschriftung?.includes(id)) return;
+      dialog(id + ' beschriften', `<label>Deine Beschriftung <input name="name" maxlength="45" value="${esc(e.lernBeschriftungen?.[id] ?? '')}"></label>
+        <small>Lasse das Feld leer, um deine Antwort zurückzusetzen.</small>`, 'Antwort speichern', daten => {
+        const neu = werkstatt.lernBeschriftungSetzen(projekt, id, String(daten.get('name') ?? ''));
+        if (!neu) return 'Diese Beschriftung kann nicht gespeichert werden.';
+        setzen(neu, 'Lernbeschriftung ' + id);
+        hinweis = 'Beschriftung gespeichert. Prüfe die Lösung, wenn du fertig bist.';
+      });
+    }
+
     function lernTeilEinsetzen(id: string, punkt: Punkt) {
       const e = projekt.entwurf;
       if (!e || !werkstatt.fehlendeBauteile(projekt).includes(id)) return;
@@ -2903,10 +2915,19 @@ const Temperaturalarm = (() => {
           ${'hinweisPin' in f && f.hinweisPin ? aktion('lern-hinweis', 'Klemme zeigen', f.hinweisPin) : ''}</li>`).join('')}</ul>` : '';
       if (e.lernkopie) {
         const fehlend = werkstatt.fehlendeBauteile(projekt);
+        const zuBeschriften = e.auftrag?.ohneBeschriftung ?? [];
+        const antworten = zuBeschriften.map(id => {
+          const antwort = e.lernBeschriftungen?.[id] ?? '';
+          const bewertung = pruefbericht?.beschriftungen.find(b => b.id === id);
+          return `<li><b>${esc(id)}</b> · ${esc(antwort || 'Noch keine Antwort')}
+            ${bewertung ? ' · ' + esc(bewertung.meldung) : ''}
+            ${aktion('lern-beschriftung', 'Beschriftung eingeben', id, `aria-label="${esc(id + ' beschriften')}"`)}</li>`;
+        }).join('');
         return `<div class="ta-reihe">${aktion('loesung-pruefen', 'Lösung prüfen')}
           ${lernvorschau ? aktion('lern-zurueck', 'Vorschau beenden') : ''}</div>
           ${fehlend.length ? `<h2>Bauteile einsetzen</h2><div class="ta-reihe">${fehlend.map(id =>
             aktion('lern-teil', esc(id + ' · ' + modell.geraete[id]), id, `aria-pressed="${lernBauteil === id}"`)).join('')}</div>` : ''}
+          ${zuBeschriften.length ? `<h2>Geräte beschriften · ${zuBeschriften.filter(id => !!e.lernBeschriftungen?.[id]).length}/${zuBeschriften.length}</h2><ul class="ta-kabelliste">${antworten}</ul>` : ''}
           ${bericht}`;
       }
       const a = e.auftrag;
@@ -5095,6 +5116,7 @@ const Temperaturalarm = (() => {
           perspektive('stromlauf');
           lernBauteil = lernBauteil === id ? null : id;
           break;
+        case 'lern-beschriftung': lernBeschriftungDialog(id); return;
         case 'lern-hinweis':
           if (!modell.istPin(id)) return;
           zeigeStelle([id], 'Kontrolliere ' + modell.pinNamen(id) + '.');
