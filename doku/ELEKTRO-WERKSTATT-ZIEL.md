@@ -32,7 +32,7 @@ Nach dem Update muss sich das Projekt wieder öffnen lassen.
 | 23 | Erkannten offenen Versorgungskontakt im Plan anspringen. Verdeckte Fehler in Übungen bleiben bei dieser Anzeige verborgen. |
 | 24 | Zeitmarker und gespeicherte Zustände betrachten. Zur Live-Zeit wechseln und dabei den Stromkreis unverändert lassen. |
 | 25 | FI/RCD und Leitungsschutz bestehen. Motorschutz und weitere Auslösefälle abbilden. |
-| 26 | Mechanische Schalterklänge bestehen. Taster, Wippe und Wahlschalter hörbar unterscheiden. |
+| 26 | Taster, Wippschalter und Wahlschalter verwenden getrennte Varianten des mechanischen Anschlags. Der Taster hat einen eigenen Klang beim Loslassen. |
 | 27 | Schütz- und Motorgeräusche bestehen. Anlauf, Betrieb und Auslauf im selben Versuch abnehmen. |
 | 28 | Motorbewegung und Schalterstellung bestehen. Mechanik und reduzierte Bewegung weiter prüfen. |
 | 29 | Geräteeigenschaften bestehen. Nennwerte und Lastwirkungen an Beispielen überprüfen. |
@@ -42,7 +42,7 @@ Nach dem Update muss sich das Projekt wieder öffnen lassen.
 | 33 | Messprotokoll besteht. Schaltzustand zum Zeitpunkt der Messung dokumentieren. |
 | 34 | Unterbrochene Ader als verdeckter Übungsfehler besteht. Weitere Fehlertypen ergänzen. |
 | 35 | Hinweise auf Adern und Kontakte bestehen. Zuordnung der übrigen Prüfergebnisse zum konkreten Bauteil ergänzen. |
-| 36 | Lehrmittel-Kapitel zum Schemazeichnen, zu Anschlüssen und Schaltgeräten ermittelt. Bauteilweisen Abgleich dokumentieren. |
+| 36 | Ersten Abgleich mit dem Schweizer Lehrmittel dokumentiert. Weitere Varianten und vollständige Übungspläne prüfen. |
 | 37 | Eigene Übung und Startplanvorschau bestehen. Aufgaben mit fehlenden Geräten und Beschriftung abnehmen. |
 | 38 | Vorlagen für Alarm, Licht, Schütz, Minuterie und Drehstrom bestehen. Einstieg und Reihenfolge aufbauen. |
 | 39 | Funktionsprüffälle bestehen. Alternative korrekte Leitungsverläufe und ergänzende Prüfungen mit eigenen Plänen abnehmen. |
@@ -61,3 +61,12 @@ Nach dem Update muss sich das Projekt wieder öffnen lassen.
 Erst nach nachgewiesener Bedienung auf der jeweiligen Plattform gilt der
 zugehörige Teil als abgenommen. Das bereitgestellte Lehrmittel bleibt im
 privaten Arbeitsbereich.
+
+## Erster Abgleich mit dem Schweizer Lehrmittel
+
+| Abschnitt | In Redion geprüft oder noch offen |
+|---|---|
+| 2.2 · Anschlussbezeichnungen | Spulen verwenden A1/A2. Die Katalogkontakte 13/14 und 21/22 stehen für einen Schliesser und einen Öffner. Weitere Hilfskontaktvarianten, Zeitkontakte und mehrpolige Geräte müssen einzeln abgeglichen werden. |
+| 3.1 · Schemaarten | Der Plan nutzt ein Stromlaufschema als eigene Ansicht. Strompfadnummern und Kontakttabellen sind bei grossen Steuerungen noch abzunehmen. |
+| 7.1–7.2 · Minuterie | Der Treppenhausautomat und das Beispiel Motor mit Minuterie zeigen die Nachlaufzeit. Die Vierleiterschaltung aus dem Lehrmittel braucht eine eigene Vorlage. |
+| 15.1–15.2 · Motorenanlagen | Stern und Dreieck sind als getrennte Übungsbeispiele am Motorenklemmenbrett vorhanden. Der Motorschutz braucht einen eigenen Übungsfall mit Auslösung und Rückstellung. |

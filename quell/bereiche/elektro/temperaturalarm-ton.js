@@ -166,6 +166,13 @@ const TemperaturalarmTon = (() => {
             'VVVVVVVVVVU=',
     };
     const kanaele = { taster: 'Schalter und Taster', relais: 'Relais', summer: 'Summer', motor: 'Motor', hupe: 'Horn', glocke: 'Glocke' };
+    const impulse = {
+        taster: { aufnahme: 'taster', ein: 1.04, aus: .87, tiefpass: 6900 },
+        schalter: { aufnahme: 'taster', ein: .79, aus: .73, tiefpass: 3100 },
+        wahl: { aufnahme: 'taster', ein: 1.18, aus: 1.1, tiefpass: 5200 },
+        relais: { aufnahme: 'relais', ein: 1, aus: .85, tiefpass: 7300 },
+        schuetz: { aufnahme: 'relais', ein: .78, aus: .65, tiefpass: 4300 }
+    };
     function erstellen() {
         let kontext = null;
         const melderQuellen = new Map();
@@ -206,7 +213,7 @@ const TemperaturalarmTon = (() => {
             if (master)
                 master.gain.value = 0.32;
         }
-        function abspielen(typ, schleife, schneller = 1, kanal = typ) {
+        function abspielen(typ, { schleife = false, tempo = 1, kanal = typ, tiefpass } = {}) {
             const daten = puffer.get(typ);
             const ausgang = ausgaenge.get(kanal);
             if (!kontext || !ausgang || !daten)
@@ -215,10 +222,20 @@ const TemperaturalarmTon = (() => {
             const pegel = kontext.createGain();
             quelle.buffer = daten;
             quelle.loop = schleife;
-            quelle.playbackRate.value = schneller;
+            quelle.playbackRate.value = tempo;
             pegel.gain.value = schleife ? 0.6 : 1;
-            quelle.connect(pegel).connect(ausgang);
-            quelle.onended = () => { quelle.disconnect(); pegel.disconnect(); };
+            const filter = tiefpass === undefined ? null : kontext.createBiquadFilter();
+            if (filter && tiefpass !== undefined) {
+                filter.type = 'lowpass';
+                filter.frequency.value = tiefpass;
+                filter.Q.value = .7;
+                quelle.connect(filter).connect(pegel);
+            }
+            else {
+                quelle.connect(pegel);
+            }
+            pegel.connect(ausgang);
+            quelle.onended = () => { quelle.disconnect(); filter?.disconnect(); pegel.disconnect(); };
             quelle.start();
             return quelle;
         }
@@ -264,7 +281,9 @@ const TemperaturalarmTon = (() => {
                         melderQuellen.set(id, stoppMotor);
                     return;
                 }
-                const neu = abspielen(typ === 'glocke' ? typ : 'hupe', typ !== 'glocke', typ === 'summer' ? 1.17 : 1, typ);
+                const neu = abspielen(typ === 'glocke' ? typ : 'hupe', {
+                    schleife: typ !== 'glocke', tempo: typ === 'summer' ? 1.17 : 1, kanal: typ
+                });
                 if (neu)
                     melderQuellen.set(id, () => neu.stop());
             }
@@ -279,10 +298,8 @@ const TemperaturalarmTon = (() => {
             melderQuellen.clear();
         }
         function impuls(typ, an) {
-            if (typ === 'schuetz')
-                abspielen('relais', false, an ? .78 : .65);
-            else
-                abspielen(typ, false, an ? 1 : 0.85);
+            const { aufnahme, ein, aus, tiefpass } = impulse[typ];
+            abspielen(aufnahme, { tempo: an ? ein : aus, tiefpass });
         }
         function stopp() {
             melderStoppen();

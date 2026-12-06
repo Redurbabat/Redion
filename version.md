@@ -21,6 +21,8 @@ Dieses Dokument hält **ab jetzt jede neue Redion-Version** mit Versionsnummer, 
 - Beim Bauteiltausch zeigt Redion das Ersatzsymbol und verlangt eine
   Zuordnung der belegten Anschlüsse. Die Adern bleiben mit ihren Farben
   und Wegpunkten erhalten.
+- Taster, Wippschalter und Wahlschalter haben unterschiedliche
+  mechanische Schaltgeräusche. Der Ton funktioniert offline.
 - Abnahme und offene Aufgaben stehen in [Elektro-Werkstatt](doku/ELEKTRO-WERKSTATT-ZIEL.md).
 
 **ChatGPT-Live-Steuerung · 18. November 2026 (E791)**

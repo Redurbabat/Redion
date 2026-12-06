@@ -2113,23 +2113,25 @@ const Temperaturalarm = (() => {
                 }).finally(() => { tonStart = null; });
             return tonStart;
         }
-        function schalterKlang(an) {
+        function schalterKlang(an, art = 'taster') {
             if (stumm)
                 return;
             if (ton)
-                audio.impuls('taster', an);
-            else
+                audio.impuls(art, an);
+            else {
+                const projektId = projekt.id;
                 void tonStarten().then(bereit => {
-                    if (bereit && ton && wurzel.isConnected)
-                        audio.impuls('taster', an);
+                    if (bereit && ton && wurzel.isConnected && projekt.id === projektId)
+                        audio.impuls(art, an);
                 });
+            }
         }
         function bedienen(id) {
             const bedienung = modell.bedienung.find(b => b.id === id);
             if (!bedienung || (bedienung.art === 'taster' && tastTimer.has(id)))
                 return;
             stellungen[id] = stellungen[id] ? 0 : 1;
-            schalterKlang(!!stellungen[id]);
+            schalterKlang(!!stellungen[id], bedienung.art);
             aktualisieren();
             if (bedienung.art !== 'taster')
                 return;
@@ -3251,7 +3253,7 @@ const Temperaturalarm = (() => {
                 const teil = modell.teile.find(t => t.id === id);
                 const bmk = teil?.bmk ?? id;
                 if ((art === 'motor' || art === 'lampe') && modell.istGeraet(bmk) && !werkstatt.fehlerAktiv(projekt)) {
-                    return aktion('stromweg', `<b>${esc(bmk)}</b> ${esc(name)} · ${text}`, bmk, `class="ta-stromweg${an ? ' aktiv' : ''}" aria-label="Stromweg für ${esc(bmk)}" title="Stromweg für ${esc(bmk)}" aria-pressed="${stromwegZiel === bmk}"`);
+                    return aktion('stromweg', `<b>${esc(name)}</b> ${text}`, bmk, `class="ta-stromweg${an ? ' aktiv' : ''}" aria-label="Stromweg für ${esc(bmk)}" title="Stromweg für ${esc(bmk)}" aria-pressed="${stromwegZiel === bmk}"`);
                 }
                 return `<span class="${an ? 'aktiv' : ''}"><b>${esc(name)}</b> ${text}</span>`;
             }).join('');
