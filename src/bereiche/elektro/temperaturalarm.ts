@@ -162,9 +162,9 @@ const Temperaturalarm = (() => {
     let vergleich: Ansicht | null = null;
     let anschlussseite = false;
     let inspektorOffen = false;
-    let planfokus = false;
     // Schneller Zeichenplatz: Ansichtseinstellung, nicht Teil der Projektdatei.
-    let schnellzeichnen = false;
+    let schnellzeichnen = Store.getMeta('elektro:schnellzeichnen:v1', false) === true;
+    let planfokus = schnellzeichnen && !!projekt.entwurf && !projekt.entwurf.lernkopie && ansicht === 'stromlauf';
     const schnellZuletzt: string[] = [];
     let panoramamodus = false;
     let gruppe = new Set<string>();
@@ -4383,11 +4383,11 @@ const Temperaturalarm = (() => {
             ${aktion('leiter-sichtbar', 'Aderkennzeichen', '', `aria-pressed="${beschriften}"`)}
             ${aktion('adernummern', 'Adernummern', '', `aria-pressed="${adernummern}"`)}
           </div>` : ''}
-          <div class="ta-menuegruppe">${zoomLeiste}${undo}
+          <div class="ta-menuegruppe">${zoomLeiste}${schnellAktiv() ? '' : undo}
             ${ansicht === 'stromlauf' ? aktion('schema-anschluss', 'Schema und Anschlussseite') : ''}
             ${aktion('vergleich', vergleich ? 'Vergleich schliessen' : 'Zweite Ansicht', '', `aria-pressed="${!!vergleich}"`)}
           </div>`,
-        '.ta-verlauf': format + fokus + aktion('inspektor', symbol('panelR', 16) + '<span>Anschlüsse</span>', '',
+        '.ta-verlauf': (schnellAktiv() ? undo : '') + format + fokus + aktion('inspektor', symbol('panelR', 16) + '<span>Anschlüsse</span>', '',
           `class="ta-anschlussknopf" aria-label="Anschlüsse" title="Anschlüsse und Messwerte (Alt+2)" aria-expanded="${inspektorOffen}"`),
         '.ta-gruppenleiste': gruppenLeiste + aderGruppeLeiste(),
         '.ta-neue-ader': neueAderLeiste()
@@ -4868,6 +4868,7 @@ const Temperaturalarm = (() => {
       }
       const schnell = schnellAktiv();
       wurzel.dataset.schnellzeichnen = String(schnell);
+      wurzel.dataset.planfokus = String(planfokus);
       // Beim ersten Pin darf keine Leiste vor dem SVG aufgehen und den zweiten Pin verschieben.
       const aderleiste = ui('.ta-neue-ader');
       const platz = schnell ? ui('.ta-legende') : ui('.ta-werkzeugoptionen');
@@ -5026,6 +5027,7 @@ const Temperaturalarm = (() => {
           return;
         case 'schnellzeichnen':
           schnellzeichnen = !schnellzeichnen;
+          Store.setMeta('elektro:schnellzeichnen:v1', schnellzeichnen);
           if (schnellzeichnen) {
             planfokus = true;
             wurzel.dataset.planfokus = 'true';
@@ -6060,6 +6062,20 @@ const Temperaturalarm = (() => {
           if (verlaufSchritt(taste === 'z' && !e.shiftKey)) aktualisieren(false);
           return;
         }
+        if (taste === 'd' && !e.shiftKey && schnellAktiv() && !gruppenmodus && auswahl && !markiert
+          && modus === 'verdrahten' && !planBedienen && !stromzange && !ersterPin && !palettenTeil) {
+          const neu = werkstatt.gruppeKopieren(projekt, new Set([auswahl]));
+          if (neu) {
+            e.preventDefault();
+            setzen(neu.projekt, 'Bauteil duplizieren');
+            const id = [...neu.auswahl][0];
+            const teil = modell.teile.find(t => t.bmk === id);
+            if (teil) gruppeZeigen(teil.id);
+            hinweis = 'Bauteil dupliziert.';
+            aktualisieren();
+            return;
+          }
+        }
         if (taste === 'd' && !e.shiftKey && gruppenmodus && gruppe.size) {
           e.preventDefault();
           gruppenAktion('kopieren');
@@ -6074,8 +6090,10 @@ const Temperaturalarm = (() => {
           ui('.ta-schnellsuche').focus({ preventScroll: true });
           return;
         }
-        if (taste === 'w' || taste === 'p' || taste === 'f') {
+        if (['w', 't', 'm', 'p', 'f'].includes(taste)) {
           const ziel = taste === 'w' ? '[data-aktion="modus"][data-id="verdrahten"]'
+            : taste === 't' ? '[data-aktion="modus"][data-id="bedienen"]'
+            : taste === 'm' ? '[data-aktion="modus"][data-id="messen"]'
             : taste === 'p' ? '[data-aktion="versorgung"]' : '[data-aktion="planfokus"]';
           const knopf = wurzel.querySelector<HTMLElement>(ziel);
           if (knopf) { e.preventDefault(); knopf.click(); }
@@ -6103,7 +6121,7 @@ const Temperaturalarm = (() => {
         return;
       }
       // Messen: R setzt die rote, S die schwarze Messspitze, solange kein Eingabefeld Fokus hat (Punkt 31).
-      if (modus === 'messen' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat
+      if (modus === 'messen' && !stromzange && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat
         && ['r', 'R', 's', 'S'].includes(e.key)
         && !(e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable], dialog'))) {
         e.preventDefault();
@@ -6146,6 +6164,12 @@ const Temperaturalarm = (() => {
         e.stopPropagation();
         offenesMenue.open = false;
         offenesMenue.querySelector('summary')?.focus({ preventScroll: true });
+        return;
+      }
+      if (e.key === 'Escape' && schnellAktiv() && palettenTeil && !inFeld) {
+        e.preventDefault();
+        palettenTeil = null;
+        aktualisieren(false);
         return;
       }
       if (e.key === 'Escape' && (paletteOffen || palettenTeil || lernBauteil || gruppenmodus || inspektorOffen)) {
