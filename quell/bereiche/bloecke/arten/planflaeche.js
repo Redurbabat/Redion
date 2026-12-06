@@ -226,6 +226,11 @@ const Planflaeche = (() => {
         let pruefungOffen = false;
         let pruefAnsicht = 'diagnose';
         let pruefSuche = '';
+        let studioAnsicht = 'plan';
+        let netzFokus = new Set();
+        const netzMarkieren = () => {
+            leinwand.querySelectorAll('.sp-leitung[data-id]').forEach(l => l.classList.toggle('sp-netz-fokus', studioAnsicht === 'netze' && netzFokus.has(l.dataset.id || '')));
+        };
         let laborTempo = 1;
         let karteId = '';
         let teilKlickStart = null;
@@ -321,6 +326,96 @@ const Planflaeche = (() => {
         messwerteInhalt.className = 'sp-desktop-messwerte-inhalt';
         messwertePanel.append(messwerteTitel, messwerteInhalt);
         let messwerteSignatur = '';
+        let spannungsmodus = false;
+        let rot = '', schwarz = '';
+        let messNetze = new Map();
+        const spannungsPanel = document.createElement('section');
+        spannungsPanel.className = 'sp-spannungslabor';
+        spannungsPanel.setAttribute('aria-label', 'Virtuelle Spannungsmessung');
+        spannungsPanel.hidden = true;
+        spannungsPanel.innerHTML = '<strong>Spannungsmessung</strong><output aria-live="polite" data-spannungswert>—</output>' +
+            '<label class="sp-mess-rot">Rot <select data-messklemme="rot" aria-label="Rote Messspitze"></select></label>' +
+            '<label class="sp-mess-schwarz">Schwarz <select data-messklemme="schwarz" aria-label="Schwarze Messspitze"></select></label>' +
+            '<button type="button" data-mess-reset aria-label="Messspitzen zurücksetzen">↺ Reset</button>' +
+            '<small>Zwei Klemmen im Plan antippen oder auswählen. Nur Modellwerte; freie Bezugspotentiale sind Modellannahmen.</small>';
+        const messRot = spannungsPanel.querySelector('[data-messklemme="rot"]');
+        const messSchwarz = spannungsPanel.querySelector('[data-messklemme="schwarz"]');
+        const messAusgabe = spannungsPanel.querySelector('[data-spannungswert]');
+        const messAnzeige = () => {
+            if (!spannungsmodus || !z.simulation)
+                return;
+            const wert = Stromfluss.spannungZwischen(messNetze, z.ergebnis, rot, schwarz);
+            const text = !rot || !schwarz ? 'Zwei Klemmen wählen' : wert === null ? 'Nicht bestimmbar'
+                : messwertText(wert, 'V') + (z.ergebnis?.wechsel ? ' ~ (Effektivwert)' : ' ⎓');
+            if (messAusgabe.textContent !== text)
+                messAusgabe.textContent = text;
+            messRot.value = rot;
+            messSchwarz.value = schwarz;
+        };
+        const messMarkierungen = () => {
+            leinwand.querySelectorAll('.sp-punkt[data-teil][data-nr]').forEach(p => {
+                const key = 'k:' + p.dataset.teil + ':' + p.dataset.nr;
+                p.classList.toggle('sp-messpunkt-rot', spannungsmodus && key === rot);
+                p.classList.toggle('sp-messpunkt-schwarz', spannungsmodus && key === schwarz);
+            });
+        };
+        const messmodusSetzen = (an) => {
+            spannungsmodus = an && z.simulation;
+            spannungsPanel.hidden = !spannungsmodus;
+            wurzel.classList.toggle('sp-spannung-aktiv', spannungsmodus);
+            if (spannungsmodus) {
+                const netze = Stromfluss.netze(z.plan);
+                messNetze = netze.netzVon;
+                const optionen = netze.klemmen.filter(k => !k.intern && Number.isFinite(k.x) && Number.isFinite(k.y))
+                    .map(k => {
+                    const teil = z.plan.teile.find((t) => String(t.id) === String(k.teil));
+                    return '<option value="' + esc(k.schluessel) + '">' + esc((teil?.bmk || k.teil) + ':' + k.nr) + '</option>';
+                }).join('');
+                for (const feld of [messRot, messSchwarz])
+                    feld.innerHTML = '<option value="">Klemme wählen</option>' + optionen;
+                z.werkzeug = 'zeigen';
+                z.gewaehltesZeichen = '';
+                z.auswahl.clear();
+            }
+            else {
+                rot = schwarz = '';
+                messNetze = new Map();
+            }
+            messAnzeige();
+        };
+        const messKlemmeWaehlen = (key) => {
+            if (!messNetze.has(key))
+                return;
+            if (!rot || schwarz) {
+                rot = key;
+                schwarz = '';
+            }
+            else if (key !== rot)
+                schwarz = key;
+            messAnzeige();
+            messMarkierungen();
+        };
+        spannungsPanel.addEventListener('change', e => {
+            if (e.target === messRot) {
+                rot = messRot.value;
+                if (rot === schwarz)
+                    schwarz = '';
+            }
+            else if (e.target === messSchwarz) {
+                schwarz = messSchwarz.value;
+                if (rot === schwarz)
+                    rot = '';
+            }
+            else
+                return;
+            messAnzeige();
+            messMarkierungen();
+        });
+        spannungsPanel.querySelector('[data-mess-reset]').addEventListener('click', () => {
+            rot = schwarz = '';
+            messAnzeige();
+            messMarkierungen();
+        });
         let tasterLoslassen = null;
         const batteriePanel = document.createElement('section');
         batteriePanel.className = 'sp-batterie-fach';
@@ -546,9 +641,55 @@ const Planflaeche = (() => {
             studioZeichenWahl(id);
             wurzel.focus({ preventScroll: true });
         });
+        const ansichtLeiste = document.createElement('nav');
+        ansichtLeiste.className = 'sp-studio-ansichten';
+        ansichtLeiste.setAttribute('aria-label', 'Elektro Studio Ansichten');
+        const messknopf = document.createElement('button');
+        messknopf.type = 'button';
+        messknopf.className = 'sp-spannung-knopf';
+        messknopf.textContent = 'Spannung messen';
+        messknopf.setAttribute('aria-label', 'Virtuelle Spannungsmessung umschalten');
+        messknopf.setAttribute('aria-keyshortcuts', 'M');
+        messknopf.hidden = true;
+        messknopf.addEventListener('click', () => {
+            if (!z.simulation || z.zieht)
+                return;
+            tasterLoslassen?.();
+            messmodusSetzen(!spannungsmodus);
+            male(true);
+        });
+        ansichtLeiste.innerHTML = [
+            ['plan', 'Schaltplan'], ['bauteile', 'Geräteliste'], ['netze', 'Verdrahtung'], ['diagnose', 'Prüfen']
+        ].map(([id, name]) => '<button type="button" data-studio-ansicht="' + id +
+            '" aria-pressed="' + (id === 'plan') + '">' + name + '</button>').join('');
+        ansichtLeiste.prepend(messknopf);
+        ansichtLeiste.addEventListener('click', e => {
+            const id = e.target.closest('[data-studio-ansicht]')?.dataset.studioAnsicht;
+            if (!id || z.zieht || !['plan', 'bauteile', 'netze', 'diagnose'].includes(id))
+                return;
+            studioAnsicht = id;
+            netzFokus.clear();
+            if (id === 'plan') {
+                pruefungOffen = false;
+                pruefPanel.hidden = true;
+            }
+            else {
+                pruefAnsicht = id;
+                pruefSuche = '';
+                pruefungOffen = true;
+                pruefPanel.hidden = false;
+                relaisOffen = batterieOffen = false;
+            }
+            kopfMalen();
+            netzMarkieren();
+            if (pruefungOffen)
+                pruefMalen();
+        });
+        wurzel.appendChild(ansichtLeiste);
         wurzel.appendChild(zeichenpult);
         wurzel.appendChild(labor);
         wurzel.appendChild(messwertePanel);
+        wurzel.appendChild(spannungsPanel);
         wurzel.appendChild(koerper);
         wurzel.appendChild(fuss);
         wurzel.appendChild(batteriePanel);
@@ -575,8 +716,22 @@ const Planflaeche = (() => {
             relaisPanel.hidden = z.simulation || !relaisOffen;
             batteriePanel.hidden = z.simulation || !batterieOffen;
             const werkstattSichtbar = !relaisPanel.hidden || !batteriePanel.hidden;
+            if (!pruefungOffen) {
+                studioAnsicht = 'plan';
+                netzFokus.clear();
+            }
+            const inlineFach = pruefungOffen && studioAnsicht !== 'plan';
+            wurzel.dataset.studioAnsicht = studioAnsicht;
+            const stromlauf = z.plan.art.startsWith('stromlauf');
+            ansichtLeiste.hidden = !stromlauf && !z.simulation;
+            messknopf.hidden = !z.simulation;
+            messknopf.setAttribute('aria-pressed', String(spannungsmodus));
+            ansichtLeiste.querySelectorAll('[data-studio-ansicht]').forEach(b => {
+                b.hidden = !stromlauf;
+                b.setAttribute('aria-pressed', String(b.dataset.studioAnsicht === studioAnsicht));
+            });
             fachSchliessen.hidden = !werkstattSichtbar;
-            wurzel.classList.toggle('sp-fach-offen', werkstattSichtbar || !pruefPanel.hidden);
+            wurzel.classList.toggle('sp-fach-offen', werkstattSichtbar || (!pruefPanel.hidden && !inlineFach));
         };
         const WERKZEUGE = [
             { id: 'zeigen', name: 'Auswahl', sym: 'inkPointer', taste: '1', titel: 'Auswählen und verschieben' },
@@ -662,6 +817,7 @@ const Planflaeche = (() => {
             { id: 'simulation', name: 'Strom aus', sym: 'bolt' },
             { id: 'sim-schalten', name: 'Schalten', sym: 'inkPointer' },
             { id: 'sim-messen', name: 'Messwerte', sym: 'eye' },
+            { id: 'sim-spannung', name: 'Spannung messen', sym: 'bolt' },
             { id: 'sim-pause', name: 'Pause / Weiter', sym: 'play' },
             { id: 'sim-reset', name: 'Reset', sym: 'undo' },
             { id: 'sim-tempo', name: 'Tempo', sym: 'clock', menue: true },
@@ -725,7 +881,7 @@ const Planflaeche = (() => {
                     next.element.querySelector('button')?.focus({ preventScroll: true });
             }
             simulationDock.element.querySelector('[data-a="sim-pause"]')?.setAttribute('aria-pressed', String(zeitStand.pause));
-            for (const [id, selected] of [['sim-schalten', z.werkzeug !== 'stift'], ['sim-zeichnen', z.werkzeug === 'stift']]) {
+            for (const [id, selected] of [['sim-schalten', z.werkzeug !== 'stift' && !spannungsmodus], ['sim-zeichnen', z.werkzeug === 'stift'], ['sim-spannung', spannungsmodus]]) {
                 const button = simulationDock.element.querySelector('[data-a="' + id + '"]');
                 button?.setAttribute('aria-pressed', String(selected));
                 button?.classList.toggle('on', selected);
@@ -779,7 +935,7 @@ const Planflaeche = (() => {
                             `title="Netz (L1 und N mit Quelle) oder eine fertige Beispielschaltung einfügen — bereit zum Simulieren" ` +
                             `aria-label="Netz oder Beispielschaltung einfügen">⚡ Schaltung</button>`
                         : '') +
-                    `<span class="sp-desktop-modus">${z.simulation ? 'Simulation' : relaisOffen ? 'Relais' : batterieOffen ? 'Batterie' : 'Zeichnen'}</span>`;
+                    `<span class="sp-desktop-modus">${z.simulation ? (spannungsmodus ? 'Messen' : 'Simulation') : relaisOffen ? 'Relais' : batterieOffen ? 'Batterie' : 'Zeichnen'}</span>`;
             kopfRechts.innerHTML =
                 `<select class="sp-art" aria-label="Planart" title="Planart: ${esc(Schaltplan.artVon(z.plan.art).name)}">` +
                     Schaltplan.ARTEN.map(a => `<option value="${esc(a.id)}"${a.id === z.plan.art ? ' selected' : ''}>` +
@@ -871,6 +1027,7 @@ const Planflaeche = (() => {
             if (!z.simulation)
                 return;
             messwerteAktualisieren();
+            messAnzeige();
             const daten = Labor.statistik(z.plan, z.ergebnis, z.spulenStand);
             const anzeige = labor.querySelector('[data-labor-status]');
             if (anzeige)
@@ -898,8 +1055,8 @@ const Planflaeche = (() => {
             });
         };
         const laborMalen = () => {
-            labor.hidden = !z.simulation;
-            messwertePanel.hidden = !z.simulation;
+            labor.hidden = !z.simulation || spannungsmodus;
+            messwertePanel.hidden = !z.simulation || spannungsmodus;
             if (!z.simulation) {
                 messwertePanel.open = false;
                 messwerteSignatur = '';
@@ -977,7 +1134,7 @@ const Planflaeche = (() => {
                         (e && e.ok && e.maxStrom > 0.000001 ? '● Strom fließt' : '○ Kein Stromfluss – Quelle, Leitungen und Schalter prüfen') + `</span>` +
                         `<button type="button" class="sp-sim-back" data-a="zurueck-zeichnen" title="Simulation stoppen und zum Zeichnen zurückkehren">✎ Weiterzeichnen</button>` +
                         meldungHtml() +
-                        `<span class="sp-simhinweis">Auf einen Schalter tippen zum Schalten` +
+                        `<span class="sp-simhinweis">${spannungsmodus ? "Zwei Klemmen für die Spannungsmessung wählen" : "Auf einen Schalter tippen zum Schalten"}` +
                         `<button data-a="ruhelage" title="Alle Schalter in die Ruhelage">Ruhelage</button></span>`;
                 return;
             }
@@ -1145,8 +1302,8 @@ const Planflaeche = (() => {
             const e = z.ergebnis;
             const opt = {
                 raster: z.zeigeRaster,
-                anschluesse: z.simulation ? false : z.zeigeAnschluesse,
-                nummern: z.zeigeNummern,
+                anschluesse: z.simulation ? spannungsmodus : z.zeigeAnschluesse,
+                nummern: spannungsmodus || z.zeigeNummern,
                 auswahl: z.simulation ? new Set([...z.auswahl].filter(id => inkVon(id))) : z.auswahl
             };
             if (e && e.ok)
@@ -1180,6 +1337,8 @@ const Planflaeche = (() => {
             else
                 zuletztGemalt = {};
             leinwand.innerHTML = Schaltplan.alsSvg(z.plan, opt);
+            messMarkierungen();
+            netzMarkieren();
             tischLegen();
             ansichtAnwenden();
             buehne.classList.toggle('sp-laeuft', z.simulation);
@@ -1510,7 +1669,8 @@ const Planflaeche = (() => {
             const r = pruefDaten();
             const tasten = ['diagnose', 'bauteile', 'netze'].map((id, i) => `<button type="button" data-p-tab="${id}" aria-pressed="${pruefAnsicht === id}"` +
                 ` class="${pruefAnsicht === id ? 'an' : ''}">${['Prüfpunkte', 'Stückliste', 'Netze'][i]}</button>`).join('');
-            const kopf = `<div class="sp-pruef-titel"><div><strong>Schaltplan-Prüfzentrum</strong>` +
+            const fachTitel = studioAnsicht === 'netze' ? 'Verdrahtung · Netzliste' : studioAnsicht === 'bauteile' ? 'Geräteliste · Stückliste' : 'Schaltplan-Prüfzentrum';
+            const kopf = `<div class="sp-pruef-titel"><div><strong>${fachTitel}</strong>` +
                 `<p>Hinweise zur Zeichnung – keine elektrische Sicherheitsabnahme.</p></div>` +
                 `<button type="button" data-p-a="schliessen" aria-label="Prüfzentrum schliessen">✕</button></div>` +
                 `<div class="sp-pruef-kennzahlen" aria-live="polite">` +
@@ -1535,10 +1695,16 @@ const Planflaeche = (() => {
                     '<p class="sp-pruef-leer">Noch keine Bauteile im Plan.</p>';
             }
             else {
-                liste = r.netze.map((n) => `<button type="button" title="Netz im Plan auswählen" class="sp-pruef-bestand" data-p-netz="${n.nummer}"` +
-                    ` data-suche="${esc(('N' + n.nummer + ' ' + n.klemmen.map((k) => k.teil + ' ' + k.nr).join(' ')).toLocaleLowerCase('de'))}">` +
-                    `<b>Netz ${n.nummer + 1}</b><span>${n.leitungen.length} Leiter</span>` +
-                    `<small>${esc(n.klemmen.map((k) => `${k.teil}:${k.nr}`).join(', ') || 'Keine Bauteilklemme')}</small></button>`).join('') ||
+                const teile = new Map(z.plan.teile.map((t) => [String(t.id), t]));
+                const nameVon = (id, nr) => (teile.get(id)?.bmk || id) + ':' + nr;
+                liste = r.netze.map((n) => {
+                    const klemmen = n.klemmen.map((k) => nameVon(k.teil, k.nr));
+                    const aktiv = n.leitungen.some((id) => netzFokus.has(id));
+                    return `<button type="button" title="Netz im Plan hervorheben" class="sp-pruef-bestand" data-p-netz="${n.nummer}"` +
+                        ` aria-pressed="${aktiv}" data-suche="${esc(('Netz ' + (n.nummer + 1) + ' ' + klemmen.join(' ')).toLocaleLowerCase('de'))}">` +
+                        `<b>Netz ${n.nummer + 1}</b><span>${n.leitungen.length} Leitungszüge</span>` +
+                        `<small>${esc(klemmen.join(' · ') || 'Keine Bauteilklemme')}</small></button>`;
+                }).join('') ||
                     '<p class="sp-pruef-leer">Keine elektrischen Netze vorhanden.</p>';
             }
             pruefPanel.innerHTML = kopf + `<div class="sp-pruef-werkzeuge">` +
@@ -1679,6 +1845,11 @@ const Planflaeche = (() => {
                 return;
             if (b.dataset.pTab) {
                 pruefAnsicht = b.dataset.pTab;
+                if (studioAnsicht !== 'plan')
+                    studioAnsicht = pruefAnsicht;
+                netzFokus.clear();
+                kopfMalen();
+                netzMarkieren();
                 pruefMalen();
                 return;
             }
@@ -1689,7 +1860,13 @@ const Planflaeche = (() => {
             }
             if (b.dataset.pNetz !== undefined) {
                 const n = pruefDaten().netze.find((n) => String(n.nummer) === b.dataset.pNetz);
-                if (n)
+                if (n && studioAnsicht === 'netze') {
+                    const gleich = n.leitungen.length > 0 && n.leitungen.every((id) => netzFokus.has(id)) && netzFokus.size === n.leitungen.length;
+                    netzFokus = gleich ? new Set() : new Set(n.leitungen);
+                    netzMarkieren();
+                    pruefPanel.querySelectorAll('[data-p-netz]').forEach(k => k.setAttribute('aria-pressed', String(!gleich && k === b)));
+                }
+                else if (n)
                     pruefMehrfach([...new Set([...n.leitungen, ...n.klemmen.map((k) => k.teil)])]);
                 return;
             }
@@ -1704,6 +1881,7 @@ const Planflaeche = (() => {
                 pruefungOffen = false;
                 pruefPanel.hidden = true;
                 kopfMalen();
+                netzMarkieren();
                 return;
             }
             if (b.dataset.pA === 'json') {
@@ -1719,8 +1897,10 @@ const Planflaeche = (() => {
                 return;
             }
             if (b.dataset.pA === 'aufraeumen') {
-                if (z.zieht)
+                if (z.zieht || z.simulation) {
+                    UI.toast('Simulation anhalten, bevor Leitungen bearbeitet werden.');
                     return;
+                }
                 const P = window.Planpruefung;
                 const kopie = JSON.parse(JSON.stringify(z.plan));
                 const ergebnis = P.vereinfachen(kopie, (t) => Schaltplan.anschluesseVon(t));
@@ -3057,6 +3237,13 @@ const Planflaeche = (() => {
             if (e.button !== 0 && !stiftRadiert)
                 return;
             if (z.simulation) {
+                if (spannungsmodus) {
+                    const fang = Schaltplan.fangeAnschluss(z.plan, roh, anschlussFangRadius(svg, e.pointerType));
+                    if (fang)
+                        messKlemmeWaehlen('k:' + fang.teil + ':' + fang.nr);
+                    e.preventDefault();
+                    return;
+                }
                 const g = teilAm(ziel);
                 if (!g || !g.dataset.id)
                     return;
@@ -3898,8 +4085,10 @@ const Planflaeche = (() => {
             if (!z.simulation)
                 merkwahl = { werkzeug: z.werkzeug, zeichen: z.gewaehltesZeichen };
             z.simulation = !z.simulation;
-            if (!z.simulation)
+            if (!z.simulation) {
+                messmodusSetzen(false);
                 tasterLoslassen?.();
+            }
             z.auswahl.clear();
             if (z.simulation) {
                 z.werkzeug = 'zeigen';
@@ -3972,12 +4161,25 @@ const Planflaeche = (() => {
                 return;
             }
             if (b.dataset.a === 'sim-messen') {
+                if (spannungsmodus) {
+                    messmodusSetzen(false);
+                    male(true);
+                }
                 labor.tabIndex = -1;
                 labor.focus({ preventScroll: true });
                 labor.scrollIntoView({ block: 'nearest', behavior: 'auto' });
                 return;
             }
+            if (b.dataset.a === 'sim-spannung') {
+                if (!z.simulation)
+                    return;
+                tasterLoslassen?.();
+                messmodusSetzen(!spannungsmodus);
+                male(true);
+                return;
+            }
             if (b.dataset.a === 'sim-schalten' || b.dataset.a === 'sim-zeichnen') {
+                messmodusSetzen(false);
                 z.werkzeug = b.dataset.a === 'sim-zeichnen' ? 'stift' : 'zeigen';
                 z.gewaehltesZeichen = '';
                 z.auswahl.clear();
@@ -4258,6 +4460,8 @@ const Planflaeche = (() => {
                 e.preventDefault();
                 if (z.zieht)
                     return;
+                if (spannungsmodus)
+                    messmodusSetzen(false);
                 z.werkzeug = { '1': 'zeigen', '2': 'leitung', '3': 'text', '4': 'schiene', '5': 'radieren', '6': 'stift' }[e.key];
                 z.gewaehltesZeichen = '';
                 z.auswahl.clear();
@@ -4266,6 +4470,13 @@ const Planflaeche = (() => {
                 return;
             }
             if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+                if (e.key.toLowerCase() === 'm' && z.simulation) {
+                    e.preventDefault();
+                    tasterLoslassen?.();
+                    messmodusSetzen(!spannungsmodus);
+                    male(true);
+                    return;
+                }
                 if (e.key.toLowerCase() === 'p') {
                     e.preventDefault();
                     simulationUmschalten();
@@ -4325,6 +4536,12 @@ const Planflaeche = (() => {
                 return spiegeln();
             }
             if (e.key === 'Escape') {
+                if (spannungsmodus) {
+                    e.preventDefault();
+                    messmodusSetzen(false);
+                    male(true);
+                    return;
+                }
                 if (z.voll && !z.auswahl.size && !z.gewaehltesZeichen) {
                     e.preventDefault();
                     vollAus();
