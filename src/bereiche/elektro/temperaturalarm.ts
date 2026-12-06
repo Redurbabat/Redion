@@ -59,6 +59,43 @@ const Temperaturalarm = (() => {
     return Array.isArray(liste) ? liste.filter(werkstatt.istProjekt) : [];
   };
 
+  // Etappe 8, Punkt 41: Notsicherung. EIN Eintrag, der jüngste ungesicherte Stand. Er wird
+  // nie automatisch gelöscht; nach einem regulären Speichern bleibt er, mit der Marke „übernommen".
+  const speicherNotsicherung = 'elektro:notsicherung:v1';
+  // Etappe 8, Punkt 42: Stände je Projekt in einer eigenen meta-Liste je Projekt-Kennung. So bleibt das
+  // Projekt selbst klein, istProjekt und das Dateiformat ändern sich nicht, und ein Stand berührt den
+  // Arbeitsstand nie. Export und Import holen sie über `staendeVon(id)`.
+  const staendeSchluessel = (projektId: string) => 'elektro:staende:v1:' + projektId;
+  const STAENDE_MAX = 20;
+  const STAND_NAME_MAX = 60;
+  type Stand = { id: string; name: string; zeit: string; projekt: Projekt };
+  type Notsicherung = { id: string; zeit: string; projekt: Projekt; uebernommen: boolean };
+  const gueltigeZeit = (z: unknown): z is string => typeof z === 'string' && !Number.isNaN(Date.parse(z));
+  const istStand = (s: unknown): s is Stand => {
+    if (typeof s !== 'object' || !s) return false;
+    const o = s as Record<string, unknown>;
+    return typeof o.id === 'string' && o.id.length > 0 && o.id.length <= 80
+      && typeof o.name === 'string' && o.name.trim().length > 0 && o.name.length <= STAND_NAME_MAX
+      && gueltigeZeit(o.zeit) && werkstatt.istProjekt(o.projekt);
+  };
+  const istNotsicherung = (n: unknown): n is Notsicherung => {
+    if (typeof n !== 'object' || !n) return false;
+    const o = n as Record<string, unknown>;
+    return typeof o.id === 'string' && gueltigeZeit(o.zeit) && typeof o.uebernommen === 'boolean'
+      && werkstatt.istProjekt(o.projekt) && (o.projekt as Projekt).id === o.id;
+  };
+  /** Die gespeicherten Stände eines Projekts, die ältesten zuerst. Unbrauchbare Einträge bleiben liegen. */
+  function staendeVon(projektId: string): Stand[] {
+    const liste: unknown = Store.getMeta(staendeSchluessel(projektId), []);
+    return Array.isArray(liste) ? liste.filter(istStand) : [];
+  }
+  /** null = keine Notsicherung; 'ungueltig' = vorhanden, aber nicht lesbar (wird gemeldet, nie gelöscht). */
+  function notsicherungLesen(): Notsicherung | 'ungueltig' | null {
+    const roh: unknown = Store.getMeta(speicherNotsicherung, null);
+    if (roh == null) return null;
+    return istNotsicherung(roh) ? roh : 'ungueltig';
+  }
+
   async function leseProjektDatei(datei: File): Promise<Projekt> {
     if (datei.size > projektDateiLimit) throw new Error('Die Projektdatei ist grösser als 16 MB.');
     const projekt = werkstatt.importieren(await datei.text(), Ids.long());
@@ -355,6 +392,7 @@ const Temperaturalarm = (() => {
               <div class="ta-datei">
                 ${aktion('projekt-kopie', 'Als eigene Übung kopieren')}
                 ${aktion('projekt-name', 'Projekt benennen')}
+                ${aktion('stand-speichern', 'Stand speichern …')}${aktion('staende', 'Gespeicherte Stände')}
                 ${aktion('geraet-erstellen', 'Eigenes Gerät anlegen')}
                 ${aktion('import', 'Projekt importieren')}${aktion('export', 'Projekt exportieren')}
                 ${aktion('aderetiketten-export', 'Aderetiketten als CSV speichern')}
@@ -556,6 +594,96 @@ const Temperaturalarm = (() => {
           schreiben({ ...e, name });
           return undefined;
         });
+    }
+
+    /* Etappe 8, Punkt 42: benannte Stände. Ein Stand ist eine Kopie des Projekts zu einem Zeitpunkt.
+       Er wird nie automatisch überschrieben; höchstens STAENDE_MAX je Projekt, und ein weiterer wird
+       abgewiesen statt still ein alter gelöscht. */
+    function standSpeichern() {
+      const vorschlaege = ['Aufgabe', 'Meine Lösung', 'Korrigiert'];
+      const form = dialog('Stand speichern', `<label>Name des Stands <input name="name" maxlength="${STAND_NAME_MAX}" required value="Aufgabe"></label>
+        <div class="ta-reihe" role="group" aria-label="Vorschläge">${vorschlaege.map(v => `<button type="button" data-vorschlag="${esc(v)}">${esc(v)}</button>`).join('')}</div>`,
+        'Stand speichern', daten => {
+          const name = String(daten.get('name') ?? '').trim();
+          if (!name) return 'Gib dem Stand einen Namen.';
+          if (name.length > STAND_NAME_MAX) return `Der Name darf höchstens ${STAND_NAME_MAX} Zeichen lang sein.`;
+          if (staendeVon(projekt.id).length >= STAENDE_MAX) {
+            return `Es sind schon ${STAENDE_MAX} Stände gespeichert. Lösche zuerst einen unter „Gespeicherte Stände“; es wird nichts still ersetzt.`;
+          }
+          const eintrag: Stand = { id: Ids.long(), name, zeit: new Date().toISOString(), projekt: structuredClone(projekt) };
+          void Store.metaListeAendern(staendeSchluessel(projekt.id), (alt: unknown[]) => alt.filter(istStand).concat(eintrag))
+            .then(() => {
+              if (!wurzel.isConnected) return;
+              hinweis = `Stand «${name}» gespeichert.`;
+              ui('.ta-meldung').textContent = hinweis;
+            })
+            .catch(() => {
+              hinweis = 'Der Stand konnte nicht dauerhaft gespeichert werden.';
+              if (wurzel.isConnected) ui('.ta-meldung').textContent = hinweis;
+            });
+          return undefined;
+        });
+      form.querySelectorAll<HTMLButtonElement>('[data-vorschlag]').forEach(knopf => knopf.addEventListener('click', () => {
+        (form.elements.namedItem('name') as HTMLInputElement).value = knopf.dataset.vorschlag ?? '';
+      }));
+    }
+
+    function staendeListe() {
+      const liste = staendeVon(projekt.id).slice().reverse();
+      const zeilen = liste.map(s => `<li class="ta-stand" data-stand="${esc(s.id)}">
+        <span class="ta-stand-name">${esc(s.name)}</span>
+        <time datetime="${esc(s.zeit)}">${esc(new Date(s.zeit).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' }))}</time>
+        <span class="ta-reihe" data-stand-aktionen><button type="button" data-stand-kopie="${esc(s.id)}">Als Kopie öffnen</button>
+        <button type="button" data-stand-loeschen="${esc(s.id)}">Löschen</button></span></li>`).join('');
+      const form = dialog('Gespeicherte Stände', liste.length
+        ? `<ul class="ta-staende">${zeilen}</ul>`
+        : '<p>Noch keine Stände gespeichert. Im Projektmenü unter „Stand speichern …“ anlegen.</p>',
+        'Schliessen', () => undefined);
+      form.addEventListener('click', e => {
+        const ziel = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-stand-kopie], button[data-stand-loeschen], button[data-stand-loeschen-ja], button[data-stand-loeschen-nein]');
+        if (!ziel) return;
+        const zeile = ziel.closest<HTMLElement>('[data-stand]')!;
+        const aktionen = zeile.querySelector<HTMLElement>('[data-stand-aktionen]')!;
+        const id = zeile.dataset.stand!;
+        if (ziel.dataset.standKopie !== undefined) {
+          const stand = staendeVon(projekt.id).find(s => s.id === id);
+          if (!stand) return;
+          // Eine Kopie mit neuer Kennung; das gespeicherte Original bleibt unverändert.
+          const neu = stand.projekt.entwurf
+            ? { ...structuredClone(stand.projekt), id: Ids.long(), entwurf: { ...structuredClone(stand.projekt.entwurf), name: `${stand.projekt.entwurf.name} · ${stand.name}`.slice(0, 90) } }
+            : werkstatt.kopie(Ids.long(), stand.projekt, {});
+          if (!werkstatt.istProjekt(neu)) { hinweis = 'Dieser Stand lässt sich nicht als Kopie öffnen.'; return; }
+          form.closest('dialog')?.close();
+          eigeneKopie(neu, 'Stand als Kopie geöffnet.');
+          aktualisieren();
+          return;
+        }
+        if (ziel.dataset.standLoeschen !== undefined) {
+          aktionen.innerHTML = `<span>Wirklich löschen?</span> <button type="button" data-stand-loeschen-ja="${esc(id)}">Ja, löschen</button>
+            <button type="button" data-stand-loeschen-nein="${esc(id)}">Nein</button>`;
+          aktionen.querySelector<HTMLButtonElement>('[data-stand-loeschen-nein]')!.focus();
+          return;
+        }
+        if (ziel.dataset.standLoeschenNein !== undefined) {
+          aktionen.innerHTML = `<button type="button" data-stand-kopie="${esc(id)}">Als Kopie öffnen</button>
+            <button type="button" data-stand-loeschen="${esc(id)}">Löschen</button>`;
+          aktionen.querySelector<HTMLButtonElement>('[data-stand-loeschen]')!.focus();
+          return;
+        }
+        // Ja, löschen: nur den einen Stand, nach der Rückfrage.
+        void Store.metaListeAendern(staendeSchluessel(projekt.id), (alt: unknown[]) => alt.filter(istStand).filter(s => s.id !== id))
+          .then(() => {
+            zeile.remove();
+            if (!form.querySelector('[data-stand]')) {
+              const leer = document.createElement('p');
+              leer.textContent = 'Noch keine Stände gespeichert. Im Projektmenü unter „Stand speichern …“ anlegen.';
+              form.querySelector('.ta-staende')?.replaceWith(leer);
+            }
+          })
+          .catch(() => {
+            aktionen.insertAdjacentHTML('beforeend', '<span role="alert">Der Stand konnte nicht gelöscht werden.</span>');
+          });
+      });
     }
 
     function kennzeichenDialog(id: string) {
@@ -2619,12 +2747,88 @@ const Temperaturalarm = (() => {
       const kopie = structuredClone(projekt);
       projekte = projekte.filter(p => p.id !== kopie.id).concat(kopie);
       zuletztMerken(kopie);
+      const kopieJson = JSON.stringify(kopie);
       void Store.metaListeAendern(speicher, (liste: unknown[]) =>
         liste.filter(p => !werkstatt.istProjekt(p) || p.id !== kopie.id).concat(kopie)
-      ).catch(() => {
+      ).then(() => {
+        // Erst nach dem Schreiben gilt dieser Stand als gesichert. Schlägt es fehl, bleibt die Notsicherung ohne Marke.
+        gesichertJson = kopieJson;
+        notsicherungMarkieren();
+      }).catch(() => {
         hinweis = 'Die Änderungen konnten nicht dauerhaft gespeichert werden.';
         if (wurzel.isConnected) ui('.ta-meldung').textContent = hinweis;
       });
+    }
+
+    /* Etappe 8, Punkt 41: Notsicherung. Jede Änderung plant ein Schreiben nach 800 ms; Verlassen der Seite
+       (pagehide, Tab ausgeblendet) schreibt sofort. Die Notsicherung ist nie der Ersatz für das reguläre
+       Speichern, nur das Netz darunter. */
+    let gesichertJson = '';
+    let notsicherungOffen = false;
+    let notsicherungTimer = 0;
+    function notsicherungPlanen() {
+      if (lernvorschau) return;
+      notsicherungOffen = true;
+      window.clearTimeout(notsicherungTimer);
+      notsicherungTimer = window.setTimeout(notsichernJetzt, 800);
+    }
+    function notsichernJetzt() {
+      window.clearTimeout(notsicherungTimer);
+      if (!notsicherungOffen || lernvorschau) return;
+      try {
+        const aktuell = JSON.stringify(projekt);
+        Store.setMeta(speicherNotsicherung, {
+          id: projekt.id, zeit: new Date().toISOString(), projekt: structuredClone(projekt),
+          uebernommen: aktuell === gesichertJson
+        });
+        notsicherungOffen = false;
+      } catch {
+        hinweis = 'Die Notsicherung konnte nicht geschrieben werden.';
+        if (wurzel.isConnected) ui('.ta-meldung').textContent = hinweis;
+      }
+    }
+    function notsicherungMarkieren() {
+      const n = notsicherungLesen();
+      if (!n || n === 'ungueltig' || n.uebernommen || n.id !== projekt.id) return;
+      const aktuell = JSON.stringify(projekt);
+      if (aktuell !== gesichertJson || JSON.stringify(n.projekt) !== aktuell) return;
+      Store.setMeta(speicherNotsicherung, { ...n, uebernommen: true });
+    }
+    /** Beim Öffnen: ungesicherte, abweichende Notsicherung desselben Projekts anbieten. */
+    function notsicherungAnbieten() {
+      const n = notsicherungLesen();
+      if (n === null) return;
+      if (n === 'ungueltig') {
+        balkenZeigen('<p>Die Notsicherung ist nicht lesbar. Sie wurde nicht geladen und nicht gelöscht.</p>');
+        return;
+      }
+      if (n.uebernommen || n.id !== projekt.id) return;
+      if (JSON.stringify(n.projekt) === JSON.stringify(projekt)) return;
+      const zeit = new Date(n.zeit).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
+      const balken = balkenZeigen(`<p>Ungesicherte Änderungen von ${esc(zeit)} gefunden.</p>
+        <div class="ta-reihe"><button type="button" data-notsicherung="wiederherstellen">Wiederherstellen</button>
+        <button type="button" data-notsicherung="verwerfen">Verwerfen</button></div>`);
+      balken.querySelector<HTMLButtonElement>('[data-notsicherung=wiederherstellen]')!.addEventListener('click', () => {
+        balken.remove();
+        setzen(structuredClone(n.projekt), 'Notsicherung wiederhergestellt');
+        aktualisieren();
+      });
+      balken.querySelector<HTMLButtonElement>('[data-notsicherung=verwerfen]')!.addEventListener('click', () => {
+        dialog('Notsicherung verwerfen?', `<p>Die ungesicherten Änderungen von ${esc(zeit)} werden gelöscht. Danach gibt es keinen Weg zurück.</p>`,
+          'Verwerfen', () => {
+            try { Store.setMeta(speicherNotsicherung, null); } catch { return 'Die Notsicherung konnte nicht gelöscht werden.'; }
+            balken.remove();
+            return undefined;
+          });
+      });
+    }
+    function balkenZeigen(inhalt: string): HTMLElement {
+      const balken = document.createElement('div');
+      balken.className = 'ta-notsicherung';
+      balken.setAttribute('role', 'status');
+      balken.innerHTML = inhalt;
+      wurzel.prepend(balken);
+      return balken;
     }
 
     function zuletztMerken(p: Projekt) {
@@ -2669,6 +2873,7 @@ const Temperaturalarm = (() => {
       if (rueck.length > 60) rueck.shift();
       vor = [];
       standWechseln(naechstes);
+      notsicherungPlanen();
     }
 
     // Ein Schritt zurück (Rückgängig) oder vor (Wiederholen). Sagt, was zurückgenommen wurde.
@@ -2677,6 +2882,7 @@ const Temperaturalarm = (() => {
       if (!alt) return false;
       (zurueck ? vor : rueck).push({ stand: projekt, text: alt.text });
       standWechseln(alt.stand);
+      notsicherungPlanen();
       ersterPin = zweiterPin = offen = markiert = null;
       hinweis = (zurueck ? 'Rückgängig: ' : 'Wiederholt: ') + alt.text;
       return true;
@@ -4402,6 +4608,8 @@ const Temperaturalarm = (() => {
           break;
         }
         case 'projekt-name': projektName(); return;
+        case 'stand-speichern': standSpeichern(); return;
+        case 'staende': staendeListe(); return;
         case 'start-werkstatt': {
           const bisher = Store.getMeta('startAnsicht', 'dokument');
           if (bisher === 'elektro-werkstatt') Store.setMeta('startAnsicht', Store.getMeta('elektro:vorherigerStart', 'dokument'));
@@ -5527,9 +5735,17 @@ const Temperaturalarm = (() => {
       menueereignisse.abort();
       plangroesse?.disconnect();
       window.clearInterval(takt);
+      window.removeEventListener('pagehide', beimVerlassen);
+      document.removeEventListener('visibilitychange', beimVersteckt);
+      notsichernJetzt();
       simulationStoppen();
       audio.schliessen();
     });
+    // Etappe 8, Punkt 41: Notsicherung sofort, wenn die Seite verlassen oder ausgeblendet wird.
+    const beimVerlassen = () => notsichernJetzt();
+    const beimVersteckt = () => { if (document.visibilityState === 'hidden') notsichernJetzt(); };
+    window.addEventListener('pagehide', beimVerlassen);
+    document.addEventListener('visibilitychange', beimVersteckt);
     beobachter.observe(document.body, { childList: true, subtree: true });
     if (eingang) {
       speichern();
@@ -5538,6 +5754,8 @@ const Temperaturalarm = (() => {
     }
     zuletztMerken(projekt);
     aktualisieren(false);
+    gesichertJson = JSON.stringify(projekt);
+    notsicherungAnbieten();
   }
 
   function oeffne(aufgabe?: Aufgabe, importiert?: Projekt) {
@@ -5557,5 +5775,5 @@ const Temperaturalarm = (() => {
   }
   if (typeof Register !== 'undefined')
     Register.befehle?.melde({ titel: 'Elektro-Werkstatt', gruppe: 'Elektro', tun: () => oeffne() });
-  return { oeffne, importDatei, istProjektDatei, schaltplanUebernehmen, bindeDateien };
+  return { oeffne, importDatei, istProjektDatei, schaltplanUebernehmen, bindeDateien, staendeVon };
 })();

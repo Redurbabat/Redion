@@ -822,3 +822,21 @@
   .ta-abgleich-zeile { grid-template-columns: 1fr; }
   .ta-abgleich-zeichen { grid-row: auto; }
 }
+
+/* Etappe 8, Punkt 41 und 42: Notsicherung-Balken und gespeicherte Stände. */
+.ta-notsicherung {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  margin: 8px 0; padding: 10px 12px; border-radius: 8px;
+  border: 1px solid var(--ta-dim); background: var(--ta-panel, transparent);
+}
+.ta-notsicherung p { margin: 0; }
+.ta-notsicherung button,
+.ta-staende button {
+  min-height: var(--touch-min, 44px); min-width: 44px; padding: 0 12px;
+}
+.ta-staende { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ta-stand {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
+  padding: 6px 0; border-bottom: 1px solid var(--ta-dim);
+}
+.ta-stand-name { font-weight: 600; }
