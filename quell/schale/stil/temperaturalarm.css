@@ -718,3 +718,22 @@
 /* Gerätewerte: Hinweis unter jedem Feld im Teildialog, Werte mit Einheit im Inspektor. */
 .ta-dialog small.ta-hinweis { color: var(--ta-dim); margin-top: -8px; line-height: 1.35; }
 .ta-inspektor .ta-geraetewerte { font-weight: 600; font-variant-numeric: tabular-nums; margin: 0 0 6px; }
+
+/* Etappe 4: Multimeter mit sichtbaren Messspitzen und Stromzange (Punkte 31 und 32). */
+.ta-messanzeige { padding: 8px 12px; border-block-end: 1px solid var(--ta-line); }
+.ta-messanzeige[hidden] { display: none; }
+.ta-anzeige-wert { margin: 0; font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ta-anzeige-spitzen { margin: 2px 0 0; font-size: .85rem; color: var(--ta-dim); }
+.ta-zangen { width: 100%; margin-block-start: 8px; border-collapse: collapse; font-size: .85rem; }
+.ta-zangen caption { text-align: start; color: var(--ta-dim); padding-block-end: 4px; }
+.ta-zangen th, .ta-zangen td { text-align: start; padding: 4px 6px; border-block-end: 1px solid var(--ta-line); }
+.ta-messanzeige > button { min-height: var(--touch-min, 44px); margin-block-start: 6px; }
+.ta-messgeraet > button { min-height: var(--touch-min, 44px); }
+.ta-messspitze-stift { fill: none; stroke: #32363b; stroke-width: 4; stroke-linecap: round; }
+.ta-messspitze-rot .ta-messspitze-stift { stroke: #d84245; }
+.ta-messleitung { fill: none; stroke: #32363b; stroke-width: 1.6; }
+.ta-messspitze-rot .ta-messleitung { stroke: #d84245; }
+.ta-messspitze-zeichen { font-size: 9px; font-weight: 700; fill: currentColor; }
+.ta-stromzange circle { fill: #fff8e6; stroke: #c8871c; stroke-width: 2; }
+.ta-stromzange path { stroke: #c8871c; stroke-width: 2; stroke-linecap: round; }
+@media (prefers-reduced-motion: reduce) { .ta-stromzange { transition: none; } }

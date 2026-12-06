@@ -141,6 +141,10 @@ const Temperaturalarm = (() => {
     let ersterPin: string | null = null;
     let zweiterPin: string | null = null;
     let messspitze: 'rot' | 'schwarz' | null = null;
+    // Virtuelle Stromzange (Punkt 32): Strom je Ader, die letzten fünf Leiter zum Vergleich.
+    let stromzange = false;
+    let zangenAder: string | null = null;
+    let zangenVerlauf: { ader: string; leiter: string | null; strom: number | null }[] = [];
     let messprotokollOffen = false;
     let platzieren = false;
     let weg: { von: Geraet | null; punkte: Punkt[] } | null = null;
@@ -350,6 +354,7 @@ const Temperaturalarm = (() => {
             <div class="ta-gruppenleiste"></div>
           </div>
           <div class="ta-messgeraet" role="group" aria-label="Virtuelles Multimeter" hidden></div>
+          <div class="ta-messanzeige" aria-live="polite" hidden></div>
           <section class="ta-messverlauf" aria-label="Messprotokoll" hidden></section>
           <div class="ta-planbereich">
             <div class="ta-planstatus" hidden>
@@ -2064,6 +2069,7 @@ const Temperaturalarm = (() => {
       ecken = []; vergleichPin = null; aderGruppe.clear();
       zeitspur = []; zeitBasis = performance.now(); zeitVersatz = 0;
       messspitze = null;
+      stromzange = false; zangenAder = null; zangenVerlauf = [];
       messprotokollOffen = false;
       leiterFilter = null;
       zuletztMerken(p);
@@ -2297,6 +2303,19 @@ const Temperaturalarm = (() => {
       return `<path class="ta-unterbrechung" d="${strich(-2.2)}${strich(2.2)}"/>`;
     }
 
+    // Gezeichnete Prüfspitze an der Klemme (Punkt 31): Farbe und Zeichen, nicht Farbe allein.
+    function messspitzeSvg(farbe: 'rot' | 'schwarz', name: string): string {
+      const rot = farbe === 'rot';
+      return `<g class="ta-messspitze ta-messspitze-${farbe}" pointer-events="none"><title>${rot ? 'Rote' : 'Schwarze'} Messspitze an ${esc(name)}</title><path class="ta-messleitung" d="M8 -9 Q16 -22 28 -30"/><path class="ta-messspitze-stift" d="M1 -1l7-8"/><text class="ta-messspitze-zeichen" x="30" y="-34" text-anchor="middle">${rot ? '+' : 'COM'}</text></g>`;
+    }
+
+    // Virtuelle Stromzange an der gemessenen Ader (Punkt 32).
+    function zangeSvg(a: Ader): string {
+      const [x, y] = modell.pinKoordinaten(a.von);
+      const [u, v] = a.nach ? modell.pinKoordinaten(a.nach) : [x, y];
+      return `<g class="ta-stromzange" transform="translate(${Math.round((x + u) / 2)} ${Math.round((y + v) / 2)})" pointer-events="none" aria-hidden="true"><circle r="10"/><path d="M-5 -3h10M-5 3h10"/></g>`;
+    }
+
     function aenderSvg(a: Ader): string {
       const strom = stroeme.get(a.id);
       const aktiv = (strom ?? 0) > 0;
@@ -2312,7 +2331,7 @@ const Temperaturalarm = (() => {
         <path class="ta-adertreffer" d="${d}"/>${markiert === a.id || gruppiert ? `<path class="ta-aderauswahl" d="${d}"/>` : ''}
         ${potential ? `<path class="ta-potentialsaum" d="${d}"/>` : ''}
         ${farbigeAder(a, d)}<path class="ta-aderlinie" d="${d}"/>
-        ${spitze ? `<circle class="ta-loses-ende" cx="${spitze[0]}" cy="${spitze[1]}" r="3"/>${richtung ? unterbrechung(spitze, richtung) : ''}` : ''}${aktiv ? `<path class="ta-fluss ta-fluss-kontur" d="${d}"/><path class="ta-fluss" d="${d}"/>` : ''}</g>`;
+        ${spitze ? `<circle class="ta-loses-ende" cx="${spitze[0]}" cy="${spitze[1]}" r="3"/>${richtung ? unterbrechung(spitze, richtung) : ''}` : ''}${aktiv ? `<path class="ta-fluss ta-fluss-kontur" d="${d}"/><path class="ta-fluss" d="${d}"/>` : ''}${stromzange && modus === 'messen' && zangenAder === a.id ? zangeSvg(a) : ''}</g>`;
     }
 
     // Kabelbezeichnung je Ader (nur im Stromlaufschema); eine Ader gehoert hoechstens einem Kabel.
@@ -2450,7 +2469,7 @@ const Temperaturalarm = (() => {
         <title>${esc(label)}</title><circle class="ta-pintreffer" r="15"/><circle class="ta-klemme" r="${text ? 5 : 4}"/>${verbindungspunkt(pin, text) ? '<circle class="ta-verbindungspunkt" r="3.5"/>' : ''}
         ${ansicht === 'geraete' && anschlussseite && text ? `<path class="ta-klemmschlitz" d="M-3 2l6-4"/>${projekt.adern.filter(w => w.nach && (w.von === pin || w.nach === pin)).slice(0, 2).map((w,i) =>
           `<g pointer-events="none" transform="translate(${i * 5 - 2} -5)"><rect x="-2" y="-7" width="4" height="7" fill="#b5bbc0"/><rect x="-2" y="-13" width="4" height="7" fill="${w.farbe ? werkstatt.aderfarben[w.farbe] : '#737d83'}"/></g>`).join('')}` : ''}
-        ${messspitze ? `<g class="ta-spitzenkopf" pointer-events="none"><path d="M1 -1l6-7" stroke="#aeb7bd"/><path d="M7 -8l8-9" stroke="${ersterPin === pin ? '#d84245' : '#32363b'}" stroke-width="5"/></g>` : ''}
+        ${messspitze ? messspitzeSvg(ersterPin === pin ? 'rot' : 'schwarz', label) : ''}
         ${text ? `<text x="${klemmenleiste ? 10 : ansicht === 'geraete' ? 0 : 11}" y="${ansicht === 'geraete' && !klemmenleiste ? 20 : 4}" ${ansicht === 'geraete' && !klemmenleiste ? 'text-anchor="middle"' : ''}>${esc(label.split(':').at(-1)!)}</text>` : ''}</g>`;
     }
 
@@ -2957,15 +2976,49 @@ const Temperaturalarm = (() => {
       return [...(projekt.messungen ?? []), ...diagnose];
     }
 
+    // Virtuelle Stromzange (Punkt 32): ein Klick auf eine Ader liest ihren Strom ab.
+    function zangeAnlegen(ader: Ader) {
+      if (!versorgt) { hinweis = 'Schalte die Versorgung ein, um Strom zu messen.'; return; }
+      const eintrag = { ader: ader.id, leiter: leiterVon(ader), strom: stroeme.get(ader.id) ?? null };
+      zangenAder = ader.id;
+      zangenVerlauf = [...zangenVerlauf.filter(z => z.ader !== ader.id), eintrag].slice(-5);
+      hinweis = `${eintrag.leiter ?? 'Ader ' + ader.id.slice(1)}: ${wert(eintrag.strom, 'A')}`;
+    }
+
+    // Die Anzeige des Multimeters: Wert mit Einheit, wo die Spitzen sitzen, und der Zangenvergleich.
+    function messanzeigeInhalt(): string {
+      const zange = modus === 'messen' && stromzange;
+      if (zange && !versorgt) return '<p class="ta-anzeige-wert">Schalte die Versorgung ein, um Strom zu messen.</p>';
+      const gewaehlt = zangenVerlauf.find(z => z.ader === zangenAder);
+      const ergebnis = messErgebnis();
+      const hauptwert = zange
+        ? (gewaehlt ? `${gewaehlt.leiter ?? 'Ader ' + gewaehlt.ader.slice(1)}: ${wert(gewaehlt.strom, 'A')}` : 'Ader mit der Stromzange anklicken')
+        : ergebnis === 'Unterbrochen' ? 'OL · Unterbrochen' : (ergebnis || 'Spitzen setzen');
+      const spitzen = `rot: ${ersterPin ? esc(modell.pinNamen(ersterPin)) : '—'} · schwarz: ${zweiterPin ? esc(modell.pinNamen(zweiterPin)) : '—'}`;
+      const tabelle = zange && zangenVerlauf.length ? `<table class="ta-zangen"><caption>Gemessene Leiter</caption>
+        <thead><tr><th scope="col">Leiter</th><th scope="col">Ader</th><th scope="col">Strom</th></tr></thead>
+        <tbody>${zangenVerlauf.map(z => `<tr><td>${esc(z.leiter ?? '—')}</td><td>${esc(z.ader.slice(1))}</td><td>${esc(wert(z.strom, 'A'))}</td></tr>`).join('')}</tbody>
+        </table>${aktion('zangen-leeren', 'Vergleich leeren')}` : '';
+      return `<p class="ta-anzeige-wert">${esc(hauptwert)}</p><p class="ta-anzeige-spitzen">${spitzen}</p>${tabelle}`;
+    }
+
     function multimeterMalen(aktiv: boolean) {
       const geraet = ui('.ta-messgeraet');
       const verlauf = ui('.ta-messverlauf');
+      const anzeige = ui('.ta-messanzeige');
       geraet.hidden = !aktiv;
       verlauf.hidden = !aktiv || !messprotokollOffen;
+      anzeige.hidden = !aktiv;
+      if (aktiv) {
+        const inhalt = messanzeigeInhalt();
+        if (anzeige.innerHTML !== inhalt) anzeige.innerHTML = inhalt;
+      }
       if (!aktiv) return;
       const messbar = !!ersterPin && !!zweiterPin && ersterPin !== zweiterPin && !(modus === 'durchgang' && versorgt);
+      const zangenKnopf = modus === 'messen' ? aktion('stromzange', 'Stromzange', '', `aria-pressed="${stromzange}"`) : '';
       const bild = `${aktion('messspitze', 'Rot', 'rot', `aria-label="Rote Messspitze setzen" aria-pressed="${messspitze === 'rot'}"`)}
         ${aktion('messspitze', 'Schwarz', 'schwarz', `aria-label="Schwarze Messspitze setzen" aria-pressed="${messspitze === 'schwarz'}"`)}
+        ${zangenKnopf}
         ${aktion('messung-merken', 'Messwert speichern', '', messbar ? '' : 'disabled')}
         ${aktion('messverlauf', 'Messprotokoll', '', `aria-expanded="${messprotokollOffen}"`)}`;
       if (geraet.innerHTML !== bild) geraet.innerHTML = bild;
@@ -3779,6 +3832,8 @@ const Temperaturalarm = (() => {
         case 'ader': {
           const a = projekt.adern.find(k => k.id === id);
           if (!a) return;
+          // Stromzange: der Klick liest den Strom dieser Ader ab, sonst nichts.
+          if (stromzange && modus === 'messen') { zangeAnlegen(a); break; }
           // Strg/Cmd- oder Umschalt-Klick nimmt die Ader in die Mehrfachauswahl auf oder wieder heraus.
           if (!ersterPin && (event.ctrlKey || event.metaKey || event.shiftKey) && bearbeitbar() && ansicht === 'stromlauf') {
             if (aderGruppe.has(a.id)) aderGruppe.delete(a.id);
@@ -3901,6 +3956,14 @@ const Temperaturalarm = (() => {
         case 'messspitze':
           messspitze = id === messspitze ? null : id === 'rot' ? 'rot' : 'schwarz';
           break;
+        case 'stromzange':
+          stromzange = !stromzange;
+          if (stromzange && !versorgt) hinweis = 'Schalte die Versorgung ein, um Strom zu messen.';
+          break;
+        case 'zangen-leeren':
+          zangenVerlauf = [];
+          zangenAder = null;
+          break;
         case 'messverlauf':
           messprotokollOffen = !messprotokollOffen;
           break;
@@ -3939,6 +4002,7 @@ const Temperaturalarm = (() => {
           modus = id === 'messen' || id === 'durchgang' ? id : 'verdrahten';
           ersterPin = zweiterPin = offen = markiert = null;
           messspitze = null;
+          stromzange = false;
           break;
         case 'platzieren': platzieren = !platzieren; knotenEin = false; break;
         case 'kabel': weg = weg ? null : { von: null, punkte: [] }; break;
@@ -4193,6 +4257,16 @@ const Temperaturalarm = (() => {
           if (inspektorOffen) ui('.ta-inspektor').focus({ preventScroll: true });
           else ui('.ta-haupt').focus({ preventScroll: true });
         }
+        return;
+      }
+      // Messen: R setzt die rote, S die schwarze Messspitze, solange kein Eingabefeld Fokus hat (Punkt 31).
+      if (modus === 'messen' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat
+        && ['r', 'R', 's', 'S'].includes(e.key)
+        && !(e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable], dialog'))) {
+        e.preventDefault();
+        messspitze = e.key.toLowerCase() === 'r' ? 'rot' : 'schwarz';
+        hinweis = (messspitze === 'rot' ? 'Rote' : 'Schwarze') + ' Messspitze: Klemme anklicken.';
+        aktualisieren(false);
         return;
       }
       if (e.key === 'Escape' && ersterPin && modus === 'verdrahten' && !(e.target as Element).closest('dialog')) {
