@@ -163,6 +163,9 @@ const Temperaturalarm = (() => {
     let anschlussseite = false;
     let inspektorOffen = false;
     let planfokus = false;
+    // Schneller Zeichenplatz: Ansichtseinstellung, nicht Teil der Projektdatei.
+    let schnellzeichnen = false;
+    const schnellZuletzt: string[] = [];
     let panoramamodus = false;
     let gruppe = new Set<string>();
     let gruppenmodus = false;
@@ -476,6 +479,10 @@ const Temperaturalarm = (() => {
               <div class="ta-verlauf"></div>
             </div>
             <div class="ta-gruppenleiste"></div>
+          </div>
+          <div class="ta-schnellwahl" role="group" aria-label="Schnellzeichen-Bauteile" hidden>
+            <input type="search" class="ta-schnellsuche" aria-label="Schnell Bauteile suchen" placeholder="Bauteile (B)" autocomplete="off">
+            <div class="ta-schnelltreffer"></div>
           </div>
           <div class="ta-messgeraet" role="group" aria-label="Virtuelles Multimeter" hidden></div>
           <div class="ta-messanzeige" aria-live="polite" hidden></div>
@@ -910,6 +917,8 @@ const Temperaturalarm = (() => {
       return Array.isArray(roh) ? roh.filter(werkstatt.istEigenesGeraet) : [];
     }
 
+    const schnellAktiv = () => schnellzeichnen && bearbeitbar() && ansicht === 'stromlauf';
+
     function katalogEinsetzen(art: string, bezug: string | null, punkt: Punkt) {
       if (!bearbeitbar()) return 'In dieser Übung können keine Bauteile ergänzt werden.';
       const eigen = eigeneGeraete().find(g => art === 'eigen:' + g.id);
@@ -918,6 +927,10 @@ const Temperaturalarm = (() => {
       if (!neu) return !bezug ? 'Wähle die Relais- oder Zeitrelaisspule für diesen Kontakt.'
         : 'Dieses Relais hat schon einen Kontakt mit diesen Klemmen.';
       setzen(neu, 'Bauteil einsetzen');
+      const alt = schnellZuletzt.indexOf(art);
+      if (alt >= 0) schnellZuletzt.splice(alt, 1);
+      schnellZuletzt.unshift(art);
+      schnellZuletzt.splice(6);
       perspektive('stromlauf');
       gruppeZeigen(neu.entwurf!.teile.at(-1)!.id);
       hinweis = 'Bauteil eingesetzt. Klemmen antippen, um es zu verdrahten.';
@@ -986,6 +999,40 @@ const Temperaturalarm = (() => {
       const html = gewaehlt ? katalogVorschau(gewaehlt) : '';
       if (kasten.innerHTML !== html) kasten.innerHTML = html;
     }
+    const schnellStandard = ['quelle', 'schalter', 'wechsler', 'taster', 'lampe', 'reihenklemme',
+      'schuetz', 'leitungsschutz', 'fi', 'drehstromquelle', 'motorbrett'];
+    function schnellwahlMalen() {
+      const leiste = ui('.ta-schnellwahl');
+      leiste.hidden = !schnellAktiv();
+      if (leiste.hidden) return;
+      const frage = (ui('.ta-schnellsuche') as HTMLInputElement).value.trim();
+      const teile = katalogEintraege(eigeneGeraete());
+      const reihenfolge = [...new Set([...schnellZuletzt, ...schnellStandard])];
+      const treffer = frage ? teile.filter(t => suchTrifft(t.suchtext, frage))
+        : reihenfolge.flatMap(id => teile.filter(t => t.id === id));
+      const liste = ui('.ta-schnelltreffer');
+      const html = treffer.map(t => aktion('schnell-teil',
+        '<b>' + esc(t.kuerzel) + '</b> ' + esc(t.name), esc(t.id),
+        `aria-label="Schnell platzieren: ${esc(t.name)}" title="${esc(t.name)} – danach im Plan platzieren" aria-pressed="${palettenTeil === t.id}"`)).join('')
+        || '<small>Keine passenden Bauteile.</small>';
+      if (liste.innerHTML !== html) liste.innerHTML = html;
+    }
+
+    function platzierungWaehlen(id: string) {
+      if (!bearbeitbar() || ansicht !== 'stromlauf') return;
+      if (!werkstatt.istKatalog(id) && !eigeneGeraete().some(g => 'eigen:' + g.id === id)) return;
+      palettenTeil = palettenTeil === id ? null : id;
+      modus = 'verdrahten';
+      planBedienen = stromzange = false;
+      gruppenmodus = panoramamodus = false;
+      gruppe.clear();
+      zeichenwerkzeug = linienStart = null;
+      platzieren = knotenEin = knickEinfuegen = false;
+      ersterPin = zweiterPin = offen = zielPin = null;
+      ecken = [];
+      messspitze = null;
+    }
+
     function paletteMalen() {
       const palette = ui('.ta-katalog');
       const sichtbar = paletteOffen && bearbeitbar() && ansicht === 'stromlauf';
@@ -1051,13 +1098,14 @@ const Temperaturalarm = (() => {
       return { x: [...x], y: [...y] };
     }
 
-    function platzierePalettenTeil(art: string, punkt: Punkt) {
+    function platzierePalettenTeil(art: string, punkt: Punkt): boolean {
       if (werkstatt.istKatalog(art) && 'kontakt' in werkstatt.katalog[art]) {
         katalogDialog(art, punkt);
-      } else {
-        const fehler = katalogEinsetzen(art, null, punkt);
-        if (fehler) hinweis = fehler;
+        return false;
       }
+      const fehler = katalogEinsetzen(art, null, punkt);
+      if (fehler) hinweis = fehler;
+      return !fehler;
     }
 
     function katalogDialog(vorwahl?: string, planPunkt?: Punkt) {
@@ -2341,7 +2389,7 @@ const Temperaturalarm = (() => {
         const abstand = zeile.getBoundingClientRect().top - tabelle.getBoundingClientRect().top;
         if (abstand + zeile.offsetHeight > tabelle.clientHeight) tabelle.scrollTop = abstand - tabelle.clientHeight / 2;
       }
-      const bearbeitetFlaeche = paletteOffen || lernBauteil || platzieren || knotenEin || knickEinfuegen || gruppenmodus;
+      const bearbeitetFlaeche = schnellAktiv() || paletteOffen || palettenTeil || lernBauteil || platzieren || knotenEin || knickEinfuegen || gruppenmodus;
       if (ansicht === 'stromlauf' && eingepasst.has(ansicht) && !bearbeitetFlaeche) {
         ausschnittEinpassen(bild.querySelector<SVGSVGElement>('.ta-plan')!);
       }
@@ -4324,7 +4372,8 @@ const Temperaturalarm = (() => {
       const fokus = aktion('planfokus', symbol('panelL', 17) + '<span>Planfokus</span>', '',
         `class="ta-fokusknopf" aria-label="Planfokus" aria-pressed="${planfokus}" title="Mehr Platz für den Plan (Esc zum Beenden)"`);
       return {
-        '.ta-werkzeuggruppe': segment + (bauteilDirekt ? neu : '') + direkt + (ansicht === 'geraete'
+        '.ta-werkzeuggruppe': segment + (bauteilDirekt ? neu : '') + (bearbeitbar() && ansicht === 'stromlauf'
+          ? aktion('schnellzeichnen', 'Schnell zeichnen', '', `aria-pressed="${schnellzeichnen}" title="Direkte Bauteilsuche und stabile Zeichenfläche"`) : '') + direkt + (ansicht === 'geraete'
           ? aktion('anschlussseite', anschlussseite ? 'Gerätefront' : 'Anschlussseite', '', `aria-pressed="${anschlussseite}"`) : ''),
         '.ta-weitere-werkzeuge': `<div class="ta-menuegruppe">${bauteilDirekt ? '' : neu}${fach}${mehr}
             ${ansicht === 'stromlauf' && bearbeitbar() && zeichnenAktiv ? aktion('palette', 'Bauteilpalette', '',
@@ -4679,7 +4728,7 @@ const Temperaturalarm = (() => {
       if (lernBauteil) return 'Tippe auf den Plan, um ' + lernBauteil + ' einzusetzen.';
       if (gruppenmodus) return gruppe.size ? 'Zieh ein markiertes Bauteil, um die Auswahl zu verschieben.'
         : 'Zieh einen Rahmen auf oder tippe die gewünschten Bauteile an.';
-      if (palettenTeil) return 'Tippe auf die Zeichenfläche, um das Bauteil einzusetzen.';
+      if (palettenTeil) return schnellAktiv() ? 'Bauteil platzieren · Umschalt: mehrfach einsetzen · Esc: abbrechen.' : 'Tippe auf die Zeichenfläche, um das Bauteil einzusetzen.';
       if (zeichenwerkzeug === 'kalibrierung') return linienStart
         ? 'Wähle das Ende der bekannten Strecke.' : 'Wähle den Anfang einer Strecke mit bekannter Länge.';
       if (zeichenwerkzeug) return linienStart ? 'Wähle den Endpunkt der Linie.' : 'Wähle den Startpunkt der Linie.';
@@ -4817,7 +4866,14 @@ const Temperaturalarm = (() => {
         const feld = ui(selector);
         if (feld.innerHTML !== html) feld.innerHTML = html;
       }
-      ui('.ta-neue-ader').hidden = !neueAderOffen();
+      const schnell = schnellAktiv();
+      wurzel.dataset.schnellzeichnen = String(schnell);
+      // Beim ersten Pin darf keine Leiste vor dem SVG aufgehen und den zweiten Pin verschieben.
+      const aderleiste = ui('.ta-neue-ader');
+      const platz = schnell ? ui('.ta-legende') : ui('.ta-werkzeugoptionen');
+      if (aderleiste.nextElementSibling !== platz) platz.before(aderleiste);
+      aderleiste.hidden = !neueAderOffen();
+      schnellwahlMalen();
       ui('.ta-arbeit').classList.toggle('ta-mit-inspektor', inspektorOffen);
       paletteMalen();
       flaecheMalen();
@@ -4912,7 +4968,10 @@ const Temperaturalarm = (() => {
         const punkt = svg && punktBei(svg, event);
         if (punkt) {
           if (lernBauteil) lernTeilEinsetzen(lernBauteil, punkt);
-          else if (palettenTeil) platzierePalettenTeil(palettenTeil, punkt);
+          else if (palettenTeil) {
+            const art = palettenTeil;
+            if (platzierePalettenTeil(art, punkt) && schnellAktiv() && event.shiftKey) palettenTeil = art;
+          }
           else if (zeichenwerkzeug) zeichneMarke(punkt);
           else knickSetzen(null, punkt);
           aktualisieren();
@@ -4965,11 +5024,22 @@ const Temperaturalarm = (() => {
           if (paletteOffen) ui('.ta-katalog-suche').focus({ preventScroll: true });
           else ui('.ta-werkzeugmenue summary').focus({ preventScroll: true });
           return;
+        case 'schnellzeichnen':
+          schnellzeichnen = !schnellzeichnen;
+          if (schnellzeichnen) {
+            planfokus = true;
+            wurzel.dataset.planfokus = 'true';
+            paletteOffen = inspektorOffen = false;
+            vergleich = null;
+            palettenTeil = null;
+            zoom.delete(ansicht);
+            eingepasst.delete(ansicht);
+            sichtWiederherstellen = [0, 0];
+          } else palettenTeil = null;
+          break;
+        case 'schnell-teil':
         case 'palette-teil':
-          palettenTeil = palettenTeil === id ? null : id;
-          zeichenwerkzeug = linienStart = null;
-          platzieren = knotenEin = knickEinfuegen = false;
-          ersterPin = zweiterPin = offen = zielPin = null;
+          platzierungWaehlen(id);
           break;
         case 'teil-neu': katalogDialog(); return;
         case 'geraet-erstellen': eigenesGeraetDialog(); return;
@@ -5887,6 +5957,27 @@ const Temperaturalarm = (() => {
       ui(`.ta-neue-ader select[name="${name}"]`).focus({ preventScroll: true });
     });
     ui('.ta-katalog-suche').addEventListener('input', paletteMalen);
+    ui('.ta-schnellsuche').addEventListener('input', schnellwahlMalen);
+    ui('.ta-schnellsuche').addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.repeat) {
+        e.preventDefault();
+        e.stopPropagation();
+        const id = ui('.ta-schnelltreffer').querySelector<HTMLButtonElement>('[data-aktion="schnell-teil"]')?.dataset.id;
+        if (id) {
+          if (palettenTeil === id) palettenTeil = null;
+          platzierungWaehlen(id);
+          if (palettenTeil) platzierePalettenTeil(id, freierPlatz());
+          aktualisieren();
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        (ui('.ta-schnellsuche') as HTMLInputElement).value = '';
+        palettenTeil = null;
+        aktualisieren(false);
+        ui('.ta-haupt').focus({ preventScroll: true });
+      }
+    });
     // Etappe 5, Punkt 6: Pfeile wandern durch die Treffer, Enter fügt ein, Escape leert die Suche.
     const vorschauWaehlen = (ziel: EventTarget | null) => {
       const id = (ziel instanceof Element ? ziel.closest<HTMLButtonElement>('button[data-aktion="palette-teil"]') : null)?.dataset.id;
@@ -5973,6 +6064,21 @@ const Temperaturalarm = (() => {
           e.preventDefault();
           gruppenAktion('kopieren');
           aktualisieren(false);
+          return;
+        }
+      }
+      if (schnellAktiv() && !inFeld && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
+        const taste = e.key.toLowerCase();
+        if (taste === 'b') {
+          e.preventDefault();
+          ui('.ta-schnellsuche').focus({ preventScroll: true });
+          return;
+        }
+        if (taste === 'w' || taste === 'p' || taste === 'f') {
+          const ziel = taste === 'w' ? '[data-aktion="modus"][data-id="verdrahten"]'
+            : taste === 'p' ? '[data-aktion="versorgung"]' : '[data-aktion="planfokus"]';
+          const knopf = wurzel.querySelector<HTMLElement>(ziel);
+          if (knopf) { e.preventDefault(); knopf.click(); }
           return;
         }
       }
