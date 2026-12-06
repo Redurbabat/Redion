@@ -172,7 +172,11 @@ const TemperaturalarmModell = (() => {
         for (const t of m.teile) {
             const id = benutzbar(t);
             const name = t.eigen?.name ?? (id ? katalog[id].name : t.zeichen);
-            geraete.set(name, (geraete.get(name) ?? 0) + 1);
+            const eintrag = geraete.get(name) ?? { anzahl: 0, kennzeichen: [] };
+            eintrag.anzahl += 1;
+            if (!eintrag.kennzeichen.includes(t.bmk))
+                eintrag.kennzeichen.push(t.bmk);
+            geraete.set(name, eintrag);
         }
         const kabel = p.kabel.map(k => ({ von: k.von, nach: k.nach, typ: k.typ ?? '', meter: kabellaenge(p, k) }));
         const kabeltypen = new Map();
@@ -180,7 +184,8 @@ const TemperaturalarmModell = (() => {
             const typ = k.typ || 'Ohne Typ';
             kabeltypen.set(typ, k.meter === null ? null : (kabeltypen.get(typ) ?? 0) + k.meter);
         }
-        return { geraete: [...geraete], kabel, kabeltypen: [...kabeltypen] };
+        const geraeteListe = [...geraete].map(([name, e]) => [name, e.anzahl, e.kennzeichen.join(', ')]);
+        return { geraete: geraeteListe, kabel, kabeltypen: [...kabeltypen] };
     }
     function orthogonal(von, nach, punkte = []) {
         const result = [von];
@@ -251,6 +256,7 @@ const TemperaturalarmModell = (() => {
         quelle: { name: 'Wechselspannungsquelle', zeichen: 'wechselspannung', nr: 'L N', praefix: 'G', werte: { U: 24 } },
         trafo: { name: 'Transformator', zeichen: 'transformator', nr: '1U 1V 2U 2V', praefix: 'T', werte: { ue: 230 / 12 } },
         taster: { name: 'Taster', zeichen: 'taster-schliesser', nr: '3 4', praefix: 'S' },
+        tasteroeffner: { name: 'Taster (Öffner, AUS)', zeichen: 'taster-oeffner', nr: '1 2', praefix: 'S' },
         schalter: { name: 'Schalter', zeichen: 'ausschalter', nr: '1 2', praefix: 'S' },
         wechsler: { name: 'Wechselschalter', zeichen: 'ch-schema3', nr: '3 1 2', praefix: 'S' },
         wahlschalter: { name: 'Wahlschalter', zeichen: 'wahlschalter', nr: 'C 1 2', praefix: 'S' },
@@ -773,9 +779,19 @@ const TemperaturalarmModell = (() => {
         motorSchutz: 'Motor mit Leitungsschutz und Motorschutz',
         stern: 'Drehstrommotor in Stern',
         dreieck: 'Drehstrommotor in Dreieck',
-        verteilung: 'Verteilung mit Sicherung und FI/RCD'
+        verteilung: 'Verteilung mit Sicherung und FI/RCD',
+        ausschaltung: 'Lampe mit Ausschalter',
+        wechsel: 'Wechselschaltung: Lampe von zwei Stellen',
+        selbsthaltung: 'Schütz mit Selbsthaltung'
     };
     const istBeispiel = (id) => Object.hasOwn(beispiele, id);
+    const uebungsreihe = [
+        { art: 'ausschaltung', lernziel: 'Ausschaltung – eine Lampe mit einem Ausschalter schalten' },
+        { art: 'wechsel', lernziel: 'Wechselschaltung – eine Lampe von zwei Stellen schalten' },
+        { art: 'selbsthaltung', lernziel: 'Schütz mit Selbsthaltung – Halten über Hilfskontakt 13–14' },
+        { art: 'motorMinuterie', lernziel: 'Motor-Minuterie – Schütz, Zeitrelais und Betriebsanzeige' },
+        { art: 'motorSchutz', lernziel: 'Motor mit Leitungsschutz und Motorschutz – Auslösen beobachten' }
+    ];
     function beispiel(id, art) {
         if (art === 'stern' || art === 'dreieck')
             return drehstromBeispiel(id, art);
@@ -785,6 +801,12 @@ const TemperaturalarmModell = (() => {
             return verteilungBeispiel(id);
         if (art === 'motorSchutz')
             return motorSchutzBeispiel(id);
+        if (art === 'ausschaltung')
+            return ausschaltungBeispiel(id);
+        if (art === 'wechsel')
+            return wechselBeispiel(id);
+        if (art === 'selbsthaltung')
+            return selbsthaltungBeispiel(id);
         let projekt = leer(id);
         const motor = art === 'motor';
         const gruppen = [
@@ -910,7 +932,75 @@ const TemperaturalarmModell = (() => {
             ['G1:L', 'F1:1'], ['F1:2', 'Q1:1'], ['Q1:2', 'M1:U1'], ['M1:U2', 'G1:N']
         ]);
         return { ...p, adern, entwurf: { ...p.entwurf, name: beispiele.motorSchutz,
-                auftrag: { text: 'Der Motor liegt am Netz über den Leitungsschutz F1 und den Motorschutz Q1. Löse einen Fehlerfall aus, wenn du möchtest, und beobachte, welches Gerät auslöst.', muster: adern } } };
+                auftrag: { text: 'Der Motor liegt am Netz über den Leitungsschutz F1 und den Motorschutz Q1. Löse einen Fehlerfall aus, wenn du möchtest, und beobachte, welches Gerät auslöst.', muster: adern,
+                    start: adern.map(a => ({ ...a, nach: null })),
+                    prueffaelle: [{ temperatur: 20, sekunden: 0, stellungen: {}, name: 'Motor läuft am Netz', signal: 'M1', aktiv: true }] } } };
+    }
+    function ausschaltungBeispiel(id) {
+        let p = einfuegen(leer(id), 'quelle', null, [100, 250]);
+        p = einfuegen(p, 'schalter', null, [250, 145]);
+        p = einfuegen(p, 'lampe', null, [570, 265]);
+        const adern = beispielAdern([
+            ['G1:L', 'S1:1'], ['S1:2', 'P1:X1'], ['P1:X2', 'G1:N']
+        ]);
+        const ruhe = { temperatur: 20, sekunden: 0, stellungen: {} };
+        const taste = (id) => ({ ...ruhe, stellungen: { [id]: 1 } });
+        const prueffaelle = [
+            { ...ruhe, name: 'Ausschalter aus: Lampe dunkel', signal: 'P1', aktiv: false },
+            { ...taste('S1'), name: 'Ausschalter ein: Lampe leuchtet', signal: 'P1', aktiv: true }
+        ];
+        return { ...p, adern, entwurf: { ...p.entwurf, name: beispiele.ausschaltung,
+                auftrag: { text: 'Verbinde den Ausschalter S1 so in die Zuleitung, dass er die Lampe schaltet. Prüfe die Lampe in beiden Stellungen.',
+                    muster: adern, start: adern.map(a => ({ ...a, nach: null })), prueffaelle } } };
+    }
+    function wechselBeispiel(id) {
+        let p = einfuegen(leer(id), 'quelle', null, [100, 250]);
+        p = einfuegen(p, 'wechsler', null, [230, 145]);
+        p = einfuegen(p, 'wechsler', null, [420, 145]);
+        p = einfuegen(p, 'lampe', null, [600, 265]);
+        const adern = beispielAdern([
+            ['G1:L', 'S1:3'], ['S1:1', 'S2:1'], ['S1:2', 'S2:2'], ['S2:3', 'P1:X1'], ['P1:X2', 'G1:N']
+        ]);
+        const stand = (s1, s2) => ({ temperatur: 20, sekunden: 0, stellungen: { S1: s1, S2: s2 } });
+        const prueffaelle = [
+            { ...stand(0, 0), name: 'Beide Schalter in Ausgangslage: Lampe leuchtet', signal: 'P1', aktiv: true },
+            { ...stand(1, 0), name: 'Ein Schalter umgelegt: Lampe dunkel', signal: 'P1', aktiv: false },
+            { ...stand(0, 1), name: 'Anderer Schalter umgelegt: Lampe dunkel', signal: 'P1', aktiv: false },
+            { ...stand(1, 1), name: 'Beide umgelegt: Lampe leuchtet wieder', signal: 'P1', aktiv: true }
+        ];
+        return { ...p, adern, entwurf: { ...p.entwurf, name: beispiele.wechsel,
+                auftrag: { text: 'Verbinde die beiden Wechselschalter S1 und S2 mit der Lampe. Lege beide Schalter um und prüfe die Lampe nach jedem Schritt.',
+                    muster: adern, start: adern.map(a => ({ ...a, nach: null })), prueffaelle } } };
+    }
+    function selbsthaltungBeispiel(id) {
+        let p = einfuegen(leer(id), 'quelle', null, [100, 250]);
+        p = einfuegen(p, 'tasteroeffner', null, [250, 145]);
+        p = einfuegen(p, 'taster', null, [360, 145]);
+        p = einfuegen(p, 'schuetz', null, [360, 330]);
+        p = einfuegen(p, 'schliesser', 'Q1', [480, 145]);
+        p = einfuegen(p, 'hauptkontakt', 'Q1', [600, 145]);
+        p = einfuegen(p, 'lampe', null, [600, 330]);
+        const adern = beispielAdern([
+            ['G1:L', 'J1'], ['J1', 'S1:1'], ['J1', 'Q1k2:1'],
+            ['S1:2', 'J2'], ['J2', 'S2:3'], ['J2', 'Q1k1:13'],
+            ['S2:4', 'J3'], ['Q1k1:14', 'J3'], ['J3', 'Q1:A1'],
+            ['Q1:A2', 'G1:N'], ['Q1k2:2', 'P1:X1'], ['P1:X2', 'G1:N']
+        ]);
+        const knoten = { J1: [90, 120], J2: [250, 210], J3: [360, 230] };
+        const ruhe = { temperatur: 20, sekunden: 0, stellungen: {} };
+        const taste = (id) => ({ ...ruhe, stellungen: { [id]: 1 } });
+        const prueffaelle = [
+            { ...ruhe, name: 'Ruhelage: Schütz aus, Lampe dunkel', signal: 'P1', aktiv: false },
+            { ...taste('S2'), name: 'EIN gedrückt: Schütz zieht an', signal: 'Q1', aktiv: true },
+            { ...ruhe, name: 'EIN losgelassen: Schütz hält sich', signal: 'Q1', aktiv: true, schritte: [taste('S2'), ruhe] },
+            { ...ruhe, name: 'EIN losgelassen: Lampe leuchtet', signal: 'P1', aktiv: true, schritte: [taste('S2'), ruhe] },
+            { ...taste('S1'), name: 'AUS gedrückt: Schütz fällt ab', signal: 'Q1', aktiv: false, schritte: [taste('S2'), ruhe] },
+            { ...taste('S1'), name: 'AUS gedrückt: Lampe dunkel', signal: 'P1', aktiv: false, schritte: [taste('S2'), ruhe] }
+        ];
+        return { ...p, adern, entwurf: { ...p.entwurf, name: beispiele.selbsthaltung, knoten,
+                namen: { ...p.entwurf.namen, S1: 'AUS', S2: 'EIN', Q1: 'Schütz', P1: 'Lampe' },
+                auftrag: { text: 'Verdrahte EIN (Schliesser) und AUS (Öffner) so, dass das Schütz nach dem Loslassen von EIN angezogen bleibt. Der Hilfskontakt 13–14 liegt parallel zu EIN. Prüfe Halten und Abfallen über AUS.',
+                    muster: adern, start: adern.map(a => ({ ...a, nach: null })), prueffaelle } } };
     }
     function verteilungBeispiel(id) {
         let p = leer(id);
@@ -1082,6 +1172,7 @@ const TemperaturalarmModell = (() => {
             ...(e.auftrag.muster ? { muster: adernFiltern(e.auftrag.muster) } : {}),
             ...(e.auftrag.start ? { start: adernFiltern(e.auftrag.start) } : {}),
             ...(e.auftrag.freieBauteile ? { freieBauteile: e.auftrag.freieBauteile.filter(id => gruppen.has(id)) } : {}),
+            ...(e.auftrag.ohneBeschriftung ? { ohneBeschriftung: e.auftrag.ohneBeschriftung.filter(id => gruppen.has(id)) } : {}),
             ...(gueltigeFaelle.length ? { prueffaelle: gueltigeFaelle } : {})
         } : undefined;
         return { ...projekt, adern: adernFiltern(projekt.adern), orte: ortFiltern(projekt.orte),
@@ -1097,7 +1188,7 @@ const TemperaturalarmModell = (() => {
         const zeitRelais = {};
         for (const t of e.teile) {
             const name = e.namen[t.bmk] ?? t.bmk;
-            if (t.zeichen === 'taster-schliesser')
+            if (t.zeichen === 'taster-schliesser' || t.zeichen === 'taster-oeffner')
                 bedienung.push(aus(t.id, t.bmk + ' · ' + name));
             if (t.zeichen === 'ausschalter' || t.zeichen === 'positionsschalter')
                 bedienung.push(aus(t.id, t.bmk + ' · ' + name, 'schalter'));
@@ -1122,7 +1213,8 @@ const TemperaturalarmModell = (() => {
             titel: e.name, kapitel: e.lernkopie ? 'Lernkopie' : 'Eigene Übung',
             beschreibung: e.lernkopie ? e.auftrag?.text ?? '' : '',
             spannungen: e.teile.some(t => t.katalog === 'drehstromquelle') ? 'Drehstrom · 3 × 400/230 V' : 'Schaltung · Wechselspannung', temperatur: e.teile.some(t => t.zeichen === 'temperaturfuehler'), zeitRelais,
-            geraete: e.namen, teile: e.teile, knoten: e.knoten, orte: projekt.orte, kabel: projekt.kabel,
+            geraete: Object.fromEntries(Object.entries(e.namen).map(([bmk, name]) => [bmk, e.lernkopie && e.auftrag?.ohneBeschriftung?.includes(bmk) ? '' : name])),
+            teile: e.teile, knoten: e.knoten, orte: projekt.orte, kabel: projekt.kabel,
             adern: [], muster: e.lernkopie ? e.auftrag?.muster ?? [] : [],
             raeume: e.raeume, bedienung, signale, fehler: ''
         };
@@ -1904,6 +1996,11 @@ const TemperaturalarmModell = (() => {
             || new Set(auftrag.freieBauteile).size !== auftrag.freieBauteile.length
             || !auftrag.freieBauteile.every(id => gruppen.has(id))))
             return false;
+        if (auftrag.ohneBeschriftung !== undefined && (!Array.isArray(auftrag.ohneBeschriftung)
+            || auftrag.ohneBeschriftung.length > 40
+            || new Set(auftrag.ohneBeschriftung).size !== auftrag.ohneBeschriftung.length
+            || !auftrag.ohneBeschriftung.every(id => gruppen.has(id))))
+            return false;
         if (e.eingesetzt !== undefined && (!e.lernkopie || !Array.isArray(e.eingesetzt) ||
             new Set(e.eingesetzt).size !== e.eingesetzt.length ||
             !e.eingesetzt.every(id => auftrag.freieBauteile?.includes(id))))
@@ -1999,9 +2096,53 @@ const TemperaturalarmModell = (() => {
             return null;
         return { ...p, entwurf: { ...e, diagnoseStand: { ...d, messungen: d.messungen.concat(wert) } } };
     }
+    function netzeVon(adern) {
+        const vater = new Map();
+        const suche = (x) => {
+            const v = vater.get(x);
+            if (v === undefined || v === x)
+                return x;
+            const wurzel = suche(v);
+            vater.set(x, wurzel);
+            return wurzel;
+        };
+        for (const a of adern) {
+            if (!a.nach)
+                continue;
+            const q = suche(a.von), r = suche(a.nach);
+            if (q !== r)
+                vater.set(q, r);
+        }
+        return suche;
+    }
+    function verbindungenPruefen(projekt) {
+        const e = projekt.entwurf;
+        const muster = e?.auftrag?.muster;
+        if (!e || !muster)
+            return [];
+        const reihen = new Set(e.teile.filter(t => t.katalog === 'reihenklemme').flatMap(t => t.klemmen.map(nr => t.id + ':' + nr)));
+        const melde = (s) => s.includes(':') && !reihen.has(s);
+        const stellen = (adern) => [...new Set(adern.filter(a => a.nach).flatMap(a => [a.von, a.nach]))].filter(melde).sort();
+        const gruppen = (liste, netz) => {
+            const gruppe = new Map();
+            for (const s of liste)
+                gruppe.set(netz(s), [...(gruppe.get(netz(s)) ?? []), s]);
+            return [...gruppe.values()];
+        };
+        const soll = netzeVon(muster), ist = netzeVon(projekt.adern);
+        const fehlt = gruppen(stellen(muster), soll).flatMap(g => g.slice(1)
+            .filter(s => ist(s) !== ist(g[0])).map(s => 'Verbindung fehlt: ' + g[0] + ' – ' + s));
+        const zusatz = gruppen(stellen(projekt.adern), ist).flatMap(g => g.slice(1)
+            .filter(s => soll(s) !== soll(g[0])).map(s => 'Zusätzliche Verbindung: ' + g[0] + ' – ' + s));
+        return [...fehlt, ...zusatz];
+    }
+    const wirkung = (art, aktiv) => aktiv
+        ? { motor: 'laufen', lampe: 'leuchten', hupe: 'ertönen', summer: 'ertönen', glocke: 'ertönen', relais: 'anziehen' }[art]
+        : { motor: 'stillstehen', lampe: 'dunkel bleiben', hupe: 'still bleiben', summer: 'still bleiben', glocke: 'still bleiben', relais: 'abfallen' }[art];
     function pruefen(projekt) {
         const faelle = faelleVon(projekt.entwurf?.auftrag);
         const modell = fuerProjekt(projekt);
+        const verbindungen = fehlendeBauteile(projekt).length ? [] : verbindungenPruefen(projekt);
         const ergebnisse = faelle.map((fall, index) => {
             const name = fall.name || 'Prüffall ' + (index + 1);
             const signal = modell.signale.find(s => s.id === fall.signal);
@@ -2032,15 +2173,23 @@ const TemperaturalarmModell = (() => {
             const diagnose = gruppe ? modell.diagnose(projekt, stand.ergebnis, gruppe) : null;
             const hinweisPin = bestanden || fehlerAktiv(projekt) ? undefined : diagnose?.offen?.ziel ?? diagnose?.kontakt?.von
                 ?? erwarteteKlemme;
-            return { name, bestanden, meldung: signal.name + ' ist ' + (ist ? 'aktiv' : 'inaktiv') +
-                    (hinweisPin ? '. Kontrolliere den Anschluss an ' + modell.pinNamen(hinweisPin) : '') +
-                    (bestanden ? '. Der Soll-Zustand ist erfüllt.' : '. Erwartet: ' + (fall.aktiv ? 'aktiv.' : 'inaktiv.')),
+            const bedingung = Object.entries(fall.stellungen)
+                .map(([id, s]) => (projekt.entwurf.teile.find(t => t.id === id)?.bmk ?? id) + (s ? ' gedrückt' : ' losgelassen')).join(' und ');
+            const melder = signal.name.split(' · ')[0];
+            return { name, bestanden, meldung: 'Verhalten: ' + (bedingung ? 'Bei ' + bedingung : 'Ohne Bedienung')
+                    + ' sollte ' + melder + ' ' + wirkung(signal.art, fall.aktiv)
+                    + (bestanden ? '. Der Soll-Zustand ist erfüllt.'
+                        : '. Ist: ' + (ist ? 'aktiv' : 'inaktiv') + '.' + (hinweisPin ? ' Kontrolliere den Anschluss an ' + modell.pinNamen(hinweisPin) : '')),
                 ...(hinweisPin ? { hinweisPin } : {}) };
         });
         const anzahl = ergebnisse.filter(f => f.bestanden).length;
-        return { bestanden: !!faelle.length && anzahl === faelle.length, ergebnisse,
+        const bestanden = !!faelle.length && anzahl === faelle.length && !verbindungen.length;
+        return { bestanden, ergebnisse, verbindungen,
             meldung: !faelle.length ? 'Lege zuerst einen Soll-Zustand fest.'
-                : ergebnisse.length === 1 ? ergebnisse[0].meldung : anzahl + ' von ' + faelle.length + ' Prüffällen erfüllt.' };
+                : ergebnisse.length === 1 && !ergebnisse[0].bestanden ? ergebnisse[0].meldung
+                    : anzahl !== faelle.length ? anzahl + ' von ' + faelle.length + ' Prüffällen erfüllt.'
+                        : verbindungen.length ? verbindungen.length + ' Verbindung' + (verbindungen.length === 1 ? ' weicht' : 'en weichen') + ' von der Musterlösung ab.'
+                            : ergebnisse.length === 1 ? ergebnisse[0].meldung : anzahl + ' von ' + faelle.length + ' Prüffällen erfüllt.' };
     }
     const modelle = Object.fromEntries(codes.map(code => [code, fuer(code, vorlagen[code])]));
     const istProjekt = (p) => {
@@ -2055,5 +2204,5 @@ const TemperaturalarmModell = (() => {
     };
     const fuerProjekt = (p) => p.entwurf ? fuer('eigen', entwurfsvorlage(p)) : modelle[vorlagenCode(p)];
     return { ...modelle.alarm, modelle, codes, aufgabeVon, istAufgabe, istModus, istProjekt, fuerProjekt, klemmenLeisten, klemmenNummerieren, klemmeVerschieben, klemmeLeisteSetzen, klemmeBruecke,
-        katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, amperemeterEinsetzen, fehlerarten, fehlerStellen, kontaktPins, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen, austauschErsatz, austauschPlan, austauschen };
+        katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, uebungsreihe, amperemeterEinsetzen, fehlerarten, fehlerStellen, kontaktPins, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen, austauschErsatz, austauschPlan, austauschen };
 })();

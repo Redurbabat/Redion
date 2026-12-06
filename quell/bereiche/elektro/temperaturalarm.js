@@ -328,6 +328,7 @@ const Temperaturalarm = (() => {
                 ${aktion('import', 'Projekt importieren')}${aktion('export', 'Projekt exportieren')}
                 ${aktion('aderetiketten-export', 'Aderetiketten als CSV speichern')}
                 ${aktion('plan-drucken', 'Plan als PDF speichern')}
+                ${aktion('lehrmittel', 'Lehrmittel-Abgleich')}
                 ${aktion('start-werkstatt', 'Werkstatt beim Start öffnen')}
               </div>
             </section>
@@ -441,6 +442,58 @@ const Temperaturalarm = (() => {
             fenster.addEventListener('close', () => fenster.remove(), { once: true });
             fenster.showModal();
             return form;
+        }
+        const speicherLehrmittel = 'elektro:lehrmittel-abgleich:v1';
+        const lehrmittelGruppen = {
+            G: 'Spannungsquellen', S: 'Schalter und Taster', K: 'Relais und Kontakte', Q: 'Schütze und Motorschutz',
+            P: 'Lampen und Melder', M: 'Motoren', F: 'Schutzgeräte', B: 'Fühler und Endschalter', R: 'Widerstände',
+            T: 'Transformatoren', X: 'Klemmen', A: 'Messgeräte'
+        };
+        function lehrmittelLesen() {
+            const roh = Store.getMeta(speicherLehrmittel, {});
+            const ergebnis = {};
+            if (!roh || typeof roh !== 'object' || Array.isArray(roh))
+                return ergebnis;
+            for (const [id, wert] of Object.entries(roh)) {
+                if (!werkstatt.istKatalog(id) || !wert || typeof wert !== 'object')
+                    continue;
+                const notiz = wert.notiz;
+                ergebnis[id] = { haken: wert.haken === true, notiz: typeof notiz === 'string' ? notiz.slice(0, 200) : '' };
+            }
+            return ergebnis;
+        }
+        function lehrmittelDialog() {
+            const alle = Object.entries(werkstatt.katalog);
+            const stand = lehrmittelLesen();
+            const zaehlText = () => `${Object.values(lehrmittelLesen()).filter(e => e.haken).length} von ${alle.length} abgeglichen`;
+            const zeile = (id, art) => {
+                const eintrag = stand[id] ?? { haken: false, notiz: '' };
+                const klemmen = art.nr.split(' ').filter(Boolean);
+                const probe = { id: 'abgleich-' + id, bmk: 'X', zeichen: art.zeichen, punkt: [0, 0], klemmen, katalog: id };
+                return `<li class="ta-abgleich-zeile" data-abgleich="${esc(id)}">
+          <svg class="ta-abgleich-zeichen" viewBox="-70 -42 140 84" aria-hidden="true" focusable="false">${zeichenSvg(probe, true)}</svg>
+          <div class="ta-abgleich-text"><b>${esc(art.name)}</b>
+          <span>Kennbuchstabe ${esc(art.praefix)} · Klemmen ${klemmen.length ? klemmen.map(k => esc(k)).join(', ') : 'keine'}</span></div>
+          <label class="ta-abgleich-haken"><input type="checkbox" name="haken-${esc(id)}" data-haken="${esc(id)}"${eintrag.haken ? ' checked' : ''}> stimmt mit meinem Lehrmittel überein</label>
+          <label class="ta-abgleich-notiz">Notiz <textarea name="notiz-${esc(id)}" data-notiz="${esc(id)}" maxlength="200" rows="2">${esc(eintrag.notiz)}</textarea></label>
+        </li>`;
+            };
+            const reihenfolge = Object.keys(lehrmittelGruppen);
+            const gruppe = (titel, eintraege) => eintraege.length ? `<section class="ta-abgleich-gruppe"><h3>${esc(titel)}</h3><ul>${eintraege.map(([id, art]) => zeile(id, art)).join('')}</ul></section>` : '';
+            const inhalt = reihenfolge.map(k => gruppe(lehrmittelGruppen[k], alle.filter(([, a]) => a.praefix === k)))
+                .concat(gruppe('Weitere Bauteile', alle.filter(([, a]) => !reihenfolge.includes(a.praefix)))).join('');
+            const form = dialog('Lehrmittel-Abgleich', `<p class="ta-abgleich-zaehl" aria-live="polite" data-zaehl>${esc(zaehlText())}</p>
+        <p>Lege dein Lehrmittel neben diese Liste und setze das Häkchen, wenn Schaltzeichen, Name, Kennbuchstabe und Klemmen übereinstimmen. Die Notiz ist für dich.</p>${inhalt}`, 'Fertig', () => undefined);
+            form.classList.add('ta-abgleich');
+            const zaehl = form.querySelector('[data-zaehl]');
+            const speichern = (id, teil) => {
+                const werte = lehrmittelLesen();
+                werte[id] = { ...(werte[id] ?? { haken: false, notiz: '' }), ...teil };
+                Store.setMeta(speicherLehrmittel, werte);
+                zaehl.textContent = zaehlText();
+            };
+            form.querySelectorAll('[data-haken]').forEach(feld => feld.addEventListener('change', () => speichern(feld.dataset.haken, { haken: feld.checked })));
+            form.querySelectorAll('[data-notiz]').forEach(feld => feld.addEventListener('input', () => speichern(feld.dataset.notiz, { notiz: feld.value.slice(0, 200) })));
         }
         function eigeneKopie(neu, meldung) {
             schalten(neu);
@@ -1198,7 +1251,8 @@ const Temperaturalarm = (() => {
                 return undefined;
             });
         }
-        async function druckPDF(variante = 'plan', einBlatt = false) {
+        let blattWahl = { aufgabe: true, material: true, messung: true, kopf: true };
+        async function druckPDF(variante = 'plan', einBlatt = false, wahl = blattWahl) {
             const name = modell.titel;
             const auftrag = projekt.entwurf?.auftrag;
             const aktuell = projekt, aktuellesModell = modell;
@@ -1209,6 +1263,7 @@ const Temperaturalarm = (() => {
             const vorher = ansicht;
             let schema, grundriss;
             let adern, klemmen;
+            let materialZeilen = [], messZeilen = [];
             try {
                 projekt = quelle;
                 modell = werkstatt.fuerProjekt(quelle);
@@ -1218,6 +1273,24 @@ const Temperaturalarm = (() => {
                 grundriss = grundrissBild();
                 adern = projekt.adern.map(a => [a.id.slice(1), modell.pinNamen(a.von), a.nach ? modell.pinNamen(a.nach) : 'Offen', leiterVon(a) ?? '—']);
                 klemmen = [...modell.pinTeile].map(([p, t]) => [modell.pinNamen(p), t.bmk, modell.geraete[t.bmk] ?? t.bmk]);
+                if (einBlatt) {
+                    materialZeilen = werkstatt.materialliste(quelle).geraete.map(([bezeichnung, menge, kennzeichen]) => [String(menge), bezeichnung, kennzeichen]);
+                    if (wahl.messung) {
+                        const erg = modell.takt(projekt, temperatur, {}, {}, {}).ergebnis;
+                        messZeilen = (auftrag?.fehlersuche?.schritte ?? []).map(s => {
+                            let soll = '';
+                            if (variante === 'loesung') {
+                                if (s.art === 'durchgang')
+                                    soll = modell.durchgang(projekt, erg, s.von, s.nach) ? 'Durchgang' : 'kein Durchgang';
+                                else {
+                                    const spannung = modell.spannung(projekt, erg, s.von, s.nach);
+                                    soll = spannung === null ? 'nicht bestimmbar' : Stromfluss.zeige(spannung, 'V');
+                                }
+                            }
+                            return [s.von + ' – ' + s.nach, s.hinweis, soll];
+                        });
+                    }
+                }
             }
             finally {
                 projekt = aktuell;
@@ -1275,6 +1348,112 @@ const Temperaturalarm = (() => {
         .ta-aderetiketten path { fill: none; stroke: #253b51; }
         .ta-aderetiketten text { font-size: 12px; font-weight: bold; }
       `;
+            if (einBlatt) {
+                const titel = variante === 'loesung' ? 'Musterlösung' : 'Übungsblatt';
+                const rand = 40, inhalt = breite - 80, unten = hoehe - 50;
+                const umbrechen = (c, text, max) => {
+                    const zeilen = [];
+                    for (const absatz of text.split('\n')) {
+                        let zeile = '';
+                        for (const wort of absatz.split(/\s+/).filter(Boolean)) {
+                            const vorschlag = zeile ? zeile + ' ' + wort : wort;
+                            if (zeile && c.measureText(vorschlag).width > max) {
+                                zeilen.push(zeile);
+                                zeile = wort;
+                            }
+                            else
+                                zeile = vorschlag;
+                        }
+                        zeilen.push(zeile);
+                    }
+                    return zeilen;
+                };
+                let { canvas, ctx } = seite(titel, 1);
+                let y = 124;
+                const neueSeite = async () => {
+                    await sammeln(canvas);
+                    ({ canvas, ctx } = seite(titel + ' · Fortsetzung', seiten.length + 1));
+                    y = 124;
+                };
+                const platz = async (hoehe) => { if (y + hoehe > unten)
+                    await neueSeite(); };
+                const tabelle = async (kopf, spalten, breiten, zeilen) => {
+                    const kopfZeichnen = () => {
+                        ctx.font = 'bold 16px sans-serif';
+                        kopf.forEach((text, i) => ctx.fillText(text, spalten[i], y, breiten[i]));
+                        y += 26;
+                        ctx.font = '16px sans-serif';
+                    };
+                    await platz(52);
+                    kopfZeichnen();
+                    ctx.font = '16px sans-serif';
+                    for (const [i, zeile] of zeilen.entries()) {
+                        const umbrueche = zeile.map((text, j) => umbrechen(ctx, text, breiten[j]));
+                        const hoehe = 20 * (Math.max(1, ...umbrueche.map(u => u.length)) - 1) + 24;
+                        if (y + hoehe > unten) {
+                            await neueSeite();
+                            kopfZeichnen();
+                        }
+                        ctx.fillStyle = i % 2 ? '#eff3f8' : '#fff';
+                        ctx.fillRect(rand, y - 18, inhalt, hoehe - 1);
+                        ctx.fillStyle = '#172534';
+                        umbrueche.forEach((textZeilen, j) => textZeilen.forEach((text, k) => ctx.fillText(text, spalten[j], y + 20 * k, breiten[j])));
+                        y += hoehe;
+                    }
+                    y += 14;
+                };
+                const ueberschrift = async (text) => {
+                    await platz(60);
+                    ctx.font = 'bold 20px sans-serif';
+                    ctx.fillText(text, rand, y, inhalt);
+                    y += 30;
+                    ctx.font = '18px sans-serif';
+                };
+                if (wahl.kopf) {
+                    ctx.font = '17px sans-serif';
+                    ctx.fillText('Name _______________________________     Datum ____________________     Klasse __________', rand, y, inhalt);
+                    y += 44;
+                }
+                const svg = new DOMParser().parseFromString(schema.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '), 'image/svg+xml').documentElement;
+                svg.setAttribute('width', '820');
+                svg.setAttribute('height', '490');
+                const stil = svg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'style');
+                stil.textContent = svgStil;
+                svg.prepend(stil);
+                const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));
+                try {
+                    const bild = new Image();
+                    bild.src = url;
+                    await bild.decode();
+                    const w = 772, h = w * bild.height / bild.width;
+                    ctx.drawImage(bild, (breite - w) / 2, y, w, h);
+                    y += h + 28;
+                }
+                finally {
+                    URL.revokeObjectURL(url);
+                }
+                if (wahl.aufgabe) {
+                    await ueberschrift('Aufgabenstellung');
+                    for (const zeile of umbrechen(ctx, auftrag?.text ?? '', inhalt)) {
+                        await platz(26);
+                        ctx.fillText(zeile, rand, y, inhalt);
+                        y += 26;
+                    }
+                    y += 14;
+                }
+                if (wahl.material) {
+                    await ueberschrift('Materialliste');
+                    await tabelle(['Menge', 'Bezeichnung', 'Kennzeichen'], [rand, 150, 800], [100, 640, 260], materialZeilen.length ? materialZeilen : [['—', 'Keine Bauteile eingesetzt', '']]);
+                }
+                if (wahl.messung) {
+                    await ueberschrift('Messprotokoll');
+                    const zeilen = messZeilen.length ? messZeilen.map(z => [...z, '']) : Array.from({ length: 8 }, () => ['', '', '', '']);
+                    await tabelle(['Messstelle', 'Schaltzustand', 'Soll', 'Ist'], [rand, 300, 620, 860], [250, 310, 230, 200], zeilen);
+                }
+                await sammeln(canvas);
+                await dateien.speichern(await PdfOriginal.ausBildern(seiten), dateiname + (variante === 'loesung' ? '-musterloesung-A4' : '-uebungsblatt-A4') + '.pdf');
+                return;
+            }
             if (variante === 'aufgabe' && !einBlatt) {
                 let { canvas, ctx } = seite('Aufgabenblatt', 1);
                 ctx.font = '18px sans-serif';
@@ -1324,46 +1503,15 @@ const Temperaturalarm = (() => {
                     const bild = new Image();
                     bild.src = url;
                     await bild.decode();
-                    const w = einBlatt ? 772 : breite - 80;
+                    const w = breite - 80;
                     ctx.drawImage(bild, 40, 105, w, w * bild.height / bild.width);
-                    if (einBlatt) {
-                        ctx.font = '16px sans-serif';
-                        ctx.fillText('Name _______________________     Datum ______________', 40, 610);
-                        ctx.fillText('Messstelle / Betriebszustand', 40, 652);
-                        ctx.fillText('Messwert und Einheit', 472, 652);
-                        for (const y of [682, 716, 750])
-                            ctx.fillRect(40, y, w, 1);
-                        ctx.font = 'bold 19px sans-serif';
-                        ctx.fillText('Arbeitsauftrag', 830, 134);
-                        const text = auftrag?.text ?? '';
-                        let schrift = 16, zeilen = [];
-                        for (; schrift >= 8; schrift--) {
-                            ctx.font = schrift + 'px sans-serif';
-                            zeilen = [];
-                            for (const absatz of text.split('\n')) {
-                                let zeile = '';
-                                for (const wort of absatz.split(/\s+/)) {
-                                    if (zeile && ctx.measureText(zeile + ' ' + wort).width > 250) {
-                                        zeilen.push(zeile);
-                                        zeile = '';
-                                    }
-                                    zeile += (zeile ? ' ' : '') + wort;
-                                }
-                                zeilen.push(zeile);
-                            }
-                            if (zeilen.length * (schrift + 3) < 570)
-                                break;
-                        }
-                        const abstand = Math.min(schrift + 3, 570 / Math.max(1, zeilen.length));
-                        zeilen.forEach((z, i) => ctx.fillText(z, 830, 163 + i * abstand, 250));
-                    }
                     await sammeln(canvas);
                 }
                 finally {
                     URL.revokeObjectURL(url);
                 }
             }
-            for (const { titel, kopf, zeilen } of variante === 'aufgabe' || einBlatt ? [] : [
+            for (const { titel, kopf, zeilen } of variante === 'aufgabe' ? [] : [
                 { titel: 'Klemmenliste', kopf: ['Klemme', 'Bauteil', 'Bezeichnung'], zeilen: klemmen },
                 { titel: 'Aderliste', kopf: ['Ader', 'Von', 'Nach', 'Kennzeichen'], zeilen: adern }
             ]) {
@@ -1387,7 +1535,27 @@ const Temperaturalarm = (() => {
                 }
             }
             const ende = variante === 'aufgabe' ? '-Aufgabenblatt' : variante === 'loesung' ? '-Musterloesung' : '';
-            await dateien.speichern(await PdfOriginal.ausBildern(seiten), dateiname + ende + (einBlatt ? '-A4' : '') + '.pdf');
+            await dateien.speichern(await PdfOriginal.ausBildern(seiten), dateiname + ende + '.pdf');
+        }
+        function uebungsblattDialog() {
+            const haken = (name, text, an) => `<label class="ta-check"><input type="checkbox" name="${name}"${an ? ' checked' : ''}> ${text}</label>`;
+            dialog('Übungsblatt drucken', `<fieldset><legend>Was auf das Blatt kommt</legend>
+        ${haken('aufgabe', 'Aufgabenstellung', blattWahl.aufgabe)}
+        ${haken('material', 'Materialliste', blattWahl.material)}
+        ${haken('messung', 'Messprotokoll', blattWahl.messung)}
+        ${haken('kopf', 'Name / Datum / Klasse', blattWahl.kopf)}
+        </fieldset>
+        <small>Passt die Auswahl nicht auf eine A4-Seite, folgt eine zweite Seite. Die Musterlösung hat dieselben Teile, mit Soll-Werten.</small>`, 'PDF speichern', daten => {
+                blattWahl = { aufgabe: daten.has('aufgabe'), material: daten.has('material'), messung: daten.has('messung'), kopf: daten.has('kopf') };
+                blattDrucken('aufgabe', blattWahl);
+                return undefined;
+            });
+        }
+        function blattDrucken(variante, wahl) {
+            lauftext('Der Plan wird als PDF erstellt.');
+            void druckPDF(variante, true, wahl)
+                .then(() => lauftext('Plan-PDF erstellt.'))
+                .catch(() => lauftext('Das Plan-PDF konnte nicht erstellt werden.'));
         }
         function planWerkzeuge() {
             if (!bearbeitbar())
@@ -2117,9 +2285,12 @@ const Temperaturalarm = (() => {
               <input type="checkbox" name="ader" value="${k.id}"
                 ${a?.start && !a.start.some(v => v.von === k.von && v.nach === k.nach) ? 'checked' : ''}>
               ${esc(modell.pinNamen(k.von) + ' → ' + modell.pinNamen(k.nach))}</label>`).join('')}</section>
-            <section><h3>Bauteile</h3>${geraete().map(id => `<label class="ta-check">
+            <section><h3>Geräte</h3>${geraete().map(id => `<label class="ta-check">
               <input type="checkbox" name="geraet" value="${id}" ${a?.freieBauteile?.includes(id) ? 'checked' : ''}>
               ${esc(id + ' · ' + modell.geraete[id])}</label>`).join('')}</section>
+            <section><h3>Beschriftungen</h3>${geraete().map(id => `<label class="ta-check">
+              <input type="checkbox" name="beschriftung" value="${id}" ${a?.ohneBeschriftung?.includes(id) ? 'checked' : ''}>
+              ${esc(id)} · Beschriftung leeren</label>`).join('')}</section>
           </div>
         </fieldset>
         <fieldset data-assistent hidden><legend>Musterlösung prüfen</legend>
@@ -2147,18 +2318,20 @@ const Temperaturalarm = (() => {
                 }
                 const fehlende = new Set(daten.getAll('ader').map(String));
                 const freieBauteile = daten.getAll('geraet').map(String);
-                if (!fehlende.size && !freieBauteile.length) {
+                const ohneBeschriftung = daten.getAll('beschriftung').map(String);
+                if (!fehlende.size && !freieBauteile.length && !ohneBeschriftung.length) {
                     schritt = 1;
                     schrittAnzeigen();
-                    return 'Wähle mindestens eine Ader oder ein Bauteil aus.';
+                    return 'Wähle mindestens eine Ader, ein Gerät oder eine Beschriftung aus.';
                 }
                 const prueffaelle = werkstatt.faelleVon(a);
                 const neuerFall = { name: 'Funktionsprüfung', signal: String(daten.get('signal') ?? ''),
                     aktiv: daten.get('aktiv') === '1', temperatur, stellungen: { ...stellungen },
                     sekunden: Math.ceil(Math.max(0, ...Object.values(uhren))) };
-                const { prueffall: _alt, ...rest } = a ?? { text: '' };
+                const { prueffall: _alt, ohneBeschriftung: _altOhne, ...rest } = a ?? { text: '' };
                 const auftrag = { ...rest, text, muster: structuredClone(muster),
                     start: structuredClone(muster.filter(k => !fehlende.has(k.id))), freieBauteile,
+                    ...(ohneBeschriftung.length ? { ohneBeschriftung } : {}),
                     prueffaelle: prueffaelle.length && daten.has('behalten') ? prueffaelle : [neuerFall] };
                 const neu = { ...projekt, entwurf: { ...e, auftrag } };
                 const test = werkstatt.pruefen({ ...neu, adern: auftrag.muster });
@@ -2182,16 +2355,26 @@ const Temperaturalarm = (() => {
                 const daten = new FormData(form);
                 const fehlen = new Set(daten.getAll('ader').map(String));
                 const vorher = projekt;
+                const modellVorher = modell;
                 try {
                     const freieBauteile = daten.getAll('geraet').map(String);
+                    const ohne = daten.getAll('beschriftung').map(String);
                     const pins = new Set(e.teile.filter(t => freieBauteile.includes(t.bmk)).flatMap(t => t.klemmen.map(n => t.id + ':' + n)));
                     projekt = { ...projekt, adern: muster.filter(w => !fehlen.has(w.id) && !pins.has(w.von) && !pins.has(w.nach)),
-                        entwurf: { ...e, lernkopie: true, auftrag: { text: '', freieBauteile } } };
-                    vorschau.querySelector('div').innerHTML = inAnsicht('stromlauf', () => stromBild('ta-start-raster'));
+                        entwurf: { ...e, namen: { ...e.namen, ...Object.fromEntries(ohne.map(id => [id, '?'])) }, lernkopie: true, auftrag: { text: '', freieBauteile } } };
+                    const platz = freieBauteile.map(id => {
+                        const punkt = projekt.orte[id];
+                        return punkt ? `<g class="ta-platzhalter"><rect x="${punkt[0] - 46}" y="${punkt[1] - 22}" width="92" height="44" rx="6" fill="none" stroke="currentColor" stroke-dasharray="5 4"/><text x="${punkt[0]}" y="${punkt[1] + 4}" text-anchor="middle" font-size="11">hier fehlt ein Gerät</text></g>` : '';
+                    }).join('');
+                    modell = werkstatt.fuerProjekt(projekt);
+                    const bild = inAnsicht('stromlauf', () => stromBild('ta-start-raster'));
+                    const ende = bild.lastIndexOf('</svg>');
+                    vorschau.querySelector('div').innerHTML = ende < 0 ? bild : bild.slice(0, ende) + platz + bild.slice(ende);
                     vorschau.querySelector('div').inert = true;
                 }
                 finally {
                     projekt = vorher;
+                    modell = modellVorher;
                 }
             });
             zurueck.addEventListener('click', () => { vorschau.open = false; schritt--; schrittAnzeigen(); });
@@ -2460,7 +2643,8 @@ const Temperaturalarm = (() => {
                 return '';
             if (werkstatt.fehlerAktiv(projekt))
                 return diagnoseLeiste();
-            const bericht = pruefbericht?.ergebnisse.length ? `<ul class="ta-pruefbericht">${pruefbericht.ergebnisse.map(f => `<li><b>${esc(f.name)}</b> · ${f.bestanden ? 'Erfüllt' : 'Offen'} · ${esc(f.meldung)}
+            const verbindungen = (pruefbericht?.verbindungen ?? []).map(z => `<li class="ta-verbindung"><b>${esc(z)}</b></li>`).join('');
+            const bericht = pruefbericht && (pruefbericht.ergebnisse.length || verbindungen) ? `<ul class="ta-pruefbericht">${verbindungen}${pruefbericht.ergebnisse.map(f => `<li><b>${esc(f.name)}</b> · ${f.bestanden ? 'Erfüllt' : 'Offen'} · ${esc(f.meldung)}
           ${'hinweisPin' in f && f.hinweisPin ? aktion('lern-hinweis', 'Klemme zeigen', f.hinweisPin) : ''}</li>`).join('')}</ul>` : '';
             if (e.lernkopie) {
                 const fehlend = werkstatt.fehlendeBauteile(projekt);
@@ -4378,9 +4562,19 @@ const Temperaturalarm = (() => {
                 case 'material':
                     materialDialog();
                     return;
+                case 'lehrmittel':
+                    lehrmittelDialog();
+                    return;
                 case 'beispiele': {
-                    const form = dialog('Beispiel öffnen', `<label>Schaltung <select name="beispiel">${Object.entries(werkstatt.beispiele)
-                        .map(([key, name]) => `<option value="${key}">${esc(name)}</option>`).join('')}</select></label><div data-startform hidden><label>Startform<select name="startform">
+                    const reihe = werkstatt.uebungsreihe;
+                    const inReihe = new Set(reihe.map(r => r.art));
+                    const reiheOptionen = reihe.map((r, i) => `<option value="${r.art}">${i + 1} · ${esc(werkstatt.beispiele[r.art])}</option>`).join('');
+                    const weitereOptionen = Object.entries(werkstatt.beispiele).filter(([key]) => !inReihe.has(key))
+                        .map(([key, name]) => `<option value="${key}">${esc(name)}</option>`).join('');
+                    const reiheListe = `<section class="ta-uebungsreihe" aria-label="Übungsreihe"><h3>Übungsreihe</h3><ol>${reihe
+                        .map(r => `<li>${esc(r.lernziel)}</li>`).join('')}</ol></section>`;
+                    const form = dialog('Beispiel öffnen', `${reiheListe}<label>Schaltung <select name="beispiel">
+            <optgroup label="Übungsreihe">${reiheOptionen}</optgroup><optgroup label="Weitere Beispiele">${weitereOptionen}</optgroup></select></label><div data-startform hidden><label>Startform<select name="startform">
             <option value="fertig">Fertiger Plan</option><option value="teilweise">Teilweise verdrahtet</option>
             <option value="selbst">Selbst zeichnen</option><option value="fehler">Fehlersuche S2</option>
           </select></label></div>`, 'Beispiel als Projekt öffnen', daten => {
@@ -4517,13 +4711,17 @@ const Temperaturalarm = (() => {
                     pdfDialog();
                     return;
                 case 'blatt-a4':
+                    uebungsblattDialog();
+                    return;
                 case 'muster-a4':
+                    blattDrucken('loesung', blattWahl);
+                    return;
                 case 'plan-drucken':
                 case 'aufgabe-drucken':
                 case 'loesung-drucken': {
                     lauftext('Der Plan wird als PDF erstellt.');
                     const aktion = ziel?.dataset.aktion;
-                    void druckPDF(aktion === 'aufgabe-drucken' || aktion === 'blatt-a4' ? 'aufgabe' : aktion === 'loesung-drucken' || aktion === 'muster-a4' ? 'loesung' : 'plan', aktion === 'blatt-a4' || aktion === 'muster-a4')
+                    void druckPDF(aktion === 'aufgabe-drucken' ? 'aufgabe' : aktion === 'loesung-drucken' ? 'loesung' : 'plan', false)
                         .then(() => lauftext('Plan-PDF erstellt.'))
                         .catch(() => lauftext('Das Plan-PDF konnte nicht erstellt werden.'));
                     return;
