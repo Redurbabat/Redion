@@ -75,7 +75,7 @@ try {
         Stromfluss.spannungZwischen(n, ac, 'L1', 'L1'),
       ];
     });
-    assert.ok(Math.abs(messwerte[0] - 230 * Math.sqrt(3)) < 1e-9);
+    assert.ok(Math.abs(messwerte[0]! - 230 * Math.sqrt(3)) < 1e-9);
     assert.deepEqual(messwerte.slice(1), [230, -12, null, null, null]);
     if (mobil) {
       await editor.getByRole('button', { name: 'Bereiche' }).click();
