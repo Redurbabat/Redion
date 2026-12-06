@@ -70,4 +70,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" Redion-Zeichnen-Windows-x64.exe Redion-Zeichnen-Windows-x64.exe.sha256 \
             Redion-Windows-*.png --verify-tag --prerelease --latest=false \
             --title "Elektro-Werkstatt · Zeichnen und Verdrahten" \
-            --notes "Windows-x64-Setup mit gemeinsamer Aderfarbe und Kennzeichnung, Kabelbeschriftung an beiden Leitungsenden und Kabelzuordnung direkt im Installationsplan. Geprüft mit Update von v1810 und App-Skalierung bei 125 und 150 Prozent. Unsignierte Vorabversion."
+            --notes "Windows-x64-Setup mit gemeinsamer Aderfarbe und Kennzeichnung, Kabelbeschriftung im Installationsplan und Bauteiltausch mit Klemmenzuordnung. Geprüft mit Update von v1810 und App-Skalierung bei 125 und 150 Prozent. Unsignierte Vorabversion."

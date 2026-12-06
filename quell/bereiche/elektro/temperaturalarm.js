@@ -674,6 +674,64 @@ const Temperaturalarm = (() => {
                 return undefined;
             });
         }
+        function bauteiltauschDialog() {
+            const t = teilGewahlt();
+            if (!t || !bearbeitbar())
+                return;
+            const tausch = werkstatt.bauteiltausch(projekt, t.id);
+            if (!tausch?.ziele.length) {
+                lauftext('Für dieses Gerät gibt es keinen Ersatz mit passenden Anschlüssen.');
+                return;
+            }
+            const ziele = tausch.ziele.map(id => `<option value="${id}">${esc(werkstatt.katalog[id].name)}</option>`).join('');
+            const form = dialog('Bauteil ersetzen', `
+        <p>Aktuell · <strong>${esc(t.bmk + ' · ' + (modell.geraete[t.bmk] ?? t.id))}</strong></p>
+        <label>Ersatzbauteil <select name="ersatz" required>${ziele}</select></label>
+        <div class="ta-katalog-vorschau"></div>
+        <div class="ta-klemmenzuordnung"></div>`, 'Bauteil und Adern übernehmen', daten => {
+                const art = daten.get('ersatz');
+                if (!werkstatt.istKatalog(art))
+                    return 'Wähle ein Ersatzbauteil.';
+                const zuordnung = new Map(tausch.anschluesse.map((nr, i) => [nr, String(daten.get('klemme-' + i) ?? '')]));
+                if (new Set(zuordnung.values()).size !== zuordnung.size)
+                    return 'Ordne jedem Anschluss eine eigene Klemme zu.';
+                const neu = werkstatt.bauteilErsetzen(projekt, t.id, art, zuordnung);
+                if (!neu)
+                    return 'Die Klemmenzuordnung passt nicht zum Projekt oder zu seinen gespeicherten Prüfungen.';
+                const timer = tastTimer.get(t.id);
+                if (timer !== undefined)
+                    window.clearTimeout(timer);
+                tastTimer.delete(t.id);
+                if (gehalten?.id === t.id)
+                    gehalten = null;
+                delete stellungen[t.id];
+                if (t.zeichen.startsWith('spule'))
+                    delete uhren[t.bmk];
+                delete schutz[t.id];
+                setzen(neu, 'Bauteil ersetzen');
+                ersterPin = zweiterPin = zielPin = vergleichPin = null;
+                ecken = [];
+                gruppeZeigen(t.id);
+                hinweis = t.bmk + ' ersetzt. ' + zuordnung.size + ' Klemmen zugeordnet.';
+                return undefined;
+            });
+            const ersatzwahl = form.querySelector('[name="ersatz"]');
+            const bild = form.querySelector('.ta-katalog-vorschau');
+            const klemmen = form.querySelector('.ta-klemmenzuordnung');
+            const eintraege = katalogEintraege([]);
+            const vorschau = () => {
+                const ersatz = eintraege.find(k => k.id === ersatzwahl.value);
+                if (!ersatz)
+                    return;
+                bild.innerHTML = katalogVorschau(ersatz);
+                klemmen.innerHTML = tausch.anschluesse.map((nr, i) => `<label>${esc(modell.pinNamen(t.id + ':' + nr))}
+          <select name="klemme-${i}" required>
+            <option value="">Neue Klemme wählen</option>${ersatz.klemmen.map(k => `<option value="${esc(k)}"${k === nr ? ' selected' : ''}>${esc(k)}</option>`).join('')}
+          </select></label>`).join('');
+            };
+            ersatzwahl.addEventListener('change', vorschau);
+            vorschau();
+        }
         let zeichenwerkzeug = null;
         let linienStart = null;
         let knickEinfuegen = false;
@@ -2988,6 +3046,7 @@ const Temperaturalarm = (() => {
             const kontaktspiegel = spule && modell.kontakte(ergebnis).filter(k => modell.pinTeile.get(k.von)?.bmk === spule.bmk && modell.pinTeile.get(k.von)?.zeichen.startsWith('schuetz-'));
             const teilAktionen = bearbeitbar() && t ? `<div class="ta-bauteile">
         ${aktion('teil-bearbeiten', 'Bauteil bearbeiten')}
+        ${aktion('teil-ersetzen', 'Bauteil ersetzen')}
         ${aktion('kennzeichen', 'Kennzeichen ändern', t.bmk)}
         ${ansicht === 'stromlauf' ? aktion('teil-drehen', '90° drehen') : ''}
         ${istGrafik() || ansicht === 'grundriss' ? aktion('position', 'Position eingeben') : ''}
@@ -3454,6 +3513,9 @@ const Temperaturalarm = (() => {
                 }
                 case 'teil-bearbeiten':
                     teilDialog();
+                    return;
+                case 'teil-ersetzen':
+                    bauteiltauschDialog();
                     return;
                 case 'kennzeichen':
                     kennzeichenDialog(id);

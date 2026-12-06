@@ -300,6 +300,66 @@ const TemperaturalarmModell = (() => {
             return t.katalog;
         return Object.keys(katalog).find(id => katalog[id].zeichen === t.zeichen);
     }
+    function bauteiltausch(p, id) {
+        const e = p.entwurf;
+        const alt = e?.teile.find(t => t.id === id);
+        if (!e || e.lernkopie || !alt)
+            return null;
+        const auftrag = e.auftrag;
+        const fehler = auftrag?.fehlersuche;
+        const inBenutzung = new Set([
+            ...[p.adern, auftrag?.muster, auftrag?.start, fehler?.adern].flatMap(adern => (adern ?? []).flatMap(a => [a.von, a.nach, a.ziel])),
+            ...(fehler?.schritte ?? []).flatMap(s => [s.von, s.nach]),
+            ...(p.messungen ?? []).flatMap(m => [m.von, m.nach])
+        ]);
+        const anschluesse = alt.klemmen.filter(nr => inBenutzung.has(id + ':' + nr));
+        const gruppe = e.teile.filter(t => t.bmk === alt.bmk && t.id !== id);
+        const gruppenKlemmen = new Set(gruppe.flatMap(t => t.klemmen));
+        const alteArt = benutzbar(alt);
+        const kontakt = !!alteArt && 'kontakt' in katalog[alteArt];
+        const spule = alt.zeichen.startsWith('spule');
+        const ziele = Object.keys(katalog).filter(code => {
+            const k = katalog[code];
+            const nr = k.nr.split(' ');
+            return (code !== alteArt || !!alt.eigen) && ('kontakt' in k) === kontakt
+                && (!gruppe.length || spule === k.zeichen.startsWith('spule'))
+                && nr.length >= anschluesse.length && nr.every(n => !gruppenKlemmen.has(n));
+        });
+        return { alt, e, anschluesse, ziele, gruppe, alteArt };
+    }
+    function bauteilErsetzen(p, id, code, zuordnung) {
+        const tausch = bauteiltausch(p, id);
+        if (!tausch?.ziele.includes(code))
+            return null;
+        const { alt, e, anschluesse, gruppe, alteArt } = tausch;
+        const ersatz = katalog[code];
+        const klemmen = ersatz.nr.split(' ');
+        const neuePins = anschluesse.map(nr => zuordnung.get(nr) ?? '');
+        if (new Set(neuePins).size !== neuePins.length || neuePins.some(nr => !klemmen.includes(nr)))
+            return null;
+        const pins = new Map(anschluesse.map((nr, i) => [id + ':' + nr, id + ':' + neuePins[i]]));
+        const umlegen = (pin) => pins.get(pin) ?? pin;
+        const enden = (w) => ({ ...w, von: umlegen(w.von), nach: umlegen(w.nach) });
+        const adernUmlegen = (adern) => adern.map(a => ({ ...a, von: umlegen(a.von), nach: a.nach === null ? null : umlegen(a.nach), ziel: umlegen(a.ziel) }));
+        const aktuellerAuftrag = e.auftrag;
+        const fall = aktuellerAuftrag?.fehlersuche;
+        const auftrag = aktuellerAuftrag ? { ...aktuellerAuftrag,
+            ...(aktuellerAuftrag.muster ? { muster: adernUmlegen(aktuellerAuftrag.muster) } : {}),
+            ...(aktuellerAuftrag.start ? { start: adernUmlegen(aktuellerAuftrag.start) } : {}),
+            ...(fall ? { fehlersuche: { ...fall, schritte: fall.schritte.map(enden),
+                    ...(fall.adern ? { adern: adernUmlegen(fall.adern) } : {}) } } : {})
+        } : undefined;
+        const neu = { ...teil(id, ersatz.zeichen, ersatz.nr, alt.punkt, alt.bmk, 'werte' in ersatz ? { ...ersatz.werte } : undefined), katalog: code,
+            ...(alt.drehung !== undefined ? { drehung: alt.drehung } : {}), ...(alt.abschnitt ? { abschnitt: alt.abschnitt } : {})
+        };
+        const altName = alt.eigen?.name ?? (alteArt ? katalog[alteArt].name : undefined);
+        const namen = !gruppe.length && e.namen[alt.bmk] === altName ? { ...e.namen, [alt.bmk]: ersatz.name } : e.namen;
+        const projekt = { ...p, adern: adernUmlegen(p.adern),
+            ...(p.messungen ? { messungen: p.messungen.map(enden) } : {}),
+            entwurf: { ...e, teile: e.teile.map(t => t.id === id ? neu : t), namen, ...(auftrag ? { auftrag } : {}) }
+        };
+        return istProjekt(projekt) ? projekt : null;
+    }
     function leer(id) {
         return { id, aufgabe: 'eigen', art: 'fertig', adern: [], orte: {}, kabel: [],
             entwurf: { name: 'Neue Elektroübung', teile: [], namen: {}, knoten: {}, front: {}, raeume: ['Technikraum', 'Arbeitsraum'] } };
@@ -1561,5 +1621,5 @@ const TemperaturalarmModell = (() => {
     };
     const fuerProjekt = (p) => p.entwurf ? fuer('eigen', entwurfsvorlage(p)) : modelle[vorlagenCode(p)];
     return { ...modelle.alarm, modelle, codes, aufgabeVon, istAufgabe, istModus, istProjekt, fuerProjekt,
-        katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, kabelName, neuesKabelKennzeichen, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, amperemeterEinsetzen, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen };
+        katalog, istKatalog, benutzbar, bauteiltausch, bauteilErsetzen, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, kabelName, neuesKabelKennzeichen, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, amperemeterEinsetzen, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen };
 })();

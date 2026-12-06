@@ -18,6 +18,9 @@ Dieses Dokument hält **ab jetzt jede neue Redion-Version** mit Versionsnummer, 
 - Die Verdrahtung ändert Farben und Kennzeichen mehrerer Adern in einem
   Schritt. Der Installationsplan zeigt die Kabelbezeichnung an beiden
   Enden und öffnet beim Antippen die zugehörigen Adern.
+- Beim Bauteiltausch zeigt Redion das Ersatzsymbol und verlangt eine
+  Zuordnung der belegten Anschlüsse. Die Adern bleiben mit ihren Farben
+  und Wegpunkten erhalten.
 - Abnahme und offene Aufgaben stehen in [Elektro-Werkstatt](doku/ELEKTRO-WERKSTATT-ZIEL.md).
 
 **ChatGPT-Live-Steuerung · 18. November 2026 (E791)**

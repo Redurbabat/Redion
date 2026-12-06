@@ -233,6 +233,8 @@
 .ta-katalog-angaben { min-width: 0; }
 .ta-katalog-angaben small { display: block; font-size: .75rem; color: var(--ta-dim); overflow-wrap: anywhere; }
 .ta-katalog-vorschau { display: flex; align-items: center; gap: 9px; padding: 6px 8px; background: var(--ta-flaeche); border-radius: 8px; }
+.ta-klemmenzuordnung { display: grid; grid-template-columns: repeat(auto-fit, minmax(123px, 1fr)); gap: 8px; }
+.ta-klemmenzuordnung:empty { display: none; }
 .ta-katalog-liste span { overflow-wrap: anywhere; font-size: .83rem; }
 .ta-katalog-liste p { color: var(--ta-dim); font-size: .84rem; }
 @container ta-labor (min-width: 970px) {

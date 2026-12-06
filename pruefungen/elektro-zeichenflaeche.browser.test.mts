@@ -129,6 +129,24 @@ try {
     await klick('Grundriss');
     await plan.locator('.ta-ort[data-id="H1"]').waitFor();
     await klick('Stromlaufschema');
+    await lampe.press('Enter');
+    await klick('Anschlüsse');
+    await klick('Bauteil ersetzen');
+    await dialog.getByLabel('Ersatzbauteil').selectOption('widerstand');
+    await dialog.getByLabel('H1:X1').selectOption('1');
+    await dialog.getByLabel('H1:X2').selectOption('1');
+    await dialog.getByRole('button', { name: 'Bauteil und Adern übernehmen' }).click();
+    await dialog.getByText('Ordne jedem Anschluss eine eigene Klemme zu.', { exact: true }).waitFor();
+    await dialog.getByLabel('H1:X2').selectOption('2');
+    if (screenshots) await dialog.screenshot({ path: join(screenshots, 'Redion-Bauteiltausch-' + (mobil ? 'Handy' : 'Desktop') + '.png') });
+    await dialog.getByRole('button', { name: 'Bauteil und Adern übernehmen' }).click();
+    await plan.locator('.ta-pin[data-id="P1:1"]').waitFor();
+    assert.equal(await plan.locator('.ta-pin[data-id="P1:X1"]').count(), 0);
+    assert.equal(await plan.locator('.ta-ader.aktiv').count(), 2);
+    await klick('Zum Plan');
+    await klick('Rückgängig');
+    await plan.locator('.ta-pin[data-id="P1:X1"]').waitFor();
+    assert.equal(await plan.locator('.ta-ader.aktiv').count(), 2);
     if (screenshots && !mobil) {
       await klick('Bauteilpalette');
       await suche.fill('Lampe');

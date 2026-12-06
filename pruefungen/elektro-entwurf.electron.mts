@@ -157,7 +157,8 @@ try {
     const startSkalierung = await neu.evaluate(() => devicePixelRatio);
     for (const prozent of [125, 150]) {
       await app.evaluate(({ BrowserWindow }, zoom) => {
-        const fenster = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().startsWith('redion-local://app/'));
+        const fenster = BrowserWindow.getAllWindows().find((w: { webContents: { getURL: () => string } }) =>
+          w.webContents.getURL().startsWith('redion-local://app/'));
         if (!fenster) throw new Error('Das Redion-Fenster fehlt.');
         fenster.webContents.setZoomFactor(zoom);
       }, prozent / 100);

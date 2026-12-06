@@ -15,7 +15,7 @@ Nach dem Update muss sich das Projekt wieder öffnen lassen.
 | 6 | Palette und Einfügefenster zeigen Fachzeichen und Klemmenbezeichnungen. Die Suche findet den Treppenhausautomaten auch unter «Minuterie». |
 | 7 | Raster und Ausrichtung bestehen. Pfeiltasten verschieben das fokussierte Bauteil im Stromlaufschema. |
 | 8 | Mehrfachauswahl, Ausrichtung und Kopie bestehen. Gruppen, interne Adern und Rückgängig zusammen abnehmen. |
-| 9 | Gerät mit Vorschau der Klemmenzuordnung ersetzen und Verdrahtung übernehmen. |
+| 9 | Ersatz aus dem Katalog mit Schaltzeichen auswählen und benutzte Klemmen vor dem Einsetzen zuordnen. Der Austausch übernimmt die Adern als einen Verlaufsschritt. |
 | 10 | Rückgängig und Wiederholen zeigen den Bearbeitungsschritt im Werkzeugmenü und bestätigen ihn nach der Aktion. |
 | 11 | Rechtwinklige Vorschau, Wegpunkte und Abbruch bestehen. Bestehende Ecken lassen sich mit Maus und Pfeiltasten verschieben. |
 | 12 | In der Verdrahtung können mehrere Adern gemeinsam eine Farbe oder ein Kennzeichen erhalten. Eine gemeinsame Änderung lässt sich in einem Schritt zurücknehmen. |
