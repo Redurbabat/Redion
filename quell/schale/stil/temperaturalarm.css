@@ -25,6 +25,15 @@
 @media (min-width: 821px) {
   body:has(.ta-labor[data-planfokus="true"]) { --kante-b: 0px; }
   body:has(.ta-labor[data-planfokus="true"]) :is(#sidebar, #kante, #studio-divider, #btn-side) { display: none; }
+  /* §37 Planfokus bei 853 × 480 (Windows 150 %): der Plan bekommt die Breite des Fensters und die
+     Höhe unter der Redion-Leiste. Ohne Seitenwerkzeuge (#topbar, Zurück/Vor/Krümel/KI) und ohne die
+     60-px-Ränder der Seite liegt der Plan bei 60 % statt 41 %. Der Knopf „Planfokus" steht weiter in
+     der Werkzeugzeile, Esc beendet ebenfalls. Gemessen: elektro-windows-groessen (Planfokus 853). */
+  body:has(.ta-labor[data-planfokus="true"]) #topbar { display: none; }
+  body:has(.ta-labor[data-planfokus="true"]) #page.wide { padding-inline: 0; }
+  .ta-labor[data-planfokus="true"] { padding-top: 4px; }
+  .ta-labor[data-planfokus="true"] .ta-header { margin-bottom: 0; }
+  .ta-labor[data-planfokus="true"] .ta-werkzeuge { padding-block: 0; }
 }
 .ta-labor button, .ta-labor select, .ta-projektmenue summary {
   appearance: none;
