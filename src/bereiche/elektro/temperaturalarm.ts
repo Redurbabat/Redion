@@ -231,7 +231,7 @@ const Temperaturalarm = (() => {
     // Virtuelle Stromzange (Punkt 32): Strom je Ader, die letzten fünf Leiter zum Vergleich.
     let stromzange = false;
     let zangenAder: string | null = null;
-    let zangenVerlauf: { ader: string; leiter: string | null; strom: number | null }[] = [];
+    let zangenVerlauf: { ader: string; leiter: string | null; strom: number | null; zustand: string; zeit: string }[] = [];
     let messprotokollOffen = false;
     let platzieren = false;
     let weg: { von: Geraet | null; punkte: Punkt[] } | null = null;
@@ -4344,6 +4344,8 @@ const Temperaturalarm = (() => {
       };
     }
 
+    const simGueltig = () => ergebnis.ok && ergebnis.konvergiert !== false;
+
     function messErgebnis() {
       if (modus === 'durchgang' && versorgt) return 'Strom ausschalten';
       if (!ersterPin || !zweiterPin) return '';
@@ -4369,7 +4371,9 @@ const Temperaturalarm = (() => {
     // Virtuelle Stromzange (Punkt 32): ein Klick auf eine Ader liest ihren Strom ab.
     function zangeAnlegen(ader: Ader) {
       if (!versorgt) { hinweis = 'Schalte die Versorgung ein, um Strom zu messen.'; return; }
-      const eintrag = { ader: ader.id, leiter: leiterVon(ader), strom: stroeme.get(ader.id) ?? null };
+      if (!ergebnis.ok || ergebnis.konvergiert === false) { hinweis = 'Kein gültiger Simulationszustand für die Strommessung.'; return; }
+      const eintrag = { ader: ader.id, leiter: leiterVon(ader), strom: stroeme.get(ader.id) ?? null,
+        zustand: schaltzustand(), zeit: new Date().toISOString() };
       zangenAder = ader.id;
       zangenVerlauf = [...zangenVerlauf.filter(z => z.ader !== ader.id), eintrag].slice(-5);
       hinweis = `${eintrag.leiter ?? 'Ader ' + ader.id.slice(1)}: ${wert(eintrag.strom, 'A')}`;
@@ -4378,16 +4382,17 @@ const Temperaturalarm = (() => {
     // Die Anzeige des Multimeters: Wert mit Einheit, wo die Spitzen sitzen, und der Zangenvergleich.
     function messanzeigeInhalt(): string {
       const zange = modus === 'messen' && stromzange;
-      if (zange && !versorgt) return '<p class="ta-anzeige-wert">Schalte die Versorgung ein, um Strom zu messen.</p>';
+
       const gewaehlt = projekt.adern.find(a => a.id === zangenAder);
       const ergebnis = messErgebnis();
       const hauptwert = zange
-        ? (gewaehlt ? `${leiterVon(gewaehlt) ?? 'Ader ' + gewaehlt.id.slice(1)}: ${wert(stroeme.get(gewaehlt.id) ?? null, 'A')} (live)` : 'Ader mit der Stromzange anklicken')
+        ? (!versorgt ? 'Schalte die Versorgung ein, um Strom zu messen.'
+          : !simGueltig() ? 'Messwert nicht bestimmbar' : gewaehlt ? `${leiterVon(gewaehlt) ?? 'Ader ' + gewaehlt.id.slice(1)}: ${wert(stroeme.get(gewaehlt.id) ?? null, 'A')} (live)` : 'Ader mit der Stromzange anklicken')
         : ergebnis === 'Unterbrochen' ? 'OL · Unterbrochen' : (ergebnis || 'Spitzen setzen');
-      const spitzen = `rot: ${ersterPin ? esc(modell.pinNamen(ersterPin)) : '—'} · schwarz: ${zweiterPin ? esc(modell.pinNamen(zweiterPin)) : '—'}`;
+      const spitzen = zange ? 'Stromzange · einen Leiter wählen' : `rot: ${ersterPin ? esc(modell.pinNamen(ersterPin)) : '—'} · schwarz: ${zweiterPin ? esc(modell.pinNamen(zweiterPin)) : '—'}`;
       const tabelle = zange && zangenVerlauf.length ? `<table class="ta-zangen"><caption>Vergleich · Werte zum Messzeitpunkt</caption>
-        <thead><tr><th scope="col">Leiter</th><th scope="col">Ader</th><th scope="col">Strom</th></tr></thead>
-        <tbody>${zangenVerlauf.map(z => `<tr><td>${esc(z.leiter ?? '—')}</td><td>${esc(z.ader.slice(1))}</td><td>${esc(wert(z.strom, 'A'))}</td></tr>`).join('')}</tbody>
+        <thead><tr><th scope="col">Leiter</th><th scope="col">Ader</th><th scope="col">Strom</th><th scope="col">Schaltzustand</th></tr></thead>
+        <tbody>${zangenVerlauf.map(z => `<tr><td>${esc(z.leiter ?? '—')}</td><td>${esc(z.ader.slice(1))}</td><td>${esc(wert(z.strom, 'A'))}</td><td>${esc(z.zustand)} · ${esc(new Date(z.zeit).toLocaleTimeString('de-CH'))}</td></tr>`).join('')}</tbody>
         </table>${aktion('zangen-leeren', 'Vergleich leeren')}` : '';
       return `<p class="ta-anzeige-wert">${esc(hauptwert)}</p><p class="ta-anzeige-spitzen">${spitzen}</p>${tabelle}`;
     }
@@ -4404,11 +4409,11 @@ const Temperaturalarm = (() => {
         if (anzeige.innerHTML !== inhalt) anzeige.innerHTML = inhalt;
       }
       if (!aktiv) return;
-      const messbar = !!ersterPin && !!zweiterPin && ersterPin !== zweiterPin && !(modus === 'durchgang' && versorgt);
+      const messbar = !stromzange && simGueltig() && !!ersterPin && !!zweiterPin && ersterPin !== zweiterPin && !(modus === 'durchgang' && versorgt);
 
-      const bild = `${aktion('messspitze', 'Rot', 'rot', `aria-label="Rote Messspitze setzen" aria-pressed="${messspitze === 'rot'}"`)}
-        ${aktion('messspitze', 'Schwarz', 'schwarz', `aria-label="Schwarze Messspitze setzen" aria-pressed="${messspitze === 'schwarz'}"`)}
-        ${aktion('messung-merken', 'Messwert übernehmen', '', messbar ? '' : 'disabled')}
+      const bild = `${stromzange ? '' : aktion('messspitze', 'Rot', 'rot', `aria-label="Rote Messspitze setzen" aria-pressed="${messspitze === 'rot'}"`)
+        + aktion('messspitze', 'Schwarz', 'schwarz', `aria-label="Schwarze Messspitze setzen" aria-pressed="${messspitze === 'schwarz'}"`)
+        + aktion('messung-merken', 'Messwert übernehmen', '', messbar ? '' : 'disabled')}
         ${aktion('messverlauf', 'Messprotokoll', '', `aria-expanded="${messprotokollOffen}"`)}`;
       if (geraet.innerHTML !== bild) geraet.innerHTML = bild;
       if (!messprotokollOffen) return;
@@ -4466,7 +4471,7 @@ const Temperaturalarm = (() => {
       const kabel = ansicht === 'installation' && kabelWahl !== null ? projekt.kabel[kabelWahl] : undefined;
       const inhalt = stromzange && ader ? `<div><b>Stromzange · Ader ${esc(ader.id.slice(1))}${leiter ? ' · ' + leiter : ''}</b>
         <p>${esc(modell.pinNamen(ader.von))} → ${ader.nach ? esc(modell.pinNamen(ader.nach)) : 'Offen'}</p></div>
-        <strong class="ta-wert">${esc(wert(strom, 'A'))}</strong>` : stromzange ? '' : kabel ? `<div><b>${esc(werkstatt.kabelName(kabel, kabelWahl!))}</b>
+        <strong class="ta-wert">${esc(versorgt && simGueltig() ? wert(strom, 'A') : '—')}</strong>` : stromzange ? '' : kabel ? `<div><b>${esc(werkstatt.kabelName(kabel, kabelWahl!))}</b>
         <span>${esc(kabel.von)} → ${esc(kabel.nach)} · ${meter(werkstatt.kabellaenge(projekt, kabel))}</span>
         ${kabel.typ ? `<p>${esc(kabel.typ)}</p>` : ''}
         ${kabelAdern(kabel).length ? '<ul class="ta-kabelzuordnung">' + kabelAdern(kabel).map(a =>
@@ -5546,6 +5551,7 @@ const Temperaturalarm = (() => {
           messprotokollOffen = !messprotokollOffen;
           break;
         case 'messung-merken': {
+          if (stromzange || !simGueltig()) return;
           if (!ersterPin || !zweiterPin || ersterPin === zweiterPin || modus === 'verdrahten' || (modus === 'durchgang' && versorgt)) return;
           if (werkstatt.fehlerAktiv(projekt)) {
             messungProtokollieren();
