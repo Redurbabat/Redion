@@ -25,11 +25,13 @@ const TemperaturalarmModell = (() => {
     typeof wert === 'string' && Object.hasOwn(aderfarben, wert);
   type Ader = { id: string; von: string; nach: string | null; ziel: string; abgezogen?: boolean;
     wegpunkte?: Punkt[]; farbe?: Aderfarbe; kennzeichen?: Kennzeichen | null; bruecke?: true };
-  type Kabelweg = { von: Geraet; nach: Geraet; punkte: Punkt[]; typ?: string; adern?: string[]; name?: string };
+  type Kabelweg = { von: Geraet; nach: Geraet; punkte: Punkt[]; typ?: string; adern?: string[]; name?: string; leitungsweg?: string };
+  // Leitungsweg (Etappe 6, Punkt 20): eine Strecke über Dosen und Verteiler; Kabel liegen darauf (Kabelweg.leitungsweg).
+  type Leitungsweg = { id: string; name?: string; punkte: Punkt[] };
   type Messung = { art: 'messen' | 'durchgang'; von: string; nach: string; wert: number | boolean;
     zustand?: string; zeit?: string };
   type Projekt = { id: string; aufgabe?: VorlageCode; entwurf?: Entwurf; art: 'fertig' | 'uebung' | 'fehler';
-    adern: Ader[]; orte: Record<Geraet, Punkt>; kabel: Kabelweg[]; letzteAdernummer?: number; messungen?: Messung[] };
+    adern: Ader[]; orte: Record<Geraet, Punkt>; kabel: Kabelweg[]; letzteAdernummer?: number; messungen?: Messung[]; leitungswege?: Leitungsweg[] };
   type Teil = { id: string; bmk: Geraet; zeichen: string; klemmen: string[]; punkt: Punkt; abschnitt?: string; werte?: Record<string, number>; drehung?: number; katalog?: KatalogId; beschriftungen?: Record<string, string>; eigen?: EigenesGeraet; leiste?: string; klemmennummer?: number; kreis?: 'haupt' | 'steuer' };
   // Etappe 6, Punkt 17: 'beide' gilt für Versorgungen, die zu beiden Stromkreisen gehören.
   type Kreis = 'haupt' | 'steuer' | 'beide';
@@ -204,7 +206,7 @@ const TemperaturalarmModell = (() => {
     diagnoseStand?: DiagnoseStand;
   };
   type PlanMarke = {
-    id: string; art: 'wand' | 'tuer' | 'mass' | 'schiene' | 'kanal'; von: Punkt; nach: Punkt; text?: string; automatisch?: boolean;
+    id: string; art: 'wand' | 'tuer' | 'mass' | 'schiene' | 'kanal' | 'raum'; von: Punkt; nach: Punkt; text?: string; automatisch?: boolean;
   };
   type Kalibrierung = { von: Punkt; nach: Punkt; meter: number };
   type Zeichenplan = { marken: PlanMarke[]; hintergrund?: string; kalibrierung?: Kalibrierung };
@@ -221,7 +223,8 @@ const TemperaturalarmModell = (() => {
   type Fehlersuche = { ader: string; schritte: Messauftrag[]; adern?: Ader[]; text?: string;
     art?: Fehlerart; tausch?: [string, string]; kontakt?: string };
   type DiagnoseStand = { messungen: (number | boolean)[]; vermutung?: string };
-  type Schutzstand = Record<string, { art: 'Fehlerstrom' | 'Überstrom'; ampere: number }>;
+  // ampere fehlt bei einem Fehlerfall, dessen Strom nicht gerechnet wird (Kurzschluss, Körperschluss).
+  type Schutzstand = Record<string, { art: 'Fehlerstrom' | 'Überstrom'; ampere?: number }>;
 
   const linienlaenge = (punkte: Punkt[]): number => punkte.slice(1).reduce((summe, [x,y], i) =>
     summe + Math.hypot(x - punkte[i]![0], y - punkte[i]![1]), 0);
@@ -809,6 +812,7 @@ const TemperaturalarmModell = (() => {
     stoss: 'Licht mit Stromstossrelais',
     motor: 'Wechselstrommotor mit Schütz',
     motorMinuterie: 'Motor mit Minuterie und Betriebsanzeige',
+    motorSchutz: 'Motor mit Leitungsschutz und Motorschutz',
     stern: 'Drehstrommotor in Stern',
     dreieck: 'Drehstrommotor in Dreieck',
     verteilung: 'Verteilung mit Sicherung und FI/RCD'
@@ -819,6 +823,7 @@ const TemperaturalarmModell = (() => {
     if (art === 'stern' || art === 'dreieck') return drehstromBeispiel(id, art);
     if (art === 'motorMinuterie') return motorMinuterie(id);
     if (art === 'verteilung') return verteilungBeispiel(id);
+    if (art === 'motorSchutz') return motorSchutzBeispiel(id);
     let projekt = leer(id);
     const motor = art === 'motor';
     const gruppen: [KatalogId, string | null, Punkt][] = [
@@ -937,6 +942,19 @@ const TemperaturalarmModell = (() => {
           { art: 'durchgang', von: 'G1:L2', nach: 'M1:V1', hinweis: 'Schalte die Versorgung aus und prüfe den Weg von L2 zur Motorklemme V1.' }
         ] } } : {})
       } } };
+  }
+
+  // Motor am Netz über Leitungsschutz F1 und Motorschutz Q1 (Etappe 6, Punkt 25): der Fehlerfall braucht beide Geräte.
+  function motorSchutzBeispiel(id: string): Projekt {
+    let p = einfuegen(leer(id), 'quelle', null, [100, 250])!;
+    p = einfuegen(p, 'leitungsschutz', null, [250, 145])!;
+    p = einfuegen(p, 'motorschutz', null, [400, 145])!;
+    p = einfuegen(p, 'motor', null, [570, 265])!;
+    const adern = beispielAdern([
+      ['G1:L', 'F1:1'], ['F1:2', 'Q1:1'], ['Q1:2', 'M1:U1'], ['M1:U2', 'G1:N']
+    ]);
+    return { ...p, adern, entwurf: { ...p.entwurf!, name: beispiele.motorSchutz,
+      auftrag: { text: 'Der Motor liegt am Netz über den Leitungsschutz F1 und den Motorschutz Q1. Löse einen Fehlerfall aus, wenn du möchtest, und beobachte, welches Gerät auslöst.', muster: adern } } };
   }
 
   function verteilungBeispiel(id: string): Projekt {
@@ -1324,7 +1342,8 @@ const TemperaturalarmModell = (() => {
        diesem Schlüssel und läuft nur, solange der Strom über In liegt. */
     const erwaermungSchluessel = (id: string) => 'schutz:' + id;
     function takt(projekt: Projekt, temperatur: number, stellungen: Record<string, number>,
-      spulen: Record<string, boolean>, uhren: Record<string, number>, delta = 0, versorgt = true, vorher: Schutzstand = {}) {
+      spulen: Record<string, boolean>, uhren: Record<string, number>, delta = 0, versorgt = true, vorher: Schutzstand = {},
+      ueberlast: readonly string[] = []) {
       const schutz: Schutzstand = Object.fromEntries(schutzteile.flatMap(t => vorher[t.id] ? [[t.id, vorher[t.id]!]] : []));
       const positionen = () => ({ ...stellungen, ...Object.fromEntries(Object.keys(schutz).map(id => [id, 1])) });
       const erwaermung: Record<string, number> = {};
@@ -1339,7 +1358,8 @@ const TemperaturalarmModell = (() => {
           const ampere = fi ? Math.hypot(werte.reduce((s, v) => s + v.Ire, 0), werte.reduce((s, v) => s + v.Iim, 0))
             : Math.max(...werte.map(v => v.Ibetrag));
           if (t.katalog === 'motorschutz') {
-            const ueber = ampere > (t.werte?.In ?? 2.5);
+            // Ein Fehlerfall „Überlast“ zählt jeden Strom als Überlast, solange der Motor läuft (Punkt 25).
+            const ueber = ampere > (t.werte?.In ?? 2.5) || (ueberlast.includes(t.id) && ampere > schwelle);
             const zeit = ueber ? (uhren[erwaermungSchluessel(t.id)] ?? 0) + delta : 0;
             erwaermung[erwaermungSchluessel(t.id)] = zeit;
             if (ueber && zeit >= (t.werte?.dauer ?? 5)) {
@@ -1450,6 +1470,119 @@ const TemperaturalarmModell = (() => {
 
     const durchgang = (projekt: Projekt, ergebnis: Ergebnis, a: string, b: string): boolean =>
       erreichbar(a, [...wirksameAdern(projekt), ...kontakte(ergebnis).filter(k => k.zu)]).has(b);
+
+    // Fehlerfall (Etappe 6, Punkt 25). Die Topologie fragt nach Verbindungen, nicht nach der Schalterstellung:
+    // ein Schutzgerät liegt zwischen Quelle und Verbraucher, wenn der Verbraucher ohne es von der Quelle abgeschnitten ist.
+    type FehlerArt = 'kurzschluss' | 'koerper' | 'ueberlast';
+    type FehlerZiel = { art: FehlerArt; ziel: Geraet; schutz: string; name: string };
+    type Kante = { von: string; nach: string; id?: string };
+    const verbraucherArten = ['lampe', 'motor', 'horn', 'summer', 'glocke', 'widerstand'];
+    const quellPins = (): string[] => teile.filter(t => ['wechselspannung', 'drehstromquelle'].includes(t.zeichen))
+      .flatMap(t => t.klemmen.map(nr => t.id + ':' + nr));
+    // Alle Verbindungen des Plans: Adern mit Kennung, Kontakte ohne Rücksicht auf ihre Stellung. `ohne` lässt ein Gerät weg.
+    const verbindungen = (projekt: Projekt, ergebnis: Ergebnis, ohne: string | null): Kante[] => [
+      ...projekt.adern.filter(a => a.nach).map(a => ({ von: a.von, nach: a.nach!, id: a.id })),
+      ...kontakte(ergebnis).filter(k => k.von.split(':')[0] !== ohne).map(k => ({ von: k.von, nach: k.nach })),
+    ];
+    // Alle Pins, die von `starts` aus über die Kanten erreichbar sind.
+    const netzVon = (starts: string[], kanten: Kante[]): Set<string> => {
+      const besucht = new Set(starts);
+      for (const pin of besucht) for (const k of kanten) {
+        if (k.von === pin) besucht.add(k.nach);
+        if (k.nach === pin) besucht.add(k.von);
+      }
+      return besucht;
+    };
+    // Die Adern auf dem kürzesten Weg von einem der Pins zu einem der Ziele.
+    const wegAdern = (starts: string[], ziele: Set<string>, kanten: Kante[]): string[] => {
+      const vorher = new Map<string, { pin: string; id: string | undefined }>();
+      const besucht = new Set(starts);
+      const schlange = [...starts];
+      let ende: string | undefined = starts.find(s => ziele.has(s));
+      for (let i = 0; ende === undefined && i < schlange.length; i++) {
+        const pin = schlange[i]!;
+        for (const k of kanten) {
+          const paare: [string, string][] = [[k.von, k.nach], [k.nach, k.von]];
+          for (const [von, nach] of paare) {
+            if (von !== pin || besucht.has(nach)) continue;
+            besucht.add(nach);
+            vorher.set(nach, { pin, id: k.id });
+            schlange.push(nach);
+            if (ziele.has(nach)) { ende = nach; break; }
+          }
+          if (ende !== undefined) break;
+        }
+      }
+      const ids: string[] = [];
+      for (let p: string | undefined = ende; p !== undefined && vorher.has(p);) {
+        const v = vorher.get(p)!;
+        if (v.id) ids.push(v.id);
+        p = v.pin;
+      }
+      return ids;
+    };
+    // Die möglichen Fehlerfälle des Plans. Nur Verbraucher, die am Netz liegen, und nur Schutzgeräte davor.
+    function fehlerZiele(projekt: Projekt, ergebnis: Ergebnis): FehlerZiel[] {
+      const quellen = quellPins();
+      const ganz = netzVon(quellen, verbindungen(projekt, ergebnis, null));
+      const vorgaben: { art: FehlerArt; katalog: string[] }[] = [
+        { art: 'kurzschluss', katalog: ['sicherung', 'leitungsschutz'] },
+        { art: 'koerper', katalog: ['fi'] },
+        { art: 'ueberlast', katalog: ['motorschutz'] },
+      ];
+      const ziele: FehlerZiel[] = [];
+      for (const v of teile.filter(t => verbraucherArten.includes(benutzbar(t) ?? ''))) {
+        const pins = v.klemmen.map(nr => v.id + ':' + nr);
+        if (!pins.some(pin => ganz.has(pin))) continue;
+        for (const { art, katalog } of vorgaben) {
+          if (art === 'ueberlast' && benutzbar(v) !== 'motor') continue;
+          // Das Schutzgerät, das am nächsten am Verbraucher liegt: ohne es bleibt am meisten am Netz.
+          let bestes: { id: string; groesse: number } | null = null;
+          for (const s of schutzteile.filter(t => katalog.includes(benutzbar(t) ?? ''))) {
+            // Vor dem Gerät liegt der Verbraucher, wenn mindestens ein Anschluss ohne es vom Netz abgeschnitten ist.
+            // (Der andere Anschluss kann über den Neutralleiter ohnehin am Netz liegen.)
+            const ohne = netzVon(quellen, verbindungen(projekt, ergebnis, s.id));
+            if (!pins.some(pin => ganz.has(pin) && !ohne.has(pin))) continue;
+            if (!bestes || ohne.size > bestes.groesse) bestes = { id: s.id, groesse: ohne.size };
+          }
+          if (!bestes) continue;
+          const name = art === 'kurzschluss' ? 'Kurzschluss an ' + v.bmk
+            : art === 'koerper' ? 'Isolationsfehler (Körperschluss) an ' + v.bmk : 'Überlast an ' + v.bmk;
+          ziele.push({ art, ziel: v.bmk, schutz: bestes.id, name });
+        }
+      }
+      return ziele;
+    }
+    // Der betroffene Stromkreis: die Adern vom Schutzgerät zum Verbraucher und vom Verbraucher zurück zur Quelle.
+    function fehlerStromkreis(projekt: Projekt, ergebnis: Ergebnis, fall: { schutz: string; ziel: Geraet }): Set<string> {
+      const schutz = teile.find(t => t.id === fall.schutz);
+      const ziel = teile.find(t => t.bmk === fall.ziel);
+      if (!schutz || !ziel) return new Set();
+      const kanten = verbindungen(projekt, ergebnis, schutz.id);
+      const zielPins = new Set(ziel.klemmen.map(nr => ziel.id + ':' + nr));
+      const hin = wegAdern(schutz.klemmen.map(nr => schutz.id + ':' + nr), zielPins, kanten);
+      const zurueck = wegAdern([...zielPins], new Set(quellPins()), kanten);
+      return new Set([...hin, ...zurueck]);
+    }
+    // Ein Gerät rastet an der nächsten Wand ein, wenn der Abstand höchstens 12 Einheiten beträgt.
+    function anWandRasten(punkt: Punkt, wande: [Punkt, Punkt][]): Punkt | null {
+      let bestes: { abstand: number; punkt: Punkt } | null = null;
+      for (const [[x1, y1], [x2, y2]] of wande) {
+        const dx = x2 - x1, dy = y2 - y1;
+        const laenge = dx * dx + dy * dy;
+        const t = laenge === 0 ? 0 : Math.max(0, Math.min(1, ((punkt[0] - x1) * dx + (punkt[1] - y1) * dy) / laenge));
+        const nah: Punkt = [Math.round(x1 + t * dx), Math.round(y1 + t * dy)];
+        const abstand = Math.hypot(nah[0] - punkt[0], nah[1] - punkt[1]);
+        if (abstand <= 12 && (!bestes || abstand < bestes.abstand)) bestes = { abstand, punkt: nah };
+      }
+      return bestes?.punkt ?? null;
+    }
+    // Fläche eines Raums in Quadratmetern; null, solange der Grundriss nicht kalibriert ist.
+    const raumFlaeche = (p: Projekt, marke: { von: Punkt; nach: Punkt }): number | null => {
+      const faktor = meterProEinheit(p);
+      if (faktor === null) return null;
+      return Math.abs(marke.nach[0] - marke.von[0]) * Math.abs(marke.nach[1] - marke.von[1]) * faktor * faktor;
+    };
 
     function diagnose(projekt: Projekt, ergebnis: Ergebnis, last: Teil) {
       if (!['spule', 'widerstand'].includes(Stromfluss.verhalten(last.zeichen)?.art ?? '')) return null;
@@ -1689,7 +1822,13 @@ const TemperaturalarmModell = (() => {
           && Array.isArray(k.punkte) && k.punkte.every(istPunkt)
           && (k.typ === undefined || istText(k.typ, 45))
           && (k.name === undefined || istText(k.name, 40))
-          && (k.adern === undefined || (Array.isArray(k.adern) && k.adern.every(a => /^a[1-9]\d{0,8}$/.test(a)))))
+          && (k.adern === undefined || (Array.isArray(k.adern) && k.adern.every(a => /^a[1-9]\d{0,8}$/.test(a))))
+          && (k.leitungsweg === undefined || /^l[1-9]\d{0,5}$/.test(k.leitungsweg)))
+        && (p.leitungswege === undefined || (Array.isArray(p.leitungswege) && p.leitungswege.length <= 40
+          && p.leitungswege.every(w => !!w && typeof w.id === 'string' && /^l[1-9]\d{0,5}$/.test(w.id)
+            && (w.name === undefined || istText(w.name, 40))
+            && Array.isArray(w.punkte) && w.punkte.length >= 2 && w.punkte.length <= 60 && w.punkte.every(istPunkt))
+          && new Set(p.leitungswege.map(w => w.id)).size === p.leitungswege.length))
         && Array.isArray(p.adern) && p.adern.every(a => !!a && /^a[0-9]+$/.test(a.id) && istPin(a.von)
           && istPin(a.ziel) && (a.nach === null || istPin(a.nach))
           && (a.abgezogen === undefined || typeof a.abgezogen === 'boolean')
@@ -1703,7 +1842,7 @@ const TemperaturalarmModell = (() => {
       const soll = vorlage.adern[Number(ader.id.slice(1)) - 1];
       return soll && soll[0] === ader.von ? soll[1] : null;
     };
-    return { ...vorlage, kreisKarte, kreisVonAder, kreisZeigt, zeitAngaben, zeitLaeuft, takt, signalAn, kontakte, schutzteile, motorwerte, motorBestromt, durchgang, diagnose, warumOhne, grenze, vorlagenZiel, fabrik, pinTeile, pinNamen, pinKoordinaten, rechnen, schritt, spannung, aderstroeme, adernMitPotential, stromweg, leiterKennzeichen, istProjekt, istPin, istGeraet };
+    return { ...vorlage, kreisKarte, kreisVonAder, kreisZeigt, zeitAngaben, zeitLaeuft, takt, fehlerZiele, fehlerStromkreis, anWandRasten, raumFlaeche, signalAn, kontakte, schutzteile, motorwerte, motorBestromt, durchgang, diagnose, warumOhne, grenze, vorlagenZiel, fabrik, pinTeile, pinNamen, pinKoordinaten, rechnen, schritt, spannung, aderstroeme, adernMitPotential, stromweg, leiterKennzeichen, istProjekt, istPin, istGeraet };
   }
   const bauteilId = (id: unknown) => typeof id === 'string' && /^[A-Z][A-Za-z0-9]{0,20}$/.test(id);
   const istText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
@@ -1761,7 +1900,7 @@ const TemperaturalarmModell = (() => {
     if (e.plan !== undefined) {
       if (!struktur(e.plan) || !Array.isArray(e.plan.marken)
         || !e.plan.marken.every(m => !!m && /^z[1-9][0-9]{0,8}$/.test(m.id)
-          && ['wand','tuer','mass','schiene','kanal'].includes(m.art)
+          && ['wand','tuer','mass','schiene','kanal','raum'].includes(m.art)
           && punktGueltig(m.von) && punktGueltig(m.nach) && (m.text === undefined || istText(m.text, 40))
           && (m.automatisch === undefined || (m.art === 'mass' && typeof m.automatisch === 'boolean')))
         || new Set(e.plan.marken.map(m => m.id)).size !== e.plan.marken.length

@@ -487,6 +487,19 @@
 .ta-kabel { stroke: var(--ta-blue); stroke-width: 2.4; }
 .ta-kabel.markiert { stroke: var(--ta-blue); stroke-width: 6; }
 .ta-kabel-offen { stroke-dasharray: 5 5; }
+/* Etappe 6: Raum (Punkt 19), Leitungsweg (Punkt 20), Fehlerfall (Punkt 25). Form und Text, nie nur Farbe. */
+.ta-raumfeld { fill: none; stroke: var(--ta-dim); stroke-width: 2.4; stroke-dasharray: 9 5; }
+.ta-plan .ta-raumname { font-weight: 700; font-size: 14px; fill: var(--ta-dim); }
+.ta-plan .ta-raumflaeche { font-size: 13px; fill: var(--ta-dim); }
+.ta-plan .ta-streckenname { font-size: 12px; font-weight: 700; fill: var(--ta-blue); }
+.ta-strecke { fill: none; stroke: var(--ta-blue); stroke-width: 4; stroke-linecap: round; }
+.ta-strecke.markiert { stroke-width: 7; }
+.ta-strecke.abgeblendet { opacity: .3; }
+.ta-streckentreffer { fill: none; stroke: transparent; stroke-width: 18; cursor: pointer; }
+.ta-streckentreffer:focus-visible { stroke: var(--ta-blue); stroke-opacity: .35; outline: none; }
+.ta-symbol.ta-ausgeloest .ta-symboltreffer { stroke: var(--ta-ende); stroke-width: 3; stroke-dasharray: 6 3; fill: none; }
+.ta-fehlerfall { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ta-fehlerfall button { min-height: var(--touch-min, 44px); }
 .ta-legende { padding: 8px 11px; border-block-start: 1px solid var(--ta-zeichnungsrand); color: var(--ta-dim); font-size: .85rem; }
 .ta-inspektor {
   padding: 12px;
