@@ -650,3 +650,9 @@
 .ta-zeitdiagramm text { fill: var(--text); font-size: 12px; }
 .ta-startbild svg { width: 100%; height: auto; }
 .ta-startbild .ta-fluss, .ta-startbild .ta-aderauswahl { display: none; }
+
+/* Klemmenplan (Verdrahtung): Leisten-Tabellen und Brücken in der Geräteansicht. */
+.ta-klemmenleisten { margin-top: 16px; }
+.ta-klemmenleisten h3 { margin: 14px 0 6px; font-size: 1rem; }
+@media (pointer: coarse) { .ta-klemmenleisten button { min-height: var(--touch-min, 44px); } }
+.ta-ader.ta-bruecke .ta-aderlinie { stroke: #2b2f36; stroke-width: 6; stroke-linecap: round; }

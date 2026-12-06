@@ -24,12 +24,12 @@ const TemperaturalarmModell = (() => {
   const istAderfarbe = (wert: unknown): wert is Aderfarbe =>
     typeof wert === 'string' && Object.hasOwn(aderfarben, wert);
   type Ader = { id: string; von: string; nach: string | null; ziel: string; abgezogen?: boolean;
-    wegpunkte?: Punkt[]; farbe?: Aderfarbe; kennzeichen?: Kennzeichen | null };
+    wegpunkte?: Punkt[]; farbe?: Aderfarbe; kennzeichen?: Kennzeichen | null; bruecke?: true };
   type Kabelweg = { von: Geraet; nach: Geraet; punkte: Punkt[]; typ?: string; adern?: string[] };
   type Messung = { art: 'messen' | 'durchgang'; von: string; nach: string; wert: number | boolean };
   type Projekt = { id: string; aufgabe?: VorlageCode; entwurf?: Entwurf; art: 'fertig' | 'uebung' | 'fehler';
     adern: Ader[]; orte: Record<Geraet, Punkt>; kabel: Kabelweg[]; letzteAdernummer?: number; messungen?: Messung[] };
-  type Teil = { id: string; bmk: Geraet; zeichen: string; klemmen: string[]; punkt: Punkt; abschnitt?: string; werte?: Record<string, number>; drehung?: number; katalog?: KatalogId; beschriftungen?: Record<string, string>; eigen?: EigenesGeraet };
+  type Teil = { id: string; bmk: Geraet; zeichen: string; klemmen: string[]; punkt: Punkt; abschnitt?: string; werte?: Record<string, number>; drehung?: number; katalog?: KatalogId; beschriftungen?: Record<string, string>; eigen?: EigenesGeraet; leiste?: string; klemmennummer?: number };
   type Vorlage = {
     titel: string; kapitel: string; beschreibung: string; spannungen: string; temperatur: boolean;
     zeit?: { bmk: string; dauer: number }; zeitRelais?: Record<string, number>; muster?: Ader[]; geraete: Record<Geraet, string>; teile: Teil[];
@@ -834,6 +834,62 @@ const TemperaturalarmModell = (() => {
     p.adern.reduce((maximum, a) => Math.max(maximum, Number(a.id.slice(1))), p.letzteAdernummer ?? 0);
   const naechsteAder = (projekt: Projekt): string => 'a' + (aderHochstand(projekt) + 1);
 
+  // Klemmenleisten: Reihenklemmen mit gleichem Leistennamen bilden eine Leiste (ohne Feld: die BMK).
+  // Die Klemmennummer bestimmt die Reihenfolge; Pin-IDs (<teil>:<anschluss>) bleiben unverändert.
+  const leistenName = (t: Teil): string => t.leiste ?? t.bmk;
+  function klemmenLeisten(projekt: Projekt): { name: string; klemmen: Teil[] }[] {
+    const gruppen = new Map<string, Teil[]>();
+    for (const t of projekt.entwurf?.teile ?? []) {
+      if (t.katalog !== 'reihenklemme') continue;
+      gruppen.set(leistenName(t), [...(gruppen.get(leistenName(t)) ?? []), t]);
+    }
+    const reihe = (t: Teil) => t.klemmennummer ?? Number.MAX_SAFE_INTEGER;
+    return [...gruppen].map(([name, klemmen]) => ({ name,
+      klemmen: klemmen.map((t, i) => ({ t, i })).sort((a, b) => reihe(a.t) - reihe(b.t) || a.i - b.i).map(({ t }) => t) }));
+  }
+  function klemmenNummern(projekt: Projekt, reihe: string[]): Projekt | null {
+    const e = projekt.entwurf;
+    if (!e || e.lernkopie) return null;
+    const nummer = new Map(reihe.map((id, i) => [id, i + 1]));
+    return { ...projekt, entwurf: { ...e, teile: e.teile.map(t => nummer.has(t.id) ? { ...t, klemmennummer: nummer.get(t.id)! } : t) } };
+  }
+  // Nummeriert alle Klemmen einer Leiste fortlaufend 1, 2, 3 … in der aktuellen Reihenfolge.
+  function klemmenNummerieren(projekt: Projekt, leiste: string): Projekt | null {
+    const gruppe = klemmenLeisten(projekt).find(g => g.name === leiste);
+    return gruppe ? klemmenNummern(projekt, gruppe.klemmen.map(t => t.id)) : null;
+  }
+  // Tauscht die Klemme mit ihrer Nachbarin; die Nummern folgen der neuen Reihenfolge.
+  function klemmeVerschieben(projekt: Projekt, id: string, richtung: -1 | 1): Projekt | null {
+    const gruppe = klemmenLeisten(projekt).find(g => g.klemmen.some(t => t.id === id));
+    if (!gruppe) return null;
+    const reihe = gruppe.klemmen.map(t => t.id);
+    const i = reihe.indexOf(id), j = i + richtung;
+    if (j < 0 || j >= reihe.length) return null;
+    [reihe[i], reihe[j]] = [reihe[j]!, reihe[i]!];
+    return klemmenNummern(projekt, reihe);
+  }
+  function klemmeLeisteSetzen(projekt: Projekt, id: string, name: string): Projekt | null {
+    const e = projekt.entwurf;
+    const t = e?.teile.find(k => k.id === id);
+    const neu = name.trim();
+    if (!e || e.lernkopie || !t || t.katalog !== 'reihenklemme' || !neu || neu.length > 12) return null;
+    return { ...projekt, entwurf: { ...e, teile: e.teile.map(k => k.id !== id ? k : neu === k.bmk ? (({ leiste: _alt, ...rest }) => rest)(k) : { ...k, leiste: neu }) } };
+  }
+  // Eine Brücke verbindet Anschluss 1 mit Anschluss 1 der nächsten Klemme derselben Leiste. Sie ist eine
+  // normale Ader mit bruecke: true, daher rechnet die Simulation sie als Verbindung. Ein zweiter Aufruf löst sie.
+  function klemmeBruecke(projekt: Projekt, id: string): Projekt | null {
+    const gruppe = klemmenLeisten(projekt).find(g => g.klemmen.some(t => t.id === id));
+    if (!gruppe) return null;
+    const pin = id + ':1';
+    const vorhanden = projekt.adern.find(a => a.bruecke && (a.von === pin || a.nach === pin));
+    if (vorhanden) return { ...projekt, adern: projekt.adern.filter(a => a !== vorhanden) };
+    const naechste = gruppe.klemmen[gruppe.klemmen.findIndex(t => t.id === id) + 1];
+    if (!naechste) return null;
+    const ziel = naechste.id + ':1';
+    if (projekt.adern.some(a => (a.von === pin && a.nach === ziel) || (a.von === ziel && a.nach === pin))) return null;
+    return { ...projekt, adern: projekt.adern.concat({ id: naechsteAder(projekt), von: pin, nach: ziel, ziel, bruecke: true }) };
+  }
+
   function abzweigen(projekt: Projekt, punkt: Punkt, aderId: string | null): { projekt: Projekt; id: string } | null {
     const entwurf = projekt.entwurf;
     if (!entwurf || entwurf.lernkopie) return null;
@@ -1339,6 +1395,7 @@ const TemperaturalarmModell = (() => {
           && istPin(a.ziel) && (a.nach === null || istPin(a.nach))
           && (a.abgezogen === undefined || typeof a.abgezogen === 'boolean')
           && (a.farbe === undefined || istAderfarbe(a.farbe))
+          && (a.bruecke === undefined || (a.bruecke === true && typeof a.nach === 'string'))
         && (a.kennzeichen == null || istKennzeichen(a.kennzeichen)))
         && new Set(p.adern.map(a => a.id)).size === p.adern.length;
     };
@@ -1369,7 +1426,9 @@ const TemperaturalarmModell = (() => {
       if (!t || !bauteilId(t.id) || !bauteilId(t.bmk) || !punktGueltig(t.punkt)
         || (t.abschnitt !== undefined && !istText(t.abschnitt, 35))
         || (t.drehung !== undefined && ![0, 90, 180, 270].includes(t.drehung))
-        || (t.katalog !== undefined && !istKatalog(t.katalog))) return false;
+        || (t.katalog !== undefined && !istKatalog(t.katalog))
+        || (t.leiste !== undefined && (!istText(t.leiste, 12) || !t.leiste.trim()))
+        || (t.klemmennummer !== undefined && !(Number.isInteger(t.klemmennummer) && t.klemmennummer >= 1 && t.klemmennummer <= 999))) return false;
       const art = benutzbar(t);
       if (!art || katalog[art].zeichen !== t.zeichen || !Array.isArray(t.klemmen)
         || t.klemmen.length !== katalog[art].nr.split(' ').length
@@ -1395,6 +1454,7 @@ const TemperaturalarmModell = (() => {
         (a.abgezogen === undefined || typeof a.abgezogen === 'boolean')
         && (a.farbe === undefined || istAderfarbe(a.farbe))
         && (a.kennzeichen == null || istKennzeichen(a.kennzeichen))
+        && (a.bruecke === undefined || (a.bruecke === true && typeof a.nach === 'string'))
         && (a.wegpunkte === undefined || (Array.isArray(a.wegpunkte) && a.wegpunkte.length <= 100 && a.wegpunkte.every(punktGueltig))))
       && new Set(adern.map(a => a.id)).size === adern.length;
     if (!adernGueltig(p.adern)) return false;
@@ -1546,6 +1606,6 @@ const TemperaturalarmModell = (() => {
     return istAufgabe(code) && !(p as Projekt).entwurf && modelle[code].istProjekt(p);
   };
   const fuerProjekt = (p: Projekt) => p.entwurf ? fuer('eigen', entwurfsvorlage(p)) : modelle[vorlagenCode(p)];
-  return { ...modelle.alarm, modelle, codes, aufgabeVon, istAufgabe, istModus, istProjekt, fuerProjekt,
+  return { ...modelle.alarm, modelle, codes, aufgabeVon, istAufgabe, istModus, istProjekt, fuerProjekt, klemmenLeisten, klemmenNummerieren, klemmeVerschieben, klemmeLeisteSetzen, klemmeBruecke,
     katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, amperemeterEinsetzen, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen };
 })();
