@@ -1,6 +1,6 @@
 // Altbestand der Elektro-Werkstatt (Plan-Punkt 47): Projektdateien, die mit dem Modell
-// vom Stand der Basis (feat/elektro-werkstatt-design, 90e89918) gespeichert wurden, laden
-// mit dem AKTUELLEN gebauten Modell. Erzeugt mit pruefungen/fixtures/elektro-alt/erzeugen.mts.
+// aus der Basis 90e89918 und aus Windows v1819 (ea3429e) mit dem aktuellen Modell laden.
+// Die Datei elektro-v1819-motorschutz stammt aus dem eingebauten Drehstrombeispiel von v1819.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -53,4 +53,24 @@ test('Messungen und Lernkopie-Auftrag der Altdateien bleiben beim Laden erhalten
   const lern = m.importieren(fs.readFileSync(new URL('uebung-lernkopie.redion-elektro.json', ordner), 'utf8'), 'lern');
   assert.ok(lern?.entwurf?.lernkopie, 'Lernkopie-Kennzeichen verloren');
   assert.equal(m.pruefen(lern).bestanden, false, 'die ungelöste Lernkopie darf nicht als gelöst gelten');
+});
+
+test('Der Motorschutz aus v1819 behält seine sechs Klemmen und trennt alle drei Phasen', () => {
+  const text = fs.readFileSync(new URL('./fixtures/elektro-v1819-motorschutz.redion-elektro.json', import.meta.url), 'utf8');
+  const importiert = m.importierePaket(text, 'v1819-kopie', { geraete: [], projektIds: [], neueId: () => 'geraet-neu' });
+  assert.ok(importiert);
+  const p = importiert.projekt;
+  const schutz = p.entwurf.teile.find((t: { id: string }) => t.id === 'Q1');
+  assert.equal(schutz.klemmen.join(' '), '1 3 5 2 4 6');
+  const modell = m.fuerProjekt(p);
+  const vorher = modell.takt(p, 20, {}, {}, {});
+  const motor = modell.teile.find((t: { id: string }) => t.id === 'M1');
+  assert.equal(modell.motorBestromt(p, vorher.ergebnis, motor), true);
+  schutz.werte.In = 2;
+  const aus = modell.takt(p, 20, {}, {}, {});
+  assert.equal(aus.schutz.Q1?.art, 'Überstrom');
+  const kontakte = modell.kontakte(aus.ergebnis).filter((kontakt: { von: string }) => kontakt.von.startsWith('Q1:'));
+  assert.equal(kontakte.length, 3);
+  assert.ok(kontakte.every((kontakt: { zu: boolean }) => !kontakt.zu));
+  assert.equal(modell.motorBestromt(p, aus.ergebnis, motor), false);
 });

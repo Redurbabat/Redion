@@ -1,0 +1,334 @@
+{
+  "format": "redion-elektro-uebung",
+  "version": 1,
+  "projekt": {
+    "id": "altbestand-v1819-motorschutz",
+    "aufgabe": "eigen",
+    "art": "fertig",
+    "adern": [
+      {
+        "id": "a1",
+        "von": "G1:L1",
+        "nach": "Q1:1",
+        "ziel": "Q1:1"
+      },
+      {
+        "id": "a2",
+        "von": "G1:L2",
+        "nach": "Q1:3",
+        "ziel": "Q1:3"
+      },
+      {
+        "id": "a3",
+        "von": "G1:L3",
+        "nach": "Q1:5",
+        "ziel": "Q1:5"
+      },
+      {
+        "id": "a4",
+        "von": "Q1:2",
+        "nach": "M1:U1",
+        "ziel": "M1:U1"
+      },
+      {
+        "id": "a5",
+        "von": "Q1:4",
+        "nach": "M1:V1",
+        "ziel": "M1:V1"
+      },
+      {
+        "id": "a6",
+        "von": "Q1:6",
+        "nach": "M1:W1",
+        "ziel": "M1:W1"
+      },
+      {
+        "id": "a7",
+        "von": "G1:PE",
+        "nach": "M1:PE",
+        "ziel": "M1:PE",
+        "wegpunkte": [
+          [
+            399,
+            160
+          ],
+          [
+            455,
+            160
+          ],
+          [
+            455,
+            405
+          ],
+          [
+            285,
+            405
+          ]
+        ]
+      },
+      {
+        "id": "a8",
+        "von": "M1:W2",
+        "nach": "M1:U2",
+        "ziel": "M1:U2"
+      },
+      {
+        "id": "a9",
+        "von": "M1:U2",
+        "nach": "M1:V2",
+        "ziel": "M1:V2"
+      }
+    ],
+    "orte": {
+      "G1": [
+        345,
+        105
+      ],
+      "M1": [
+        345,
+        313
+      ],
+      "Q1": [
+        318,
+        207
+      ]
+    },
+    "kabel": [],
+    "entwurf": {
+      "name": "Drehstrommotor mit Motorschutz",
+      "teile": [
+        {
+          "id": "G1",
+          "bmk": "G1",
+          "zeichen": "drehstromquelle",
+          "klemmen": [
+            "L1",
+            "L2",
+            "L3",
+            "N",
+            "PE"
+          ],
+          "punkt": [
+            345,
+            105
+          ],
+          "werte": {
+            "U": 230
+          },
+          "katalog": "drehstromquelle"
+        },
+        {
+          "id": "M1",
+          "bmk": "M1",
+          "zeichen": "motor-klemmenbrett",
+          "klemmen": [
+            "U1",
+            "V1",
+            "W1",
+            "W2",
+            "U2",
+            "V2",
+            "PE"
+          ],
+          "punkt": [
+            345,
+            313
+          ],
+          "katalog": "motorbrett"
+        },
+        {
+          "id": "Q1",
+          "bmk": "Q1",
+          "zeichen": "motorschutzschalter",
+          "klemmen": [
+            "1",
+            "3",
+            "5",
+            "2",
+            "4",
+            "6"
+          ],
+          "punkt": [
+            318,
+            207
+          ],
+          "werte": {
+            "In": 4
+          },
+          "katalog": "motorschutz"
+        }
+      ],
+      "namen": {
+        "G1": "Drehstromquelle 3 × 400/230 V",
+        "M1": "Motorenklemmenbrett",
+        "Q1": "Motorschutzschalter"
+      },
+      "knoten": {},
+      "front": {
+        "G1": [
+          345,
+          105
+        ],
+        "M1": [
+          345,
+          313
+        ],
+        "Q1": [
+          318,
+          207
+        ]
+      },
+      "raeume": [
+        "Technikraum",
+        "Arbeitsraum"
+      ],
+      "plan": {
+        "marken": []
+      },
+      "auftrag": {
+        "text": "Miss den Strom in L1, L2 und L3. Stelle am simulierten Motorschutzschalter Q1 eine tiefere Schwelle ein und beobachte, welche Leiter abgeschaltet werden. Stelle danach wieder 4 A ein und setze Q1 zurück.",
+        "muster": [
+          {
+            "id": "a1",
+            "von": "G1:L1",
+            "nach": "Q1:1",
+            "ziel": "Q1:1"
+          },
+          {
+            "id": "a2",
+            "von": "G1:L2",
+            "nach": "Q1:3",
+            "ziel": "Q1:3"
+          },
+          {
+            "id": "a3",
+            "von": "G1:L3",
+            "nach": "Q1:5",
+            "ziel": "Q1:5"
+          },
+          {
+            "id": "a4",
+            "von": "Q1:2",
+            "nach": "M1:U1",
+            "ziel": "M1:U1"
+          },
+          {
+            "id": "a5",
+            "von": "Q1:4",
+            "nach": "M1:V1",
+            "ziel": "M1:V1"
+          },
+          {
+            "id": "a6",
+            "von": "Q1:6",
+            "nach": "M1:W1",
+            "ziel": "M1:W1"
+          },
+          {
+            "id": "a7",
+            "von": "G1:PE",
+            "nach": "M1:PE",
+            "ziel": "M1:PE",
+            "wegpunkte": [
+              [
+                399,
+                160
+              ],
+              [
+                455,
+                160
+              ],
+              [
+                455,
+                405
+              ],
+              [
+                285,
+                405
+              ]
+            ]
+          },
+          {
+            "id": "a8",
+            "von": "M1:W2",
+            "nach": "M1:U2",
+            "ziel": "M1:U2"
+          },
+          {
+            "id": "a9",
+            "von": "M1:U2",
+            "nach": "M1:V2",
+            "ziel": "M1:V2"
+          }
+        ],
+        "start": [
+          {
+            "id": "a1",
+            "von": "G1:L1",
+            "nach": "Q1:1",
+            "ziel": "Q1:1"
+          },
+          {
+            "id": "a2",
+            "von": "G1:L2",
+            "nach": "Q1:3",
+            "ziel": "Q1:3"
+          },
+          {
+            "id": "a3",
+            "von": "G1:L3",
+            "nach": "Q1:5",
+            "ziel": "Q1:5"
+          },
+          {
+            "id": "a7",
+            "von": "G1:PE",
+            "nach": "M1:PE",
+            "ziel": "M1:PE",
+            "wegpunkte": [
+              [
+                399,
+                160
+              ],
+              [
+                455,
+                160
+              ],
+              [
+                455,
+                405
+              ],
+              [
+                285,
+                405
+              ]
+            ]
+          },
+          {
+            "id": "a8",
+            "von": "M1:W2",
+            "nach": "M1:U2",
+            "ziel": "M1:U2"
+          },
+          {
+            "id": "a9",
+            "von": "M1:U2",
+            "nach": "M1:V2",
+            "ziel": "M1:V2"
+          }
+        ],
+        "prueffaelle": [
+          {
+            "name": "Motor läuft nach Rückstellung im Stern",
+            "temperatur": 20,
+            "sekunden": 0,
+            "stellungen": {},
+            "signal": "M1",
+            "aktiv": true,
+            "bruecken": "Stern"
+          }
+        ]
+      }
+    }
+  }
+}

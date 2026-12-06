@@ -1,4 +1,4 @@
-// Altbestand im Browser (Plan-Punkt 47): die Projektdateien vom Stand der Basis werden über
+// Altbestand im Browser (Plan-Punkt 47): Projektdateien aus der Basis und aus v1819 werden über
 // die Import-Oberfläche der Werkstatt geladen, der Plan erscheint, die Versorgung schaltet ein.
 // Bei 1366 px und 390 px. Die Dateien liegen in pruefungen/fixtures/elektro-alt/ (erzeugen.mts).
 import assert from 'node:assert/strict';
@@ -8,7 +8,9 @@ import { chromium } from 'playwright';
 const datei = await readFile(new URL('../redion-einzeldatei.html', import.meta.url), 'utf8');
 const ordner = new URL('./fixtures/elektro-alt/', import.meta.url);
 const namen = (await readdir(ordner)).filter(n => n.endsWith('.redion-elektro.json')).sort();
-assert.equal(namen.length, 5, 'erwartet 5 Altdateien');
+assert.equal(namen.length, 5, 'erwartet 5 Altdateien der Basis');
+const projekte = [...namen.map(name => new URL(name, ordner)),
+  new URL('./fixtures/elektro-v1819-motorschutz.redion-elektro.json', import.meta.url)];
 const ursprung = 'https://elektro-altbestand.test/';
 const executablePath = process.env.REDION_CHROMIUM;
 const browser = await chromium.launch(executablePath ? { executablePath } : {});
@@ -37,8 +39,9 @@ try {
     const plan = labor.locator('.ta-bild .ta-plan');
     const versorgung = labor.locator('[data-aktion="versorgung"]');
 
-    for (const name of namen) {
-      const bytes = await readFile(new URL(name, ordner));
+    for (const projekt of projekte) {
+      const name = projekt.pathname.split('/').at(-1)!;
+      const bytes = await readFile(projekt);
       await labor.locator('input[data-feld=import]').setInputFiles({
         name: 'Altbestand.redion-elektro.json', mimeType: 'application/json', buffer: bytes
       });
@@ -56,7 +59,7 @@ try {
     assert.deepEqual(fehler, [], breite + ' px: Seitenfehler');
     await context.close();
   }
-  console.log('elektro-altbestand.browser.test.mts: 5 Altdateien bei 1366 px und 390 px geladen, Plan da, Versorgung ein.');
+  console.log(`${projekte.length} Altdateien bei 1366 px und 390 px geladen, Plan da, Versorgung ein.`);
 } finally {
   await browser.close();
 }

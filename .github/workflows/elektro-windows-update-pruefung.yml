@@ -59,8 +59,11 @@ jobs:
           New-Item -ItemType Directory -Force -Path $dir | Out-Null
           gh release download $env:VORHER_TAG --pattern '*.exe' --dir $dir --clobber
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $setup = Get-ChildItem -Path $dir -Filter '*Setup*.exe' | Select-Object -First 1
-          if (-not $setup) { throw 'Im Release fehlt ein Setup-Installer (*Setup*.exe).' }
+          $setup = Get-ChildItem -LiteralPath $dir -File | Where-Object Name -eq 'Redion-Zeichnen-Windows-x64.exe'
+          if (-not $setup) {
+            $setup = Get-ChildItem -LiteralPath $dir -File -Filter '*Setup*.exe' | Select-Object -First 1
+          }
+          if (-not $setup) { throw 'Im Release fehlt der Windows-Installer.' }
           $lauf = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait -PassThru
           if ($lauf.ExitCode -ne 0) { throw "Installation der vorherigen Version: Exitcode $($lauf.ExitCode)" }
           $app = Join-Path $env:LOCALAPPDATA 'Programs\Redion\Redion.exe'

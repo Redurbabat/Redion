@@ -278,6 +278,8 @@ const TemperaturalarmModell = (() => {
         glocke: { name: 'Glocke', zeichen: 'klingel', nr: 'X1 X2', praefix: 'P', werte: { Un: 12 }, klang: 'glocke' },
         horn: { name: 'Horn', zeichen: 'hupe', nr: 'X1 X2', praefix: 'P', werte: { Un: 24 } }
     };
+    const drehstromMotorschutzKlemmen = ['1', '3', '5', '2', '4', '6'];
+    const istDrehstromMotorschutz = (t) => t.katalog === 'motorschutz' && t.zeichen === 'motorschutzschalter';
     const kreisGrund = {
         quelle: 'beide', drehstromquelle: 'beide', trafo: 'beide',
         motorbrett: 'haupt', motor: 'haupt', sicherung: 'haupt', leitungsschutz: 'haupt', motorschutz: 'haupt', fi: 'haupt', hauptkontakt: 'haupt',
@@ -1316,7 +1318,7 @@ const TemperaturalarmModell = (() => {
                 dx = nr === 'C' ? 0 : nr === '1' ? -20 : 20;
                 dy = nr === 'C' ? 30 : -30;
             }
-            if (teil.katalog === 'fi') {
+            if (teil.katalog === 'fi' || istDrehstromMotorschutz(teil)) {
                 const i = teil.klemmen.indexOf(nr);
                 dx = ((i % 3) - 1) * 30;
                 dy = i < 3 ? -33 : 33;
@@ -1410,10 +1412,13 @@ const TemperaturalarmModell = (() => {
                     const ampere = fi ? Math.hypot(werte.reduce((s, v) => s + v.Ire, 0), werte.reduce((s, v) => s + v.Iim, 0))
                         : Math.max(...werte.map(v => v.Ibetrag));
                     if (t.katalog === 'motorschutz') {
-                        const ueber = ampere > (t.werte?.In ?? 2.5) || (ueberlast.includes(t.id) && ampere > schwelle);
+                        const dreipolig = istDrehstromMotorschutz(t);
+                        const inenn = t.werte?.In ?? (dreipolig ? 4 : 2.5);
+                        const verzoegerung = t.werte?.dauer ?? (dreipolig ? 0 : 5);
+                        const ueber = ampere > inenn || (ueberlast.includes(t.id) && ampere > schwelle);
                         const zeit = ueber ? (uhren[erwaermungSchluessel(t.id)] ?? 0) + delta : 0;
                         erwaermung[erwaermungSchluessel(t.id)] = zeit;
-                        if (ueber && zeit >= (t.werte?.dauer ?? 5)) {
+                        if (ueber && zeit >= verzoegerung) {
                             schutz[t.id] = { art: 'Überstrom', ampere };
                             neu = true;
                         }
@@ -1937,9 +1942,12 @@ const TemperaturalarmModell = (() => {
                 || (t.kreis !== undefined && t.kreis !== 'haupt' && t.kreis !== 'steuer'))
                 return false;
             const art = benutzbar(t);
-            if (!art || katalog[art].zeichen !== t.zeichen || !Array.isArray(t.klemmen)
-                || t.klemmen.length !== katalog[art].nr.split(' ').length
-                || !katalog[art].nr.split(' ').every((nr, i) => t.klemmen[i] === nr))
+            if (!art || !Array.isArray(t.klemmen))
+                return false;
+            const dreipolig = istDrehstromMotorschutz(t);
+            const klemmen = dreipolig ? drehstromMotorschutzKlemmen : katalog[art].nr.split(' ');
+            if ((!dreipolig && katalog[art].zeichen !== t.zeichen) || t.klemmen.length !== klemmen.length
+                || !klemmen.every((nr, i) => t.klemmen[i] === nr))
                 return false;
             if (t.eigen !== undefined && (!istEigenesGeraet(t.eigen) || t.eigen.basis !== art))
                 return false;
@@ -2355,5 +2363,5 @@ const TemperaturalarmModell = (() => {
     };
     const fuerProjekt = (p) => p.entwurf ? fuer('eigen', entwurfsvorlage(p)) : modelle[vorlagenCode(p)];
     return { ...modelle.alarm, modelle, codes, aufgabeVon, istAufgabe, istModus, istProjekt, fuerProjekt, klemmenLeisten, klemmenNummerieren, klemmeVerschieben, klemmeLeisteSetzen, klemmeBruecke,
-        katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, uebungsreihe, amperemeterEinsetzen, fehlerarten, fehlerStellen, kontaktPins, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, importierePaket, eigeneGeraeteVon, STAENDE_MAX, STAND_NAME_MAX, istStand, listenNamen, listeZeilen, listeCsv, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen, austauschErsatz, austauschPlan, austauschen };
+        katalog, istKatalog, benutzbar, istDrehstromMotorschutz, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, uebungsreihe, amperemeterEinsetzen, fehlerarten, fehlerStellen, kontaktPins, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, importierePaket, eigeneGeraeteVon, STAENDE_MAX, STAND_NAME_MAX, istStand, listenNamen, listeZeilen, listeCsv, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen, austauschErsatz, austauschPlan, austauschen };
 })();

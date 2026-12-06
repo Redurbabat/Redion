@@ -3671,6 +3671,11 @@ const Temperaturalarm = (() => {
           <circle r="19"/><text y="4" text-anchor="middle">M 3~</text>
           <path d="M-60 -47v10 M-15 -47v10 M30 -47v10 M-60 37v10 M-30 37v10 M15 37v10 M60 37v10"/>`;
             }
+            else if (werkstatt.istDrehstromMotorschutz(t)) {
+                bild = `<rect x="-43" y="-23" width="86" height="46" rx="3" class="ta-motorbrett"/>
+          <path d="M-30 -33v10 M0 -33v10 M30 -33v10 M-30 23v10 M0 23v10 M30 23v10"/>
+          ${[-30, 0, 30].map(u => `<path d="M${u} 16L${st ? u + 10 : u} -16"/>`).join('')}`;
+            }
             else if (t.katalog === 'fi') {
                 bild = `<rect x="-43" y="-23" width="86" height="46" rx="3" class="ta-motorbrett"/><text x="-22" y="4">I∆n</text>
           <path d="M-30 -33v10 M0 -33v10 M30 -33v10 M-30 23v10 M0 23v10 M30 23v10
@@ -3746,7 +3751,7 @@ const Temperaturalarm = (() => {
             const definition = art ? werkstatt.katalog[art] : undefined;
             const beschriftung = projekt.entwurf && definition
                 ? 'kontakt' in definition ? definition.name : geratename !== definition.name ? geratename : '' : '';
-            const breitesSymbol = ['motorbrett', 'drehstromquelle', 'fi'].includes(t.katalog ?? '');
+            const breitesSymbol = ['motorbrett', 'drehstromquelle', 'fi'].includes(t.katalog ?? '') || werkstatt.istDrehstromMotorschutz(t);
             const abgeblendet = fokusAdern.size > 0 && !teilAufPfad(t) && !fehlerTeile.has(t.id);
             return `<g class="ta-symbol${auswahl === t.bmk ? ' markiert' : ''}${teilAuswahl === t.id ? ' ta-teilfokus' : ''}${gruppe.has(t.bmk) ? ' ta-gruppiert' : ''}${aktiv ? ' aktiv' : ''}${abgeblendet ? ' abgeblendet' : ''}${schutz[t.id] ? ' ta-ausgeloest' : ''}"
         data-teil="${t.id}" transform="translate(${x} ${y}) rotate(${t.drehung ?? 0})"
@@ -5427,10 +5432,12 @@ const Temperaturalarm = (() => {
                     markiert = id;
                     ersterPin = zweiterPin = null;
                     modus = 'verdrahten';
-                    auswahl = modell.pinTeile.get(offen)?.bmk ?? null;
+                    const anschluss = modell.pinTeile.get(offen);
+                    auswahl = anschluss?.bmk ?? null;
+                    teilAuswahl = anschluss?.id ?? null;
                     if (!istGrafik())
                         perspektive('stromlauf');
-                    zeigeStelle([id], 'Ader ' + id.slice(1) + ' ist markiert. Prüfe ihren Anschluss.');
+                    zeigeStelle([id, offen], 'Ader ' + id.slice(1) + ' ist markiert. Prüfe ihren Anschluss.');
                     return;
                 }
                 case 'undo':
