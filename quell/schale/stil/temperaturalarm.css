@@ -374,17 +374,21 @@
 .ta-ader, .ta-pin, .ta-symbol, .ta-gehaeuse, .ta-ort { cursor: pointer; }
 .ta-ader path, .ta-kabel, .ta-wand, .ta-tuer { fill: none; }
 .ta-aderlinie { stroke: var(--ta-inaktiv); stroke-width: 1.65; }
-.ta-ader.potential .ta-aderlinie { stroke: var(--ta-potential); stroke-width: 2.6; stroke-dasharray: 2 4; }
+.ta-potentialsaum { fill: none; stroke: var(--ta-potential); stroke-width: 10; stroke-linecap: round; stroke-dasharray: .01 12; opacity: .55; pointer-events: none; }
+.ta-unterbrechung { fill: none; stroke: var(--ta-ende); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
 .ta-ader.abgeblendet { opacity: .26; }
+.ta-symbol.abgeblendet { opacity: .3; }
+.ta-symbol.abgeblendet:hover, .ta-symbol.abgeblendet:focus-visible { opacity: 1; }
 .ta-ader.abgeblendet:hover, .ta-ader.abgeblendet:focus-visible, .ta-ader.fehler { opacity: 1; }
 .ta-loses-ende { fill: var(--ta-ende); stroke: var(--bg); stroke-width: 1; }
 .ta-ader.lose .ta-aderlinie { stroke: var(--ta-ende); stroke-dasharray: 4 3; }
 .ta-aderauswahl { stroke: var(--ta-blue); stroke-width: 8; opacity: .65; pointer-events: none; }
 .ta-ader.fehler .ta-aderlinie { stroke: var(--ta-ende); stroke-width: 4; }
 .ta-ader.aktiv .ta-aderlinie { stroke: var(--ta-flow); stroke-width: 3.3; }
-.ta-fluss { stroke: var(--ta-flow-bright); stroke-width: 3.5; stroke-dasharray: 6 5; pointer-events: none; animation: ta-strom 1.1s ease-in-out infinite alternate; }
+/* Strommarken: kurze helle Striche, die über der Ader laufen; dünner als die Ader, damit die Aderfarbe sichtbar bleibt. */
+.ta-fluss { stroke: var(--ta-flow-bright); stroke-width: 1.6; stroke-dasharray: 5 6; pointer-events: none; animation: ta-strom 1.1s linear infinite; }
 .ta-plan[data-pausiert="true"] .ta-fluss { animation: none; }
-@keyframes ta-strom { to { opacity: .38; } }
+@keyframes ta-strom { to { stroke-dashoffset: -11; } }
 @media (prefers-reduced-motion: reduce) { .ta-fluss { animation: none; } }
 .ta-adertreffer { stroke: transparent; stroke-width: 15; pointer-events: stroke; }
 .ta-pintreffer, .ta-symboltreffer { fill: transparent; stroke: none; }
@@ -626,11 +630,14 @@
 .ta-farbpalette b { margin-inline-start: auto; visibility: hidden; }
 .ta-farbpalette input:checked ~ b { visibility: visible; }
 .ta-ader .ta-isolation ~ .ta-aderlinie, .ta-kreuzung .ta-isolation + .ta-aderlinie { stroke: transparent; }
-.ta-ader.potential .ta-isolation ~ .ta-aderlinie { stroke: var(--ta-potential); stroke-width: 2; }
-.ta-ader.fehler .ta-isolation ~ .ta-aderlinie, .ta-ader.lose .ta-isolation ~ .ta-aderlinie { stroke: var(--ta-ende); stroke-width: 2; }
-.ta-ader .ta-isolation ~ .ta-fluss { stroke-width: 2; }
+.ta-ader.fehler .ta-isolation ~ .ta-aderlinie { stroke: var(--ta-ende); stroke-width: 2; }
 
-.ta-ader .ta-fluss-kontur, .ta-ader .ta-isolation ~ .ta-fluss-kontur { stroke: #233138; stroke-width: 3.8; }
+.ta-ader .ta-fluss-kontur, .ta-legende-muster .ta-fluss-kontur { stroke: #233138; stroke-width: 3; }
+.ta-legende-muster { width: 30px; height: 12px; flex: none; overflow: visible; }
+.ta-legende-muster path, .ta-legende-muster circle { fill: none; }
+.ta-legende-muster .ta-legende-base { stroke: var(--ta-inaktiv); stroke-width: 4; stroke-linecap: round; }
+.ta-legende-muster .ta-loses-ende { fill: var(--ta-ende); stroke: none; }
+.ta-legende-muster .ta-fluss { animation: none; }
 .ta-plan .ta-abschnitt { fill: var(--ta-dim); font-size: 13px; font-weight: 650; }
 .ta-plan .ta-nachlauf { fill: var(--text); stroke: var(--bg); stroke-width: 3px; font-weight: 650; }
 .ta-symbol.markiert .ta-symboltreffer { stroke: var(--ta-blue); stroke-dasharray: 4 3; }
