@@ -4641,7 +4641,84 @@ const Planflaeche = (() => {
     return wurzel;
   };
 
-  return { zeichne, paletteHtml, favoriten, favoritUmschalten, ortAus, bindeWerkstatt };
+  /* ── WERKSTATTPLAN IN DER SEITE (Etappe 8, Fachzeichnen) ─────────────────
+   * ERKUNDUNG. „Fachzeichnen" ist der Schaltplan-Block (`schaltplan`, diese
+   * Datei, Planflaeche.zeichne) und das A4-Blatt. Eine Seite nimmt Blöcke
+   * über `Store.addBlock` auf (so legt `pdf/seite.ts` Karteikarten an), und
+   * ein Bild ist eine Datei über `Dateien.ablegen` mit `bildId` am Block
+   * (so die Karteikarte mit Bild im Editor). Den Editor kennt diese Art
+   * nicht: sie meldet ihre Zeichnung über `Register.bloecke.zeichnerMelden`.
+   *
+   * Die Werkstatt liegt in `bereiche/elektro`. Diese Datei ruft sie nie
+   * direkt auf und fasst `Dateien`/`App`/`UI` nur über Dienste an, die
+   * `start.ts` beim Start hineinreicht — §5 Regel 1, kein neuer Querverweis.
+   * ----------------------------------------------------------------------- */
+  type WerkstattBild = { svg: string; projektId: string; projektTitel: string; ansicht: string; ansichtText: string };
+  type WerkstattDienste = {
+    ablegen: (datei: File) => Promise<{ id: string }>;
+    adresse: (dateiId: string) => Promise<string | null>;
+    aktuelleSeite: () => string | null;
+    zeichneSeite: () => void;
+    meldung: (text: string) => void;
+    oeffneProjekt: (projektId: string, ansicht: string) => boolean;
+  };
+  let werkstattDienste: WerkstattDienste | undefined;
+  const WERKSTATT_FEHLT = 'Der Werkstattplan wurde gelöscht oder liegt auf einem anderen Gerät.';
+
+  /** Legt die Momentaufnahme als Block auf die aktuelle Seite. `false`, wenn keine Seite offen ist. */
+  const werkstattAnsichtEinfuegen = async (bild: WerkstattBild): Promise<boolean> => {
+    const d = werkstattDienste;
+    const seite = d?.aktuelleSeite();
+    if (!d || !seite) { d?.meldung('Erst eine Seite öffnen, dann den Werkstattplan einfügen.'); return false; }
+    const datei = await d.ablegen(new File([bild.svg], 'werkstatt-' + bild.ansicht + '.svg', { type: 'image/svg+xml' }));
+    Store.addBlock(seite, 'werkstattansicht', {
+      text: bild.projektTitel + ' · ' + bild.ansichtText,
+      bildId: datei.id,
+      werkstattProjekt: bild.projektId,
+      werkstattAnsicht: bild.ansicht,
+    });
+    d.zeichneSeite();
+    d.meldung('Der Werkstattplan steht jetzt auf der Seite.');
+    return true;
+  };
+
+  /** Zeichnet den Block: Momentaufnahme, Name und der Knopf zur Werkstatt. */
+  const werkstattAnsichtZeichne = (block: any): HTMLElement => {
+    const wurzel = document.createElement('figure');
+    wurzel.className = 'wa-block';
+    const kopf = document.createElement('figcaption');
+    kopf.className = 'wa-kopf';
+    kopf.textContent = block.text || 'Werkstattplan';
+    const bild = document.createElement('img');
+    bild.className = 'wa-bild';
+    bild.alt = 'Momentaufnahme aus dem Werkstattplan: ' + (block.text || 'Werkstattplan');
+    bild.decoding = 'async';
+    if (block.bildId && werkstattDienste) {
+      werkstattDienste.adresse(block.bildId)
+        .then((u: string | null) => { if (u) bild.src = u; else bild.replaceWith(document.createTextNode('Die Momentaufnahme fehlt.')); })
+        .catch(() => bild.replaceWith(document.createTextNode('Die Momentaufnahme fehlt.')));
+    }
+    const knopf = document.createElement('button');
+    knopf.type = 'button';
+    knopf.className = 'wa-oeffnen';
+    knopf.textContent = 'In der Werkstatt öffnen';
+    knopf.addEventListener('click', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      const offen = werkstattDienste?.oeffneProjekt(String(block.werkstattProjekt ?? ''), String(block.werkstattAnsicht ?? 'stromlauf'));
+      if (!offen) werkstattDienste?.meldung(WERKSTATT_FEHLT);
+    });
+    wurzel.append(kopf, bild, knopf);
+    return wurzel;
+  };
+
+  /** Der Start verbindet Dienste und Zeichner. Erst hier ist das Register sicher geladen. */
+  const bindeWerkstattAnsicht = (dienste: WerkstattDienste) => {
+    werkstattDienste = dienste;
+    if (typeof Register !== 'undefined') Register.bloecke?.zeichnerMelden?.('werkstattansicht', werkstattAnsichtZeichne);
+  };
+
+  return { zeichne, paletteHtml, favoriten, favoritUmschalten, ortAus, bindeWerkstatt, bindeWerkstattAnsicht, werkstattAnsichtEinfuegen };
 })();
 
 (window as any).Planflaeche = Planflaeche;

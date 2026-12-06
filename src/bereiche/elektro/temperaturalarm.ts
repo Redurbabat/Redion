@@ -13,6 +13,12 @@ const Temperaturalarm = (() => {
   };
   let dateien: Dateidienste;
   const bindeDateien = (dienste: Dateidienste) => { dateien = dienste; };
+  /* Der Dienst, der eine Momentaufnahme auf eine Redion-Seite legt. Der Start verbindet
+     ihn mit dem Block-Bereich, damit die Werkstatt ihn nie direkt anspricht (§5). */
+  type WerkstattBildPaket = { svg: string; projektId: string; projektTitel: string; ansicht: Ansicht; ansichtText: string };
+  type SeitenDienst = { einfuegen: (paket: WerkstattBildPaket) => Promise<boolean> | boolean };
+  let seitenDienst: SeitenDienst | undefined;
+  const bindeSeite = (dienst: SeitenDienst) => { seitenDienst = dienst; };
 
   const werkstatt = TemperaturalarmModell;
   type Projekt = ReturnType<typeof werkstatt.fabrik>;
@@ -40,6 +46,28 @@ const Temperaturalarm = (() => {
     leser.onload = () => fertig(String(leser.result));
     leser.readAsDataURL(bild);
   });
+  /* Die Stilregeln einer eigenständigen SVG-Datei (Druck und Momentaufnahme, Etappe 8). */
+  const svgStil = `
+    svg { background: white; font-family: sans-serif; }
+    text { fill: #172534; font-size: 12px; } .ta-symbolname, .ta-ortname { font-size: 10px; }
+    .ta-svg-titel, .ta-raumtitel { font-size: 15px; font-weight: bold; }
+    pattern path { stroke: #e1e6ec; fill: none; stroke-width: .6; }
+    .ta-adertreffer, .ta-fluss, .ta-pintreffer, .ta-symboltreffer, .ta-ausrichtung, .ta-knick, .ta-kabel-offen,
+    .ta-drahtvorschau, .ta-plan-messung, .ta-aderauswahl, .ta-gruppenrahmen, .ta-potentialsaum { display: none; }
+    .ta-aderlinie, .ta-kabel, .ta-wand, .ta-tuer, .ta-masslinie { stroke: #253b51; stroke-width: 1.65; fill: none; }
+    .ta-ader.lose .ta-aderlinie { stroke-dasharray: 4 3; }
+    .ta-wand { stroke-width: 5; } .ta-kabel, .ta-masslinie { stroke: #205a9f; }
+    /* Druck: Adern ohne Farbe schwarz, der Abstand einer Kreuzung weiss. Farbige Adern behalten
+       ihre Aderfarbe (Isolation), die schwarze Seele darüber entfällt. */
+    .ta-aderlinie, .ta-kabel { stroke: #000; } .ta-isolation ~ .ta-aderlinie { stroke: none; }
+    .ta-kreuzungsabstand, .ta-tueroeffnung { fill: none; stroke: white; stroke-width: 7; }
+    .ta-symbol path, .ta-symbol > circle, .ta-symbol .ta-motorbrett { fill: none; stroke: #172534; stroke-width: 1.6; }
+    .ta-klemme, .ta-ort circle, .ta-raum { fill: white; stroke: #253b51; stroke-width: 1.5; }
+    .ta-verbindungspunkt, .ta-loses-ende { fill: #000; } .ta-planhintergrund { opacity: .75; }
+    .ta-aderetiketten rect { fill: white; stroke: #253b51; }
+    .ta-aderetiketten path { fill: none; stroke: #253b51; }
+    .ta-aderetiketten text { font-size: 12px; font-weight: bold; }
+  `;
   const ansichten = {
     stromlauf: { label: 'Stromlaufschema', icon: 'graph' },
     geraete: { label: 'Geräteansicht', icon: 'box' },
@@ -111,14 +139,15 @@ const Temperaturalarm = (() => {
     if (neue.length) await Store.metaListeAendern(speicherGeraete, (liste: unknown[]) => liste.filter(werkstatt.istEigenesGeraet).concat(neue));
   }
 
-  function zeichnen(wrap: HTMLElement, ziel?: Aufgabe, eingang?: Projekt, eingangsMeldung?: string) {
+  function zeichnen(wrap: HTMLElement, ziel?: Aufgabe, eingang?: Projekt, eingangsMeldung?: string, gewaehlt?: { projekt: string; ansicht: Ansicht }) {
     let projekte = laden();
     const letztesProjekt = (code: Aufgabe) => projekte.filter(p => werkstatt.aufgabeVon(p) === code).at(-1);
     const zuletzt = ziel ?? Store.getMeta(speicher + ':aufgabe', 'alarm');
     let aufgabe = werkstatt.istModus(zuletzt) ? zuletzt : 'alarm';
     const neuesProjekt = (code: Aufgabe) => code === 'eigen' ? werkstatt.leer(Ids.long()) : werkstatt.modelle[code].fabrik(Ids.long(), 'fertig');
-    let projekt = eingang ?? letztesProjekt(aufgabe) ?? neuesProjekt(aufgabe);
-    if (eingang) aufgabe = werkstatt.aufgabeVon(projekt);
+    const gewaehltes = gewaehlt ? projekte.find(p => p.id === gewaehlt.projekt) : undefined;
+    let projekt = eingang ?? gewaehltes ?? letztesProjekt(aufgabe) ?? neuesProjekt(aufgabe);
+    if (eingang || gewaehltes) aufgabe = werkstatt.aufgabeVon(projekt);
     let modell = werkstatt.fuerProjekt(projekt);
     let beschriften = true;
     let adernummern = false;
@@ -126,7 +155,7 @@ const Temperaturalarm = (() => {
     let letzteVerdrahtung: Projekt['adern'] | null = null;
     let letztesLeiterModell: typeof modell | null = null;
     let abgeleiteteKennzeichen = new Map<string, LeiterKennzeichen>();
-    let ansicht: Ansicht = 'stromlauf';
+    let ansicht: Ansicht = gewaehltes && gewaehlt ? gewaehlt.ansicht : 'stromlauf';
     const sichtFokus = new Map<Ansicht, Punkt>();
     const eingepasst = new Set<Ansicht>();
     const zoom = new Map<Ansicht, number>();
@@ -406,6 +435,7 @@ const Temperaturalarm = (() => {
                 ${aktion('aderetiketten-export', 'Aderetiketten als CSV speichern')}
                 ${aktion('listen-export', 'Listen exportieren …')}
                 ${aktion('plan-drucken', 'Plan als PDF speichern')}
+                ${aktion('in-seite', 'In Seite einfügen …')}
                 ${aktion('lehrmittel', 'Lehrmittel-Abgleich')}
                 ${aktion('start-werkstatt', 'Werkstatt beim Start öffnen')}
               </div>
@@ -1505,27 +1535,6 @@ const Temperaturalarm = (() => {
         if (!blob) throw new Error('Die Druckseite konnte nicht erzeugt werden.');
         seiten.push({ blob, w: 841.89, h: 595.28 });
       };
-      const svgStil = `
-        svg { background: white; font-family: sans-serif; }
-        text { fill: #172534; font-size: 12px; } .ta-symbolname, .ta-ortname { font-size: 10px; }
-        .ta-svg-titel, .ta-raumtitel { font-size: 15px; font-weight: bold; }
-        pattern path { stroke: #e1e6ec; fill: none; stroke-width: .6; }
-        .ta-adertreffer, .ta-fluss, .ta-pintreffer, .ta-symboltreffer, .ta-ausrichtung, .ta-knick, .ta-kabel-offen,
-        .ta-drahtvorschau, .ta-plan-messung, .ta-aderauswahl, .ta-gruppenrahmen, .ta-potentialsaum { display: none; }
-        .ta-aderlinie, .ta-kabel, .ta-wand, .ta-tuer, .ta-masslinie { stroke: #253b51; stroke-width: 1.65; fill: none; }
-        .ta-ader.lose .ta-aderlinie { stroke-dasharray: 4 3; }
-        .ta-wand { stroke-width: 5; } .ta-kabel, .ta-masslinie { stroke: #205a9f; }
-        /* Druck: Adern ohne Farbe schwarz, der Abstand einer Kreuzung weiss. Farbige Adern behalten
-           ihre Aderfarbe (Isolation), die schwarze Seele darüber entfällt. */
-        .ta-aderlinie, .ta-kabel { stroke: #000; } .ta-isolation ~ .ta-aderlinie { stroke: none; }
-        .ta-kreuzungsabstand, .ta-tueroeffnung { fill: none; stroke: white; stroke-width: 7; }
-        .ta-symbol path, .ta-symbol > circle, .ta-symbol .ta-motorbrett { fill: none; stroke: #172534; stroke-width: 1.6; }
-        .ta-klemme, .ta-ort circle, .ta-raum { fill: white; stroke: #253b51; stroke-width: 1.5; }
-        .ta-verbindungspunkt, .ta-loses-ende { fill: #000; } .ta-planhintergrund { opacity: .75; }
-        .ta-aderetiketten rect { fill: white; stroke: #253b51; }
-        .ta-aderetiketten path { fill: none; stroke: #253b51; }
-        .ta-aderetiketten text { font-size: 12px; font-weight: bold; }
-      `;
       // Übungsblatt und Musterlösung auf A4 quer: Kopf, Schaltplan, dann die gewählten Teile in dieser Reihenfolge.
       // Passt ein Teil nicht mehr auf die Seite, beginnt eine neue A4-Seite — nie abgeschnitten, nie überlappend.
       if (einBlatt) {
@@ -1707,6 +1716,37 @@ const Temperaturalarm = (() => {
     }
 
     // Der Dialog «Übungsblatt drucken»: Checkboxen für die Teile des A4-Blatts, die Wahl bleibt in dieser Sitzung.
+    /* Momentaufnahme einer Ansicht als eigenständiges SVG. Die Bildfunktionen lesen
+       `ansicht` aus der Closure; `inAnsicht` setzt sie nur für diesen Aufruf.
+       Verdrahtung ist eine Tabelle und kein Bild, sie fehlt deshalb hier. */
+    function ansichtAlsSvg(sicht: Ansicht): string {
+      const grafik = sicht === 'stromlauf' || sicht === 'geraete';
+      const roh = inAnsicht(sicht, () => grafik ? stromBild('ta-raster', true) : grundrissBild());
+      return roh
+        .replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"')
+        .replace(/^(<svg[^>]*>)/, (kopf: string) => kopf + '<style>' + svgStil + '</style>');
+    }
+
+    /* „In Seite einfügen …": die gewählte Ansicht wird als Bild auf die zuletzt
+       geöffnete Seite gelegt. Der Block merkt sich Projekt und Ansicht. */
+    function inSeiteDialog() {
+      const wahlen = (['stromlauf', 'geraete', 'grundriss', 'installation'] as Ansicht[]).map(id =>
+        `<label class="ta-check"><input type="radio" name="ansicht" value="${id}"${id === ansicht ? ' checked' : ''}> ${ansichten[id].label}</label>`).join('');
+      dialog('In Seite einfügen', `<fieldset><legend>Welche Ansicht</legend>${wahlen}</fieldset>
+        <small>Die Momentaufnahme landet als Bild auf der zuletzt geöffneten Seite. Der Knopf im Block öffnet diesen Werkstattplan wieder.</small>`,
+      'Einfügen', daten => {
+        const wahl = String(daten.get('ansicht') ?? '');
+        if (!Object.hasOwn(ansichten, wahl) || wahl === 'verdrahtung') return 'Bitte eine Ansicht wählen.';
+        if (!seitenDienst) return 'Das Einfügen ist in dieser Fassung nicht geladen.';
+        const sicht = wahl as Ansicht;
+        const svg = ansichtAlsSvg(sicht);
+        void Promise.resolve(seitenDienst.einfuegen({ svg, projektId: projekt.id, projektTitel: titel(projekt), ansicht: sicht, ansichtText: ansichten[sicht].label }))
+          .then(ok => { if (ok) lauftext('Der Werkstattplan steht jetzt auf der Seite.'); })
+          .catch(() => lauftext('Der Werkstattplan konnte nicht eingefügt werden.'));
+        return undefined;
+      });
+    }
+
     function uebungsblattDialog() {
       const haken = (name: string, text: string, an: boolean) =>
         `<label class="ta-check"><input type="checkbox" name="${name}"${an ? ' checked' : ''}> ${text}</label>`;
@@ -4785,6 +4825,7 @@ const Temperaturalarm = (() => {
         case 'pdf-hintergrund': pdfDialog(); return;
         case 'blatt-a4': uebungsblattDialog(); return;
         case 'muster-a4': blattDrucken('loesung', blattWahl); return;
+        case 'in-seite': inSeiteDialog(); return;
         case 'plan-drucken':
         case 'aufgabe-drucken':
         case 'loesung-drucken': {
@@ -5791,13 +5832,21 @@ const Temperaturalarm = (() => {
     notsicherungAnbieten();
   }
 
-  function oeffne(aufgabe?: Aufgabe, importiert?: Projekt, importMeldung?: string) {
+  function oeffne(aufgabe?: Aufgabe, importiert?: Projekt, importMeldung?: string, gewaehlt?: { projekt: string; ansicht: Ansicht }) {
     Seitenleiste.reiter('elektro');
     App.zeigeSonder('Elektro-Werkstatt', (wrap: HTMLElement) => {
       const eingang = importiert;
       importiert = undefined;
-      zeichnen(wrap, aufgabe, eingang, importMeldung);
+      zeichnen(wrap, aufgabe, eingang, importMeldung, gewaehlt);
     });
+  }
+  /* Öffnet ein gespeichertes Projekt mit der gewählten Ansicht (der Knopf eines
+     Werkstattplan-Blocks). `false`, wenn es das Projekt auf diesem Gerät nicht gibt. */
+  function oeffneProjekt(id: string, ansicht: string): boolean {
+    if (!laden().some(p => p.id === id)) return false;
+    const sicht: Ansicht = Object.hasOwn(ansichten, ansicht) ? ansicht as Ansicht : 'stromlauf';
+    oeffne(undefined, undefined, undefined, { projekt: id, ansicht: sicht });
+    return true;
   }
   async function importDatei(datei: File): Promise<void> {
     const paket = await leseProjektDatei(datei, vorhandenesZumImport());
@@ -5809,5 +5858,5 @@ const Temperaturalarm = (() => {
   }
   if (typeof Register !== 'undefined')
     Register.befehle?.melde({ titel: 'Elektro-Werkstatt', gruppe: 'Elektro', tun: () => oeffne() });
-  return { oeffne, importDatei, istProjektDatei, schaltplanUebernehmen, bindeDateien, staendeVon };
+  return { oeffne, oeffneProjekt, importDatei, istProjektDatei, schaltplanUebernehmen, bindeDateien, bindeSeite, staendeVon };
 })();

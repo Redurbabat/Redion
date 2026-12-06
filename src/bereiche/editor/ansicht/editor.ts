@@ -1377,8 +1377,13 @@ const Blocks = (() => {
         break;
       }
 
-      default:
-        box.appendChild(machText());
+      /* Eine Art, die ihre Zeichnung selbst mitbringt (Etappe 8), meldet sie im
+         Register an. Der Editor fragt nur das Register — kein Name aus einem
+         anderen Bereich. Unbekannte Arten bleiben wie bisher Text (§9). */
+      default: {
+        const eigene = typeof Register !== 'undefined' ? Register.bloecke?.zeichnerFuer?.(block.type) : undefined;
+        box.appendChild(eigene ? eigene(block) : machText());
+      }
     }
 
     /* Eine normale Notiz kann auf eine Sekunde in einem Audio-Block zeigen.
