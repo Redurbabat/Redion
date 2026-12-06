@@ -1588,9 +1588,16 @@ const TemperaturalarmModell = (() => {
       const pin = (nr: string) => t.id + ':' + nr;
       const klemmenNetze = new Map(['U1', 'V1', 'W1'].map(nr => [nr, erreichbar(pin(nr), kanten)]));
       const quellen = teile.filter(q => q.katalog === 'drehstromquelle');
-      const einspeisung = ['L1', 'L2', 'L3'].map(phase => ({
-        phase, nr: [...klemmenNetze].find(([, netz]) => quellen.some(q => netz.has(q.id + ':' + phase)))?.[0]
-      }));
+      // A phase must be traceable to exactly one terminal and one source.
+      // Merely detecting current in three windings is insufficient to infer direction.
+      const phasen = ['L1', 'L2', 'L3'];
+      const treffer = quellen.flatMap(q => phasen.flatMap(phase =>
+        [...klemmenNetze].filter(([, netz]) => netz.has(q.id + ':' + phase))
+          .map(([nr]) => ({ quelle: q.id, phase, nr }))));
+      const einspeisung = phasen.map(phase => {
+        const passend = treffer.filter(v => v.phase === phase);
+        return { phase, nr: passend.length === 1 ? passend[0]!.nr : undefined };
+      });
       const wicklungen = ['U', 'V', 'W'].map(nr => {
         const w = e.teilwerte[t.id]?.[nr + '1–' + nr + '2'];
         return { nr, volt: w?.Ubetrag, ampere: w?.Ibetrag };
@@ -1598,7 +1605,16 @@ const TemperaturalarmModell = (() => {
       const verbunden = (a: string, b: string) => erreichbar(pin(a), kanten).has(pin(b));
       const art = verbunden('W2','U2') && verbunden('U2','V2') ? 'Stern'
         : verbunden('U1','W2') && verbunden('V1','U2') && verbunden('W1','V2') ? 'Dreieck' : 'Offene oder andere Brücken';
-      return { art, einspeisung, wicklungen, fehlt: einspeisung.find(ein => !ein.nr) };
+      const ordnung = einspeisung.map(v => v.nr);
+      const eindeutig = treffer.length === 3 && new Set(treffer.map(v => v.quelle)).size === 1
+        && ordnung.every(Boolean) && new Set(ordnung).size === 3;
+      const bestromt = e.ok && e.konvergiert !== false && wicklungen.every(w => (w.ampere ?? 0) > schwelle);
+      // Cyclic permutations preserve direction; an odd permutation reverses it.
+      // This is an instructional phase-sequence model, not a mechanical motor model.
+      const phasefolge: 'rechts' | 'links' | null = eindeutig && bestromt
+        ? (['U1,V1,W1', 'V1,W1,U1', 'W1,U1,V1'].includes(ordnung.join(',')) ? 'rechts' : 'links')
+        : null;
+      return { art, einspeisung, wicklungen, fehlt: einspeisung.find(ein => !ein.nr), phasefolge };
     }
 
     const signalAn = (signal: Signal, ergebnis: Ergebnis, uhren: Record<string, number>) =>
@@ -1607,7 +1623,7 @@ const TemperaturalarmModell = (() => {
           ? !!ausgaenge(uhren)[signal.id] : !!ergebnis.spulen[signal.id];
     function motorBestromt(p: Projekt, e: Ergebnis, t: Teil): boolean {
       const m = motorwerte(p, e, t);
-      return !m.fehlt && m.wicklungen.every(w => (w.ampere ?? 0) > schwelle);
+      return m.phasefolge !== null;
     }
 
     function schritt(projekt: Projekt, temperatur: number, stellungen: Record<string, number>,
