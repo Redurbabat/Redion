@@ -800,10 +800,25 @@ const Planflaeche = (() => {
     const ansichtLeiste = document.createElement('nav');
     ansichtLeiste.className = 'sp-studio-ansichten';
     ansichtLeiste.setAttribute('aria-label', 'Elektro Studio Ansichten');
+    // Messmodus in der horizontal scrollbareren Ansichtsleiste statt im engen Kopf.
+    const messknopf = document.createElement('button');
+    messknopf.type = 'button';
+    messknopf.className = 'sp-spannung-knopf';
+    messknopf.textContent = 'Spannung messen';
+    messknopf.setAttribute('aria-label', 'Virtuelle Spannungsmessung umschalten');
+    messknopf.setAttribute('aria-keyshortcuts', 'M');
+    messknopf.hidden = true;
+    messknopf.addEventListener('click', () => {
+      if (!z.simulation || z.zieht) return;
+      tasterLoslassen?.();
+      messmodusSetzen(!spannungsmodus);
+      male(true);
+    });
     ansichtLeiste.innerHTML = [
       ['plan', 'Schaltplan'], ['bauteile', 'Geräteliste'], ['netze', 'Verdrahtung'], ['diagnose', 'Prüfen']
     ].map(([id, name]) => '<button type="button" data-studio-ansicht="' + id +
       '" aria-pressed="' + (id === 'plan') + '">' + name + '</button>').join('');
+    ansichtLeiste.prepend(messknopf);
     ansichtLeiste.addEventListener('click', e => {
       const id = (e.target as Element).closest<HTMLButtonElement>('[data-studio-ansicht]')?.dataset.studioAnsicht;
       if (!id || z.zieht || !['plan', 'bauteile', 'netze', 'diagnose'].includes(id)) return;
@@ -853,9 +868,14 @@ const Planflaeche = (() => {
       if (!pruefungOffen) { studioAnsicht = 'plan'; netzFokus.clear(); }
       const inlineFach = pruefungOffen && studioAnsicht !== 'plan';
       wurzel.dataset.studioAnsicht = studioAnsicht;
-      ansichtLeiste.hidden = !z.plan.art.startsWith('stromlauf');
-      ansichtLeiste.querySelectorAll<HTMLButtonElement>('button').forEach(b =>
-        b.setAttribute('aria-pressed', String(b.dataset.studioAnsicht === studioAnsicht)));
+      const stromlauf = z.plan.art.startsWith('stromlauf');
+      ansichtLeiste.hidden = !stromlauf && !z.simulation;
+      messknopf.hidden = !z.simulation;
+      messknopf.setAttribute('aria-pressed', String(spannungsmodus));
+      ansichtLeiste.querySelectorAll<HTMLButtonElement>('[data-studio-ansicht]').forEach(b => {
+        b.hidden = !stromlauf;
+        b.setAttribute('aria-pressed', String(b.dataset.studioAnsicht === studioAnsicht));
+      });
       fachSchliessen.hidden = !werkstattSichtbar;
       wurzel.classList.toggle('sp-fach-offen', werkstattSichtbar || (!pruefPanel.hidden && !inlineFach));
     };
@@ -1071,7 +1091,6 @@ const Planflaeche = (() => {
             `title="Netz (L1 und N mit Quelle) oder eine fertige Beispielschaltung einfügen — bereit zum Simulieren" ` +
             `aria-label="Netz oder Beispielschaltung einfügen">⚡ Schaltung</button>`
           : '') +
-        (z.simulation ? '<button type="button" class="sp-spannung-knopf" data-a="sim-spannung" aria-label="Virtuelle Spannungsmessung umschalten" aria-keyshortcuts="M" aria-pressed="' + spannungsmodus + '">Spannung messen</button>' : '') +
         `<span class="sp-desktop-modus">${z.simulation ? (spannungsmodus ? 'Messen' : 'Simulation') : relaisOffen ? 'Relais' : batterieOffen ? 'Batterie' : 'Zeichnen'}</span>`;
       kopfRechts.innerHTML =
         /* Die Planart: ein ruhiger Chip. Sie wird einmal gewählt und selten
