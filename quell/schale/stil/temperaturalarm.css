@@ -178,6 +178,27 @@
 .ta-schaltfolge h2 { margin: 0; font-size: .95rem; }
 .ta-schaltfolge :is(ol,p) { margin-block: 6px 0; }
 .ta-schaltfolge li + li { margin-block-start: 5px; }
+/* Etappe 6, Punkt 17 und 24: Stromkreis-Umschaltung, Kontaktspiegel, Zeitmarker. */
+.ta-kreisfilter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; font-size: .86rem; }
+.ta-kreisfilter[hidden] { display: none; }
+.ta-kreis-gruppe { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.ta-kreis-gruppe button { min-height: var(--touch-min, 44px); padding-inline: 12px; border-radius: 999px; border: 1px solid var(--ta-line); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.ta-kreis-gruppe button[aria-checked="true"] { font-weight: 600; box-shadow: inset 0 0 0 2px currentColor; }
+.ta-kreis-gruppe button:focus-visible, .ta-spiegel button:focus-visible, .ta-zeitregler button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.ta-kreis-wahl { display: grid; gap: 4px; font-size: .86rem; }
+.ta-kreis-wahl select { min-height: var(--touch-min, 44px); min-width: 0; }
+.ta-kontaktspiegel { padding: 8px 12px 14px; border-block-start: 1px solid var(--ta-line); font-size: .86rem; }
+.ta-kontaktspiegel[hidden] { display: none; }
+.ta-kontaktspiegel h2 { margin: 0; font-size: .95rem; }
+.ta-spiegel, .ta-spiegel ul { margin: 6px 0 0; padding-inline-start: 1.2rem; }
+.ta-spiegel li + li { margin-block-start: 4px; }
+.ta-spiegel button, .ta-zeitregler button { min-height: var(--touch-min, 44px); padding-inline: 10px; border-radius: 10px; border: 1px solid var(--ta-line); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.ta-zeitregler { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 6px; }
+.ta-zeitregler-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ta-zeitmarker { width: min(100%, 320px); min-height: var(--touch-min, 44px); accent-color: currentColor; }
+.ta-zeitmarke { stroke: var(--text); stroke-width: 2; stroke-dasharray: 4 3; }
+.ta-zeitstand p, .ta-zeitstand ul { margin-block: 4px 0; }
+.ta-zeitstand h3, .ta-ereignisse h3 { margin: 8px 0 0; font-size: .9rem; }
 .ta-ansichtsbereich { position: sticky; top: 0; z-index: 4; display: grid; gap: var(--ta-abstand-2); padding-block: var(--ta-abstand-1) var(--ta-abstand-2); background: var(--bg); }
 .ta-ansichtwahl { display: none; }
 .ta-ansichten {

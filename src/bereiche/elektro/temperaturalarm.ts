@@ -115,7 +115,11 @@ const Temperaturalarm = (() => {
     let zeitspur: { t: number; an: Record<string, boolean> }[] = [];
     const spurZeit = () => zeitVersatz + (pausiert ? 0 : (performance.now() - zeitBasis) / 1000);
     let folgeSichtbar = false;
-    let schaltfolge: string[][] = [];
+    let schaltfolge: { t: number; texte: string[] }[] = [];
+    // Etappe 6, Punkt 17 und 24: Stromkreis im Schema und Zeitmarker der Schaltfolge (nur im Arbeitsspeicher).
+    let kreisFilter: 'alles' | 'haupt' | 'steuer' = 'alles';
+    let markerZeit: number | null = null;
+    let markerMerk: number | null = null;
     let ergebnis = modell.takt(projekt, temperatur, stellungen, {}, {}).ergebnis;
     let stroeme = modell.aderstroeme(projekt, ergebnis);
     let spannungsAdern = modell.adernMitPotential(projekt, ergebnis);
@@ -403,6 +407,8 @@ const Temperaturalarm = (() => {
                 <label>Zweite Ansicht <select data-feld="vergleich"></select></label>
                 <div class="ta-vergleichsbild"></div>
               </section>
+              <div class="ta-kreisfilter" hidden></div>
+              <section class="ta-kontaktspiegel" aria-label="Kontaktspiegel der Spulen" hidden></section>
             </div>
           </div>
           <div class="ta-legende"></div>
@@ -1516,6 +1522,178 @@ const Temperaturalarm = (() => {
       titel.setAttribute('y', String(rahmen[1] + 22));
     }
 
+    // Etappe 6, Punkt 24: Schaltfolge zurückspulen. Der Regler bleibt im DOM stehen, damit er beim Ziehen
+    // nicht verloren geht; geändert werden nur Werte und Listen.
+    function schaltfolgeMalen(folge: HTMLElement) {
+      if (!folge.querySelector('.ta-zeitmarker')) {
+        folge.innerHTML = `<h2>Schaltfolge</h2><div class="ta-folge-diagramm"></div>
+          <div class="ta-zeitregler">
+            <label class="ta-zeitregler-name">Zeitmarker <input class="ta-zeitmarker" type="range" step="0.1" min="0" max="1" value="0"></label>
+            <output class="ta-zeitwert" aria-live="off"></output>
+            <button type="button" data-aktion="marker-merken" aria-pressed="false"></button>
+          </div>
+          <div class="ta-zeitstand"></div>
+          <div class="ta-ereignisse"></div>`;
+        const regler = folge.querySelector<HTMLInputElement>('.ta-zeitmarker')!;
+        regler.addEventListener('input', () => { markerZeit = Number(regler.value); markerMalen(folge); });
+        regler.addEventListener('keydown', ev => {
+          // Umschalt mit Pfeil springt zum vorherigen oder nächsten Ereignis; ohne Umschalt zählt der Regler selbst.
+          if (!ev.shiftKey || (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight')) return;
+          ev.preventDefault();
+          const ziel = ereignisZeit(ev.key === 'ArrowRight' ? 1 : -1);
+          if (ziel !== null) { markerZeit = ziel; markerMalen(folge); }
+        });
+      }
+      markerMalen(folge);
+    }
+
+    // Zeitpunkte, zu denen sich mindestens ein Zustand geändert hat (Sekunden der Simulation).
+    function ereignisZeiten(): number[] {
+      return zeitspur.slice(1).filter((p, j) => Object.keys(p.an).some(id => !!p.an[id] !== !!zeitspur[j]!.an[id])).map(p => p.t);
+    }
+    function ereignisZeit(richtung: 1 | -1): number | null {
+      const zeiten = ereignisZeiten();
+      const jetzt = markerZeit ?? spurZeit();
+      return richtung > 0 ? zeiten.find(t => t > jetzt + 1e-6) ?? null
+        : zeiten.filter(t => t < jetzt - 1e-6).at(-1) ?? null;
+    }
+    const zeitText = (t: number) => t.toFixed(1).replace('.', ',') + ' s';
+    const zustandWort = (art: string | undefined, an: boolean): string => {
+      switch (art) {
+        case 'taster': return an ? 'gedrückt' : 'losgelassen';
+        case 'schalter': return an ? 'ein' : 'aus';
+        case 'wahl': return an ? 'gewählt' : 'nicht gewählt';
+        case 'relais': return an ? 'angezogen' : 'abgefallen';
+        case 'motor': return an ? 'läuft' : 'steht';
+        case 'lampe': return an ? 'leuchtet' : 'dunkel';
+        case 'hupe': case 'summer': case 'glocke': return an ? 'ertönt' : 'still';
+        default: return an ? 'an' : 'aus';
+      }
+    };
+    const wechselWort = (art: string | undefined, an: boolean, t: number): string => {
+      const zeit = zeitText(t);
+      switch (art) {
+        case 'taster': return (an ? 'wurde gedrückt bei ' : 'wurde losgelassen bei ') + zeit;
+        case 'schalter': return (an ? 'wurde eingeschaltet bei ' : 'wurde ausgeschaltet bei ') + zeit;
+        case 'relais': return (an ? 'zog bei ' + zeit + ' an' : 'fiel bei ' + zeit + ' ab');
+        case 'motor': return (an ? 'lief bei ' + zeit + ' an' : 'stand bei ' + zeit + ' still');
+        case 'lampe': return (an ? 'leuchtete bei ' : 'erlosch bei ') + zeit;
+        case 'hupe': case 'summer': case 'glocke': return (an ? 'ertönte bei ' : 'verstummte bei ') + zeit;
+        default: return 'wechselte bei ' + zeit + ' auf ' + zustandWort(art, an);
+      }
+    };
+
+    function markerMalen(folge: HTMLElement) {
+      const beginn = zeitspur[0]?.t ?? 0, ende = Math.max(beginn + 1, spurZeit());
+      const marke = Math.min(ende, Math.max(beginn, markerZeit ?? ende));
+      const regler = folge.querySelector<HTMLInputElement>('.ta-zeitmarker')!;
+      regler.min = String(beginn);
+      regler.max = String(ende);
+      if (regler !== document.activeElement || markerZeit === null) regler.value = String(marke);
+      const wert = 't = ' + zeitText(marke);
+      regler.setAttribute('aria-valuetext', wert);
+      const ausgabe = folge.querySelector('.ta-zeitwert')!;
+      if (ausgabe.textContent !== zeitText(marke)) ausgabe.textContent = zeitText(marke);
+      const merke = folge.querySelector<HTMLButtonElement>('[data-aktion="marker-merken"]')!;
+      merke.textContent = markerMerk === null ? 'Zeitpunkt A merken' : 'Vergleich beenden';
+      merke.setAttribute('aria-pressed', String(markerMerk !== null));
+
+      const spuren = Object.keys(zeitspur.at(-1)?.an ?? {});
+      const x = (t: number) => 60 + 560 * (t - beginn) / (ende - beginn);
+      const diagramm = spuren.length ? `<svg class="ta-zeitdiagramm" viewBox="0 0 640 ${spuren.length*26+32}" role="img" aria-label="Schaltzustände über die Simulationszeit">
+        ${spuren.map((id,i) => {
+          const y = (an: boolean) => 21+i*26-(an ? 13 : 0);
+          const d = zeitspur.map((p,j) => j ? `H${x(p.t)}V${y(!!p.an[id])}` : `M60 ${y(!!p.an[id])}`).join(' ')+'H620';
+          return `<text x="6" y="${19+i*26}">${esc(id)}</text><path d="${d}"/>`;
+        }).join('')}<line class="ta-zeitmarke" x1="${x(marke)}" x2="${x(marke)}" y1="4" y2="${spuren.length*26+14}"/>
+        <text x="60" y="${spuren.length*26+18}">${beginn.toFixed(1)} s</text>
+        <text text-anchor="end" x="620" y="${spuren.length*26+18}">${ende.toFixed(1)} s</text></svg>` : '';
+      const dia = folge.querySelector('.ta-folge-diagramm')!;
+      if (dia.innerHTML !== diagramm) dia.innerHTML = diagramm;
+
+      const namen = new Map<string, { label: string; art: string | undefined }>();
+      for (const id of spuren) namen.set(id, { label: modell.teile.find(t => t.id === id)?.bmk ?? id, art: undefined });
+      for (const b of modell.bedienung) namen.set(b.id, { label: modell.teile.find(t => t.id === b.id)?.bmk ?? b.id, art: b.art });
+      for (const sg of modell.signale) namen.set(sg.id, { label: modell.teile.find(t => t.id === sg.id)?.bmk ?? sg.id, art: sg.art });
+      const stand = (t: number) => (zeitspur.filter(p => p.t <= t).at(-1) ?? zeitspur[0])?.an ?? {};
+      const jetzt = stand(marke);
+      const zustandZeile = spuren.map(id => `${namen.get(id)?.label ?? id}: ${zustandWort(namen.get(id)?.art, !!jetzt[id])}`).join(' · ');
+      const letzte = spuren.map(id => {
+        const info = namen.get(id);
+        let text: string | null = null;
+        for (let j = 1; j < zeitspur.length; j++) {
+          const p = zeitspur[j]!;
+          if (p.t > marke) break;
+          if (!!p.an[id] !== !!zeitspur[j - 1]!.an[id]) text = wechselWort(info?.art, !!p.an[id], p.t);
+        }
+        return `<li>${esc(info?.label ?? id)} ${esc(text ?? 'ohne Änderung bis hierhin')}</li>`;
+      }).join('');
+      let vergleich = '';
+      if (markerMerk !== null) {
+        const alt = stand(markerMerk);
+        const unterschiede = spuren.filter(id => !!alt[id] !== !!jetzt[id]).map(id => {
+          const info = namen.get(id);
+          return `<li>${esc(info?.label ?? id)}: ${esc(zustandWort(info?.art, !!alt[id]))} → ${esc(zustandWort(info?.art, !!jetzt[id]))}</li>`;
+        });
+        vergleich = `<p>Zeitpunkt A: ${esc(zeitText(markerMerk))}. ${unterschiede.length ? 'Unterschiede zum Marker:' : 'Keine Unterschiede zum Marker.'}</p>${unterschiede.length ? `<ul>${unterschiede.join('')}</ul>` : ''}`;
+      }
+      const zustand = zustandZeile ? `<p>${esc(zustandZeile)}</p><h3>Letzte Änderung je Spur</h3><ul>${letzte}</ul>${vergleich}` : '<p>Noch keine Schaltzustände.</p>';
+      const zustandFeld = folge.querySelector('.ta-zeitstand')!;
+      if (zustandFeld.innerHTML !== zustand) zustandFeld.innerHTML = zustand;
+
+      const ereignisse = schaltfolge.length
+        ? '<h3>Ereignisse</h3><ol>' + schaltfolge.map(e => `<li><b>${esc(zeitText(e.t))}</b> ${e.texte.map(esc).join(' → ')}</li>`).join('') + '</ol>'
+        : '<p>Betätige einen Schalter, um die Zustandsänderungen zu sehen.</p>';
+      const ereignisFeld = folge.querySelector('.ta-ereignisse')!;
+      if (ereignisFeld.innerHTML !== ereignisse) ereignisFeld.innerHTML = ereignisse;
+    }
+
+    // Etappe 6, Punkt 17: Umschaltung als Radiogruppe; Pfeile wechseln, der Fokus folgt.
+    function kreisMalen() {
+      const feld = ui('.ta-kreisfilter');
+      feld.hidden = ansicht !== 'stromlauf';
+      if (feld.hidden) return;
+      if (!feld.dataset.bereit) {
+        feld.dataset.bereit = '1';
+        feld.addEventListener('keydown', ev => {
+          const reihe = ['alles', 'haupt', 'steuer'] as const;
+          const schritt = ev.key === 'ArrowRight' || ev.key === 'ArrowDown' ? 1 : ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' ? -1 : 0;
+          if (!schritt) return;
+          ev.preventDefault();
+          kreisFilter = reihe[(reihe.indexOf(kreisFilter) + schritt + reihe.length) % reihe.length]!;
+          aktualisieren(false);
+          ui(`.ta-kreisfilter [data-id="${kreisFilter}"]`).focus();
+        });
+      }
+      const html = `<span class="ta-kreis-titel">Stromkreis</span><div role="radiogroup" class="ta-kreis-gruppe" aria-label="Stromkreis anzeigen">${[
+        ['alles', 'Alles'], ['haupt', 'Hauptstromkreis'], ['steuer', 'Steuerstromkreis']
+      ].map(([id, text]) => `<button type="button" role="radio" data-aktion="kreis" data-id="${id}" aria-checked="${kreisFilter === id}" tabindex="${kreisFilter === id ? 0 : -1}">${text}</button>`).join('')}</div>`;
+      if (feld.innerHTML !== html) feld.innerHTML = html;
+    }
+
+    // Etappe 6, Punkt 17: unter jeder Spule die Kontakte, jeder Eintrag holt den Kontakt ins Bild (zeigeStelle).
+    function kontaktspiegelHtml(): string {
+      const karte = modell.kreisKarte(projekt.adern);
+      const bloecke = modell.teile.filter(t => t.zeichen.startsWith('spule')).map(spule => {
+        const kontakte = modell.teile.filter(k => k.bmk === spule.bmk && k.zeichen.startsWith('schuetz-'));
+        if (!kontakte.length) return '';
+        const spulenName = `${spule.bmk} (${spule.klemmen.join('–')})`;
+        return `<li><button type="button" data-aktion="kontakt-zeigen" data-id="${esc(spule.id)}">Spule ${esc(spulenName)} zeigen</button>
+          <ul>${kontakte.map(k => {
+            const art = k.zeichen === 'schuetz-oeffner' ? 'Hilfsöffner' : karte.get(k.id) === 'haupt' ? 'Hauptkontakt' : 'Hilfsschliesser';
+            return `<li><button type="button" data-aktion="kontakt-zeigen" data-id="${esc(k.id)}">${esc(k.klemmen.join('–'))} · ${art} ${esc(k.bmk)}</button>
+              <button type="button" data-aktion="kontakt-zeigen" data-id="${esc(spule.id)}">Zur Spule ${esc(spule.bmk)}</button></li>`;
+          }).join('')}</ul></li>`;
+      }).join('');
+      return bloecke ? `<h2>Kontaktspiegel</h2><ul class="ta-spiegel">${bloecke}</ul>` : '';
+    }
+    function kontaktspiegelMalen() {
+      const feld = ui('.ta-kontaktspiegel');
+      const html = ansicht === 'stromlauf' ? kontaktspiegelHtml() : '';
+      feld.hidden = !html;
+      if (feld.innerHTML !== html) feld.innerHTML = html;
+    }
+
     function flaecheMalen() {
       const bild = ui('.ta-bild');
       bild.dataset.eingepasst = String(eingepasst.has(ansicht));
@@ -2215,7 +2393,7 @@ const Temperaturalarm = (() => {
           if (lastenVorher.get(s.id) === istAn(s.id)) continue;
           ereignisse.push(s.name + (istAn(s.id) ? (s.art === 'lampe' ? ' leuchtet' : s.art === 'motor' ? ' läuft' : ' ertönt') : ' aus'));
         }
-        if (ereignisse.length) schaltfolge = [ereignisse, ...schaltfolge].slice(0, 8);
+        if (ereignisse.length) schaltfolge = [{ t: spurZeit(), texte: ereignisse }, ...schaltfolge].slice(0, 8);
       }
       if (modell.zeitAngaben.some(([id]) => vorher.get(id) !== relay(id))) letzterTakt = performance.now();
       for (const { id } of relais) {
@@ -2600,7 +2778,7 @@ const Temperaturalarm = (() => {
       // Kabelbezeichnungen liegen nahe den Klemmen und dürfen dort über Bauteile hinweg, nur nicht über Aderetiketten.
       const etiketten: { x: number; y: number; breite: number; hoehe: number }[] = [];
       const kabelNamen = kabelBezeichnungen();
-      const sortiert = projekt.adern.map(ader => ({ ader, zeichen: kennzeichen ? leiterVon(ader) : undefined }))
+      const sortiert = projekt.adern.filter(kreisSichtFilter().ader).map(ader => ({ ader, zeichen: kennzeichen ? leiterVon(ader) : undefined }))
         .sort((a, b) => Number(b.ader.id === markiert) - Number(a.ader.id === markiert));
       // Zuerst die Aderetiketten in der Mitte, danach die Kabelbezeichnung nahe Anfang und Ende der Ader.
       const eintraege = [
@@ -2912,9 +3090,20 @@ const Temperaturalarm = (() => {
       </g>`;
     }
 
+    // Etappe 6, Punkt 17: Die Umschaltung Alles · Hauptstromkreis · Steuerstromkreis blendet nur im Schema aus.
+    function kreisSichtFilter() {
+      const karte = modell.kreisKarte(projekt.adern);
+      const filter = ansicht === 'stromlauf' ? kreisFilter : 'alles';
+      return {
+        teil: (id: string) => modell.kreisZeigt(karte.get(id) ?? 'steuer', filter),
+        ader: (a: Ader) => modell.kreisZeigt(modell.kreisVonAder(a, karte), filter)
+      };
+    }
+
     function stromBild(raster = 'ta-raster', zeigenKennzeichen = beschriften, zeigenNummern = adernummern): string {
       const real = ansicht === 'geraete';
       const sichtbar = new Set(geraete());
+      const sicht = kreisSichtFilter();
       const bedienungen = new Map(real ? modell.bedienung.map(b =>
         [modell.teile.find(t => t.id === b.id)?.bmk, b] as const) : []);
       const direktBedienbar = real && bearbeitbar() && !anschlussseite && !platzieren && !panoramamodus;
@@ -2927,12 +3116,12 @@ const Temperaturalarm = (() => {
         ${real ? planMarken(true) : modell.teile.filter(t => t.abschnitt && sichtbar.has(t.bmk)).map(t =>
           `<text class="ta-abschnitt" x="${t.punkt[0]}" y="${Math.max(52, t.punkt[1] - 104)}" text-anchor="middle">${esc(t.abschnitt!)}</text>`).join('')}
         ${real && anschlussseite ? [...sichtbar].map(id => gehaeuseSvg(id, bedienungen.get(id), direktBedienbar)).join('') : ''}
-        ${projekt.adern.map(aenderSvg).join('')}
+        ${projekt.adern.filter(sicht.ader).map(aenderSvg).join('')}
         <g class="ta-kreuzungen">${kreuzungsSvg()}</g>${bearbeiteteKnicke()}
         ${real && !anschlussseite ? [...sichtbar].map(id => gehaeuseSvg(id, bedienungen.get(id), direktBedienbar)).join('') : ''}
-        ${real ? '' : modell.teile.filter(t => sichtbar.has(t.bmk)).map(t => zeichenSvg(t)).join('')}
+        ${real ? '' : modell.teile.filter(t => sichtbar.has(t.bmk) && sicht.teil(t.id)).map(t => zeichenSvg(t)).join('')}
         ${Object.keys(modell.knoten).map(p => pinSvg(p, false)).join('')}
-        ${[...modell.pinTeile].filter(([, t]) => sichtbar.has(t.bmk)).map(([p]) => pinSvg(p, true)).join('')}
+        ${[...modell.pinTeile].filter(([, t]) => sichtbar.has(t.bmk) && sicht.teil(t.id)).map(([p]) => pinSvg(p, true)).join('')}
         <g class="ta-aderetiketten" aria-hidden="true">${aderEtiketten(zeigenKennzeichen, zeigenNummern)}</g>
         ${direktBedienbar ? [...sichtbar].map(id => {
           const b = bedienungen.get(id);
@@ -3395,6 +3584,8 @@ const Temperaturalarm = (() => {
         ${werkstatt.austauschErsatz(t).length ? aktion('austauschen', 'Gerät austauschen') : ''}
         ${ansicht === 'stromlauf' ? aktion('teil-drehen', '90° drehen') : ''}
         ${istGrafik() || ansicht === 'grundriss' ? aktion('position', 'Position eingeben') : ''}
+        ${ansicht === 'stromlauf' ? `<label class="ta-kreis-wahl">Stromkreis <select data-kreis-teil="${esc(t.id)}">${[['', 'Automatisch'], ['haupt', 'Hauptstromkreis'], ['steuer', 'Steuerstromkreis']].map(([wert, text]) =>
+          `<option value="${wert}"${(t.kreis ?? '') === wert ? ' selected' : ''}>${text}</option>`).join('')}</select></label>` : ''}
         ${aktion('teil-loeschen', 'Bauteil entfernen')}</div>` : '';
       const abzweigAktion = bearbeitbar() && ersterPin && Object.hasOwn(modell.knoten, ersterPin)
         ? aktion('knoten-loeschen', 'Abzweigung entfernen', ersterPin) : '';
@@ -3610,20 +3801,9 @@ const Temperaturalarm = (() => {
       ui('[data-aktion="schaltfolge"]').setAttribute('aria-pressed', String(folgeSichtbar));
       const folge = ui('.ta-schaltfolge');
       folge.hidden = !folgeSichtbar;
-      const spuren = Object.keys(zeitspur.at(-1)?.an ?? {});
-      const beginn = zeitspur[0]?.t ?? 0, ende = Math.max(beginn + 1, spurZeit());
-      const x = (t: number) => 60 + 560 * (t - beginn) / (ende - beginn);
-      const diagramm = folgeSichtbar && spuren.length ? `<svg class="ta-zeitdiagramm" viewBox="0 0 640 ${spuren.length*26+32}" role="img" aria-label="Schaltzustände über die Simulationszeit">
-        ${spuren.map((id,i) => {
-          const y = (an: boolean) => 21+i*26-(an ? 13 : 0);
-          const d = zeitspur.map((p,j) => j ? `H${x(p.t)}V${y(!!p.an[id])}` : `M60 ${y(!!p.an[id])}`).join(' ')+'H620';
-          return `<text x="6" y="${19+i*26}">${esc(id)}</text><path d="${d}"/>`;
-        }).join('')}<text x="60" y="${spuren.length*26+18}">${beginn.toFixed(1)} s</text>
-        <text text-anchor="end" x="620" y="${spuren.length*26+18}">${ende.toFixed(1)} s</text></svg>` : '';
-      const folgeHtml = `<h2>Schaltfolge</h2>${diagramm}${schaltfolge.length
-        ? '<ol>' + schaltfolge.map(e => '<li>' + e.map(esc).join(' → ') + '</li>').join('') + '</ol>'
-        : '<p>Betätige einen Schalter, um die Zustandsänderungen zu sehen.</p>'}`;
-      if (folge.innerHTML !== folgeHtml) folge.innerHTML = folgeHtml;
+      if (folgeSichtbar) schaltfolgeMalen(folge);
+      kreisMalen();
+      kontaktspiegelMalen();
       wurzel.querySelectorAll<HTMLElement>('[data-aktion="ansicht"]').forEach(e =>
         { const aktiv = e.dataset.id === ansicht; e.setAttribute('aria-pressed', String(aktiv)); if (aktiv) e.setAttribute('aria-current', 'page'); else e.removeAttribute('aria-current'); });
       ansichtFeld.value = ansicht;
@@ -4374,6 +4554,22 @@ const Temperaturalarm = (() => {
           pausiert = !pausiert;
           letzterTakt = performance.now();
           break;
+        case 'kreis':
+          kreisFilter = id === 'haupt' || id === 'steuer' ? id : 'alles';
+          aktualisieren(false);
+          return;
+        case 'marker-merken':
+          markerMerk = markerMerk === null ? (markerZeit ?? spurZeit()) : null;
+          aktualisieren(false);
+          return;
+        case 'kontakt-zeigen': {
+          const teil = modell.teile.find(t => t.id === id);
+          if (!teil) return;
+          if (!modell.kreisZeigt(modell.kreisKarte(projekt.adern).get(teil.id) ?? 'steuer', kreisFilter)) kreisFilter = 'alles';
+          zeigeStelle(teil.klemmen.map(nr => teil.id + ':' + nr),
+            (teil.zeichen.startsWith('spule') ? 'Spule ' : 'Kontakt ') + teil.bmk + ' ist im Schaltplan markiert.');
+          return;
+        }
         case 'schaltfolge':
           folgeSichtbar = !folgeSichtbar;
           aktualisieren(false);
@@ -4498,6 +4694,19 @@ const Temperaturalarm = (() => {
     });
     wurzel.addEventListener('change', e => {
       const feld = e.target;
+      if (feld instanceof HTMLSelectElement && feld.dataset.kreisTeil !== undefined) {
+        // Etappe 6, Punkt 17: eine Handwahl überschreibt die Automatik; "Automatisch" entfernt sie.
+        const e0 = projekt.entwurf;
+        if (!bearbeitbar() || !e0) return;
+        const wert = feld.value;
+        schreiben({ ...e0, teile: e0.teile.map(k => {
+          if (k.id !== feld.dataset.kreisTeil) return k;
+          const neu = { ...k };
+          delete neu.kreis;
+          return wert === 'haupt' || wert === 'steuer' ? { ...neu, kreis: wert } : neu;
+        }) }, 'Stromkreis geändert');
+        return;
+      }
       if (!(feld instanceof HTMLSelectElement) || !feld.dataset.kabelAder) return;
       kabelFuerAderSetzen(feld.dataset.kabelAder, feld.value === '' ? null : Number(feld.value));
       aktualisieren();

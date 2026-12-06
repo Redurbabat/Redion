@@ -826,3 +826,44 @@ test('Gerät austauschen: Ader ohne zweites Ende kann nicht offen bleiben, Gegen
   assert.equal(m.austauschErsatz(p.entwurf!.teile.find((t: any) => t.id === 'G1')!).length, 0);
   assert.equal(m.austauschPlan(p, 'S1', 'lampe').fehler !== undefined, true);
 });
+
+test('Etappe 6, Punkt 17: Stromkreis wird automatisch zugeordnet, Handwahl überschreibt und übersteht Export und Import', () => {
+  const p = m.beispiel('kreis-motor', 'motorMinuterie');
+  const modell = m.fuerProjekt(p);
+  const karte: Map<string, string> = modell.kreisKarte(p.adern);
+  assert.equal(karte.get('M1'), 'haupt', 'Motor gehört zum Hauptstromkreis');
+  assert.equal(karte.get('Q1k1'), 'haupt', 'Hauptkontakt am Motor gehört zum Hauptstromkreis');
+  assert.equal(karte.get('Q1'), 'steuer', 'Schützspule gehört zum Steuerstromkreis');
+  assert.equal(karte.get('S1'), 'steuer', 'Taster gehört zum Steuerstromkreis');
+  assert.equal(karte.get('G1'), 'beide', 'die Versorgung gehört zu beiden');
+  const motorader = p.adern.find((a: { von: string; nach: string | null }) => a.von === 'M1:U1' || a.nach === 'M1:U1');
+  assert.ok(motorader, 'Motorader vorhanden');
+  assert.equal(modell.kreisVonAder(motorader, karte), 'haupt');
+  assert.equal(modell.kreisZeigt('steuer', 'haupt'), false);
+  assert.equal(modell.kreisZeigt('beide', 'haupt'), true);
+
+  p.entwurf.teile = p.entwurf.teile.map((t: { id: string }) => t.id === 'M1' ? { ...t, kreis: 'steuer' } : t);
+  const handwahl = m.fuerProjekt(p).kreisKarte(p.adern);
+  assert.equal(handwahl.get('M1'), 'steuer', 'die Handwahl überschreibt die Automatik');
+  const kopie = m.importieren(m.exportieren(p), 'kreis-import');
+  assert.ok(kopie, 'Export und Import gelingen');
+  assert.equal(kopie.entwurf.teile.find((t: { id: string }) => t.id === 'M1').kreis, 'steuer');
+  assert.equal(kopie.entwurf.teile.find((t: { id: string }) => t.id === 'Q1k1').kreis, undefined);
+});
+
+test('Etappe 6, Punkt 17: ein altes Projekt ohne Kreisfeld lädt und ordnet gleich zu; ein ungültiger Wert wird abgelehnt', () => {
+  const alt = m.beispiel('kreis-alt', 'motorMinuterie');
+  const text = m.exportieren(alt);
+  assert.ok(!text.includes('"kreis"'), 'das Beispiel trägt kein Kreisfeld');
+  const geladen = m.importieren(text, 'kreis-alt-import');
+  assert.ok(geladen, 'altes Projekt lädt');
+  assert.deepEqual([...m.fuerProjekt(geladen).kreisKarte(geladen.adern)], [...m.fuerProjekt(alt).kreisKarte(alt.adern)]);
+  assert.equal(m.istProjekt(alt), true);
+
+  const mitFeld = structuredClone(alt);
+  mitFeld.entwurf.teile[0].kreis = 'haupt';
+  assert.equal(m.istProjekt(mitFeld), true, 'ein gültiger Wert wird angenommen');
+  const kaputt = structuredClone(alt);
+  kaputt.entwurf.teile[0].kreis = 'links';
+  assert.equal(m.istProjekt(kaputt), false, 'ein ungültiger Wert wird abgelehnt');
+});

@@ -30,7 +30,9 @@ const TemperaturalarmModell = (() => {
     zustand?: string; zeit?: string };
   type Projekt = { id: string; aufgabe?: VorlageCode; entwurf?: Entwurf; art: 'fertig' | 'uebung' | 'fehler';
     adern: Ader[]; orte: Record<Geraet, Punkt>; kabel: Kabelweg[]; letzteAdernummer?: number; messungen?: Messung[] };
-  type Teil = { id: string; bmk: Geraet; zeichen: string; klemmen: string[]; punkt: Punkt; abschnitt?: string; werte?: Record<string, number>; drehung?: number; katalog?: KatalogId; beschriftungen?: Record<string, string>; eigen?: EigenesGeraet; leiste?: string; klemmennummer?: number };
+  type Teil = { id: string; bmk: Geraet; zeichen: string; klemmen: string[]; punkt: Punkt; abschnitt?: string; werte?: Record<string, number>; drehung?: number; katalog?: KatalogId; beschriftungen?: Record<string, string>; eigen?: EigenesGeraet; leiste?: string; klemmennummer?: number; kreis?: 'haupt' | 'steuer' };
+  // Etappe 6, Punkt 17: 'beide' gilt für Versorgungen, die zu beiden Stromkreisen gehören.
+  type Kreis = 'haupt' | 'steuer' | 'beide';
   type Vorlage = {
     titel: string; kapitel: string; beschreibung: string; spannungen: string; temperatur: boolean;
     zeit?: { bmk: string; dauer: number }; zeitRelais?: Record<string, number>; muster?: Ader[]; geraete: Record<Geraet, string>; teile: Teil[];
@@ -350,6 +352,13 @@ const TemperaturalarmModell = (() => {
   } satisfies Record<string, { name: string; zeichen: string; nr: string; praefix: string;
     werte?: Record<string, number>; kontakt?: boolean; klang?: Signal['art'] }>;
   type KatalogId = keyof typeof katalog;
+  // Etappe 6, Punkt 17: Grundzuordnung je Katalogteil. Was hier fehlt, ist zunächst 'offen' und wird
+  // in `kreisKarte` über direkte Adern an einen Verbraucher oder Schutz zum Hauptstromkreis.
+  const kreisGrund: Partial<Record<KatalogId, Kreis>> = {
+    quelle: 'beide', drehstromquelle: 'beide', trafo: 'beide',
+    motorbrett: 'haupt', motor: 'haupt', sicherung: 'haupt', leitungsschutz: 'haupt', motorschutz: 'haupt', fi: 'haupt', hauptkontakt: 'haupt',
+    relais: 'steuer', schuetz: 'steuer', zeitrelais: 'steuer', treppenautomat: 'steuer', stromstoss: 'steuer'
+  };
   const eigenBasis = { schalter: 'Schalter', taster: 'Taster', wechsler: 'Wechselschalter', lampe: 'Lampe', widerstand: 'Widerstand', reihenklemme: 'Durchgang' };
   type EigenBasis = keyof typeof eigenBasis;
   function istEigenesGeraet(v: unknown): v is EigenesGeraet {
@@ -1154,6 +1163,42 @@ const TemperaturalarmModell = (() => {
     });
     const pinTeile = new Map(teile.flatMap(teil =>
       teil.klemmen.map(nr => [teil.id + ':' + nr, teil] as const)));
+    // Etappe 6, Punkt 17: Stromkreis je Teil. `Teil.kreis` überschreibt die Automatik. Eine Ader gehört
+    // zum Hauptstromkreis, wenn alle Teile an ihr dazu gehören (ohne Teil, etwa am Knoten, zählt sie als beides).
+    const kreisKarte = (adernListe: Ader[]): Map<string, Kreis> => {
+      const karte = new Map<string, Kreis | 'offen'>();
+      for (const t of teile) {
+        const art = benutzbar(t);
+        karte.set(t.id, t.kreis ?? (art === undefined ? 'steuer' : kreisGrund[art] ?? 'offen'));
+      }
+      let geaendert = true;
+      while (geaendert) {
+        geaendert = false;
+        for (const a of adernListe) {
+          if (!a.nach) continue;
+          const x = pinTeile.get(a.von), y = pinTeile.get(a.nach);
+          if (!x || !y || x.id === y.id) continue;
+          for (const [offen, anker] of [[x, y], [y, x]] as const) {
+            if (karte.get(offen.id) === 'offen' && karte.get(anker.id) === 'haupt') {
+              karte.set(offen.id, 'haupt');
+              geaendert = true;
+            }
+          }
+        }
+      }
+      return new Map([...karte].map(([id, k]) => [id, k === 'offen' ? 'steuer' : k] as const));
+    };
+    const kreisVonAder = (a: Ader, karte: Map<string, Kreis>): Kreis => {
+      const kreise = [a.von, a.nach].flatMap(pin => {
+        const t = pin ? pinTeile.get(pin) : undefined;
+        return t ? [karte.get(t.id) ?? 'steuer'] : [];
+      });
+      if (kreise.length && kreise.every(k => k === 'haupt')) return 'haupt';
+      if (kreise.length && kreise.every(k => k === 'steuer')) return 'steuer';
+      return 'beide';
+    };
+    const kreisZeigt = (kreis: Kreis, filter: 'alles' | 'haupt' | 'steuer'): boolean =>
+      filter === 'alles' || kreis === 'beide' || kreis === filter;
     const pinNamen = (pin: string): string => {
       const teil = pinTeile.get(pin);
       if (!teil) return 'Knoten ' + pin.slice(1);
@@ -1658,7 +1703,7 @@ const TemperaturalarmModell = (() => {
       const soll = vorlage.adern[Number(ader.id.slice(1)) - 1];
       return soll && soll[0] === ader.von ? soll[1] : null;
     };
-    return { ...vorlage, zeitAngaben, zeitLaeuft, takt, signalAn, kontakte, schutzteile, motorwerte, motorBestromt, durchgang, diagnose, warumOhne, grenze, vorlagenZiel, fabrik, pinTeile, pinNamen, pinKoordinaten, rechnen, schritt, spannung, aderstroeme, adernMitPotential, stromweg, leiterKennzeichen, istProjekt, istPin, istGeraet };
+    return { ...vorlage, kreisKarte, kreisVonAder, kreisZeigt, zeitAngaben, zeitLaeuft, takt, signalAn, kontakte, schutzteile, motorwerte, motorBestromt, durchgang, diagnose, warumOhne, grenze, vorlagenZiel, fabrik, pinTeile, pinNamen, pinKoordinaten, rechnen, schritt, spannung, aderstroeme, adernMitPotential, stromweg, leiterKennzeichen, istProjekt, istPin, istGeraet };
   }
   const bauteilId = (id: unknown) => typeof id === 'string' && /^[A-Z][A-Za-z0-9]{0,20}$/.test(id);
   const istText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
@@ -1682,7 +1727,8 @@ const TemperaturalarmModell = (() => {
         || (t.drehung !== undefined && ![0, 90, 180, 270].includes(t.drehung))
         || (t.katalog !== undefined && !istKatalog(t.katalog))
         || (t.leiste !== undefined && (!istText(t.leiste, 12) || !t.leiste.trim()))
-        || (t.klemmennummer !== undefined && !(Number.isInteger(t.klemmennummer) && t.klemmennummer >= 1 && t.klemmennummer <= 999))) return false;
+        || (t.klemmennummer !== undefined && !(Number.isInteger(t.klemmennummer) && t.klemmennummer >= 1 && t.klemmennummer <= 999))
+        || (t.kreis !== undefined && t.kreis !== 'haupt' && t.kreis !== 'steuer')) return false;
       const art = benutzbar(t);
       if (!art || katalog[art].zeichen !== t.zeichen || !Array.isArray(t.klemmen)
         || t.klemmen.length !== katalog[art].nr.split(' ').length
