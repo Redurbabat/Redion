@@ -334,6 +334,7 @@ const TemperaturalarmModell = (() => {
     quelle: { name: 'Wechselspannungsquelle', zeichen: 'wechselspannung', nr: 'L N', praefix: 'G', werte: { U: 24 } },
     trafo: { name: 'Transformator', zeichen: 'transformator', nr: '1U 1V 2U 2V', praefix: 'T', werte: { ue: 230 / 12 } },
     taster: { name: 'Taster', zeichen: 'taster-schliesser', nr: '3 4', praefix: 'S' },
+    tasteroeffner: { name: 'Taster (Öffner, AUS)', zeichen: 'taster-oeffner', nr: '1 2', praefix: 'S' },
     schalter: { name: 'Schalter', zeichen: 'ausschalter', nr: '1 2', praefix: 'S' },
     wechsler: { name: 'Wechselschalter', zeichen: 'ch-schema3', nr: '3 1 2', praefix: 'S' },
     wahlschalter: { name: 'Wahlschalter', zeichen: 'wahlschalter', nr: 'C 1 2', praefix: 'S' },
@@ -817,15 +818,31 @@ const TemperaturalarmModell = (() => {
     motorSchutz: 'Motor mit Leitungsschutz und Motorschutz',
     stern: 'Drehstrommotor in Stern',
     dreieck: 'Drehstrommotor in Dreieck',
-    verteilung: 'Verteilung mit Sicherung und FI/RCD'
+    verteilung: 'Verteilung mit Sicherung und FI/RCD',
+    ausschaltung: 'Lampe mit Ausschalter',
+    wechsel: 'Wechselschaltung: Lampe von zwei Stellen',
+    selbsthaltung: 'Schütz mit Selbsthaltung'
   };
   type Beispiel = keyof typeof beispiele;
   const istBeispiel = (id: string): id is Beispiel => Object.hasOwn(beispiele, id);
+  /* Die Übungsreihe (Plan-Punkt 38): fünf Beispiele in dieser Reihenfolge,
+     jedes mit seinem Lernziel. Die Reihe steht hier, nicht im Dialog, damit
+     Dialog und Prüfung dieselbe Liste lesen. */
+  const uebungsreihe: Array<{ art: Beispiel; lernziel: string }> = [
+    { art: 'ausschaltung', lernziel: 'Ausschaltung – eine Lampe mit einem Ausschalter schalten' },
+    { art: 'wechsel', lernziel: 'Wechselschaltung – eine Lampe von zwei Stellen schalten' },
+    { art: 'selbsthaltung', lernziel: 'Schütz mit Selbsthaltung – Halten über Hilfskontakt 13–14' },
+    { art: 'motorMinuterie', lernziel: 'Motor-Minuterie – Schütz, Zeitrelais und Betriebsanzeige' },
+    { art: 'motorSchutz', lernziel: 'Motor mit Leitungsschutz und Motorschutz – Auslösen beobachten' }
+  ];
   function beispiel(id: string, art: Beispiel): Projekt {
     if (art === 'stern' || art === 'dreieck') return drehstromBeispiel(id, art);
     if (art === 'motorMinuterie') return motorMinuterie(id);
     if (art === 'verteilung') return verteilungBeispiel(id);
     if (art === 'motorSchutz') return motorSchutzBeispiel(id);
+    if (art === 'ausschaltung') return ausschaltungBeispiel(id);
+    if (art === 'wechsel') return wechselBeispiel(id);
+    if (art === 'selbsthaltung') return selbsthaltungBeispiel(id);
     let projekt = leer(id);
     const motor = art === 'motor';
     const gruppen: [KatalogId, string | null, Punkt][] = [
@@ -956,7 +973,87 @@ const TemperaturalarmModell = (() => {
       ['G1:L', 'F1:1'], ['F1:2', 'Q1:1'], ['Q1:2', 'M1:U1'], ['M1:U2', 'G1:N']
     ]);
     return { ...p, adern, entwurf: { ...p.entwurf!, name: beispiele.motorSchutz,
-      auftrag: { text: 'Der Motor liegt am Netz über den Leitungsschutz F1 und den Motorschutz Q1. Löse einen Fehlerfall aus, wenn du möchtest, und beobachte, welches Gerät auslöst.', muster: adern } } };
+      auftrag: { text: 'Der Motor liegt am Netz über den Leitungsschutz F1 und den Motorschutz Q1. Löse einen Fehlerfall aus, wenn du möchtest, und beobachte, welches Gerät auslöst.', muster: adern,
+        start: adern.map(a => ({ ...a, nach: null })),
+        prueffaelle: [{ temperatur: 20, sekunden: 0, stellungen: {}, name: 'Motor läuft am Netz', signal: 'M1', aktiv: true }] } } };
+  }
+
+  /* Übungsreihe 1 (Plan-Punkt 38): eine Lampe, ein Ausschalter. Der einfachste
+     Kreis mit einem Schalter in der Leitung; die Lampe hat keine Schutzleiter-
+     klemme im Katalog, deshalb führt kein PE-Draht. */
+  function ausschaltungBeispiel(id: string): Projekt {
+    let p = einfuegen(leer(id), 'quelle', null, [100, 250])!;
+    p = einfuegen(p, 'schalter', null, [250, 145])!;
+    p = einfuegen(p, 'lampe', null, [570, 265])!;
+    const adern = beispielAdern([
+      ['G1:L', 'S1:1'], ['S1:2', 'P1:X1'], ['P1:X2', 'G1:N']
+    ]);
+    const ruhe = { temperatur: 20, sekunden: 0, stellungen: {} };
+    const taste = (id: string) => ({ ...ruhe, stellungen: { [id]: 1 } });
+    const prueffaelle: Prueffall[] = [
+      { ...ruhe, name: 'Ausschalter aus: Lampe dunkel', signal: 'P1', aktiv: false },
+      { ...taste('S1'), name: 'Ausschalter ein: Lampe leuchtet', signal: 'P1', aktiv: true }
+    ];
+    return { ...p, adern, entwurf: { ...p.entwurf!, name: beispiele.ausschaltung,
+      auftrag: { text: 'Verbinde den Ausschalter S1 so in die Zuleitung, dass er die Lampe schaltet. Prüfe die Lampe in beiden Stellungen.',
+        muster: adern, start: adern.map(a => ({ ...a, nach: null })), prueffaelle } } };
+  }
+
+  /* Übungsreihe 2: zwei Wechselschalter, eine Lampe. Gleiche Stellung auf
+     beiden Schaltern lässt die Lampe leuchten, eine verschiedene nicht. */
+  function wechselBeispiel(id: string): Projekt {
+    let p = einfuegen(leer(id), 'quelle', null, [100, 250])!;
+    p = einfuegen(p, 'wechsler', null, [230, 145])!;
+    p = einfuegen(p, 'wechsler', null, [420, 145])!;
+    p = einfuegen(p, 'lampe', null, [600, 265])!;
+    const adern = beispielAdern([
+      ['G1:L', 'S1:3'], ['S1:1', 'S2:1'], ['S1:2', 'S2:2'], ['S2:3', 'P1:X1'], ['P1:X2', 'G1:N']
+    ]);
+    const stand = (s1: number, s2: number) => ({ temperatur: 20, sekunden: 0, stellungen: { S1: s1, S2: s2 } });
+    const prueffaelle: Prueffall[] = [
+      { ...stand(0, 0), name: 'Beide Schalter in Ausgangslage: Lampe leuchtet', signal: 'P1', aktiv: true },
+      { ...stand(1, 0), name: 'Ein Schalter umgelegt: Lampe dunkel', signal: 'P1', aktiv: false },
+      { ...stand(0, 1), name: 'Anderer Schalter umgelegt: Lampe dunkel', signal: 'P1', aktiv: false },
+      { ...stand(1, 1), name: 'Beide umgelegt: Lampe leuchtet wieder', signal: 'P1', aktiv: true }
+    ];
+    return { ...p, adern, entwurf: { ...p.entwurf!, name: beispiele.wechsel,
+      auftrag: { text: 'Verbinde die beiden Wechselschalter S1 und S2 mit der Lampe. Lege beide Schalter um und prüfe die Lampe nach jedem Schritt.',
+        muster: adern, start: adern.map(a => ({ ...a, nach: null })), prueffaelle } } };
+  }
+
+  /* Übungsreihe 3: Schütz mit Selbsthaltung. Der Öffner AUS unterbricht den
+     Haltestrom, der Schliesser EIN startet. Der Hilfskontakt 13–14 liegt
+     parallel zum EIN-Taster, damit das Schütz nach dem Loslassen angezogen
+     bleibt. Der Hauptkontakt (1–2) schaltet die Lampe. */
+  function selbsthaltungBeispiel(id: string): Projekt {
+    let p = einfuegen(leer(id), 'quelle', null, [100, 250])!;
+    p = einfuegen(p, 'tasteroeffner', null, [250, 145])!;
+    p = einfuegen(p, 'taster', null, [360, 145])!;
+    p = einfuegen(p, 'schuetz', null, [360, 330])!;
+    p = einfuegen(p, 'schliesser', 'Q1', [480, 145])!;
+    p = einfuegen(p, 'hauptkontakt', 'Q1', [600, 145])!;
+    p = einfuegen(p, 'lampe', null, [600, 330])!;
+    const adern = beispielAdern([
+      ['G1:L', 'J1'], ['J1', 'S1:1'], ['J1', 'Q1k2:1'],
+      ['S1:2', 'J2'], ['J2', 'S2:3'], ['J2', 'Q1k1:13'],
+      ['S2:4', 'J3'], ['Q1k1:14', 'J3'], ['J3', 'Q1:A1'],
+      ['Q1:A2', 'G1:N'], ['Q1k2:2', 'P1:X1'], ['P1:X2', 'G1:N']
+    ]);
+    const knoten: Record<string, Punkt> = { J1: [90, 120], J2: [250, 210], J3: [360, 230] };
+    const ruhe = { temperatur: 20, sekunden: 0, stellungen: {} };
+    const taste = (id: string) => ({ ...ruhe, stellungen: { [id]: 1 } });
+    const prueffaelle: Prueffall[] = [
+      { ...ruhe, name: 'Ruhelage: Schütz aus, Lampe dunkel', signal: 'P1', aktiv: false },
+      { ...taste('S2'), name: 'EIN gedrückt: Schütz zieht an', signal: 'Q1', aktiv: true },
+      { ...ruhe, name: 'EIN losgelassen: Schütz hält sich', signal: 'Q1', aktiv: true, schritte: [taste('S2'), ruhe] },
+      { ...ruhe, name: 'EIN losgelassen: Lampe leuchtet', signal: 'P1', aktiv: true, schritte: [taste('S2'), ruhe] },
+      { ...taste('S1'), name: 'AUS gedrückt: Schütz fällt ab', signal: 'Q1', aktiv: false, schritte: [taste('S2'), ruhe] },
+      { ...taste('S1'), name: 'AUS gedrückt: Lampe dunkel', signal: 'P1', aktiv: false, schritte: [taste('S2'), ruhe] }
+    ];
+    return { ...p, adern, entwurf: { ...p.entwurf!, name: beispiele.selbsthaltung, knoten,
+      namen: { ...p.entwurf!.namen, S1: 'AUS', S2: 'EIN', Q1: 'Schütz', P1: 'Lampe' },
+      auftrag: { text: 'Verdrahte EIN (Schliesser) und AUS (Öffner) so, dass das Schütz nach dem Loslassen von EIN angezogen bleibt. Der Hilfskontakt 13–14 liegt parallel zu EIN. Prüfe Halten und Abfallen über AUS.',
+        muster: adern, start: adern.map(a => ({ ...a, nach: null })), prueffaelle } } };
   }
 
   function verteilungBeispiel(id: string): Projekt {
@@ -1144,7 +1241,7 @@ const TemperaturalarmModell = (() => {
     const zeitRelais: Record<string, number> = {};
     for (const t of e.teile) {
       const name = e.namen[t.bmk] ?? t.bmk;
-      if (t.zeichen === 'taster-schliesser') bedienung.push(aus(t.id, t.bmk + ' · ' + name));
+      if (t.zeichen === 'taster-schliesser' || t.zeichen === 'taster-oeffner') bedienung.push(aus(t.id, t.bmk + ' · ' + name));
       if (t.zeichen === 'ausschalter' || t.zeichen === 'positionsschalter') bedienung.push(aus(t.id, t.bmk + ' · ' + name, 'schalter'));
       if (t.zeichen === 'ch-schema3') bedienung.push(aus(t.id, t.bmk + ' · ' + name, 'wahl'));
       if (t.zeichen === 'wahlschalter') bedienung.push({ ...aus(t.id, t.bmk + ' · ' + name, 'wahl'), stufen: 3 });
@@ -2119,5 +2216,5 @@ const TemperaturalarmModell = (() => {
   };
   const fuerProjekt = (p: Projekt) => p.entwurf ? fuer('eigen', entwurfsvorlage(p)) : modelle[vorlagenCode(p)];
   return { ...modelle.alarm, modelle, codes, aufgabeVon, istAufgabe, istModus, istProjekt, fuerProjekt, klemmenLeisten, klemmenNummerieren, klemmeVerschieben, klemmeLeisteSetzen, klemmeBruecke,
-    katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, amperemeterEinsetzen, fehlerarten, fehlerStellen, kontaktPins, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen, austauschErsatz, austauschPlan, austauschen };
+    katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, uebungsreihe, amperemeterEinsetzen, fehlerarten, fehlerStellen, kontaktPins, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen, austauschErsatz, austauschPlan, austauschen };
 })();

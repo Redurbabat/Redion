@@ -1039,3 +1039,42 @@ test('Geräte und Beschriftungen: ein gelöschtes Gerät verschwindet aus der Li
   assert.equal(m.fuerProjekt(kopie).geraete.G1, vorlage.entwurf.namen.G1);
   assert.equal(vorlage.entwurf.namen.S1 !== '', true, 'die Vorlage behält ihre Namen');
 });
+
+test('Übungsreihe 1–5: jede Aufgabe ist gültig, ihre Musterlösung besteht alle Prüffälle', () => {
+  const reihe = m.uebungsreihe.map((r: { art: string }) => r.art);
+  assert.equal(JSON.stringify(reihe), JSON.stringify(['ausschaltung', 'wechsel', 'selbsthaltung', 'motorMinuterie', 'motorSchutz']));
+  for (const { art, lernziel } of m.uebungsreihe) {
+    assert.ok(lernziel.length > 10, art);
+    const p = m.beispiel('reihe-' + art.toLowerCase(), art);
+    assert.ok(m.istProjekt(p), art);
+    const ergebnis = m.pruefen(p);
+    assert.equal(ergebnis.bestanden, true, art + ' ' + JSON.stringify(ergebnis.ergebnisse));
+    assert.ok(p.adern.every((a: { nach: string | null }) => a.nach), art);
+    const lernkopie = m.lernkopie('lern-reihe-' + art.toLowerCase(), p);
+    assert.ok(m.istProjekt(lernkopie), art);
+    assert.equal(m.pruefen(lernkopie).bestanden, false, art);
+  }
+});
+
+test('Selbsthaltung: nach EIN loslassen bleibt das Schütz angezogen, nach AUS fällt es ab', () => {
+  const p = m.beispiel('selbst-halten', 'selbsthaltung');
+  const ma = m.fuerProjekt(p);
+  const gedrueckt = ma.takt(p, 20, { S2: 1 }, {}, {});
+  assert.equal(gedrueckt.ergebnis.spulen.Q1, true);
+  const losgelassen = ma.takt(p, 20, {}, gedrueckt.ergebnis.spulen, gedrueckt.uhren, 0);
+  assert.equal(losgelassen.ergebnis.spulen.Q1, true);
+  assert.equal(losgelassen.ergebnis.werte.P1.fliesst, true);
+  const aus = ma.takt(p, 20, { S1: 1 }, losgelassen.ergebnis.spulen, losgelassen.uhren, 0);
+  assert.equal(aus.ergebnis.spulen.Q1, false);
+  assert.equal(aus.ergebnis.werte.P1.fliesst, false);
+});
+
+test('Wechselschaltung: gleiche Stellung lässt die Lampe leuchten, verschiedene nicht', () => {
+  const p = m.beispiel('wechsel-zwei', 'wechsel');
+  const ma = m.fuerProjekt(p);
+  const licht = (s1: number, s2: number) => ma.takt(p, 20, { S1: s1, S2: s2 }, {}, {}).ergebnis.werte.P1.fliesst;
+  assert.equal(licht(0, 0), true);
+  assert.equal(licht(1, 0), false);
+  assert.equal(licht(0, 1), false);
+  assert.equal(licht(1, 1), true);
+});

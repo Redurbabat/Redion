@@ -359,6 +359,7 @@ const Temperaturalarm = (() => {
                 ${aktion('import', 'Projekt importieren')}${aktion('export', 'Projekt exportieren')}
                 ${aktion('aderetiketten-export', 'Aderetiketten als CSV speichern')}
                 ${aktion('plan-drucken', 'Plan als PDF speichern')}
+                ${aktion('lehrmittel', 'Lehrmittel-Abgleich')}
                 ${aktion('start-werkstatt', 'Werkstatt beim Start öffnen')}
               </div>
             </section>
@@ -474,6 +475,67 @@ const Temperaturalarm = (() => {
       fenster.addEventListener('close', () => fenster.remove(), { once: true });
       fenster.showModal();
       return form;
+    }
+
+    /* Lehrmittel-Abgleich (Plan-Punkt 36): je Bauteil des Katalogs das Schaltzeichen,
+       der Name, der Kennbuchstabe und die Klemmen, dazu ein Häkchen und eine Notiz
+       des Nutzers. Hier wird nichts aus dem Lehrmittel übernommen: das Häkchen setzt
+       der Mensch, der sein Lehrmittel neben das Bild legt. Gespeichert wird in
+       Store.meta, wie die übrigen Einstellungen der Werkstatt. */
+    const speicherLehrmittel = 'elektro:lehrmittel-abgleich:v1';
+    const lehrmittelGruppen: Record<string, string> = {
+      G: 'Spannungsquellen', S: 'Schalter und Taster', K: 'Relais und Kontakte', Q: 'Schütze und Motorschutz',
+      P: 'Lampen und Melder', M: 'Motoren', F: 'Schutzgeräte', B: 'Fühler und Endschalter', R: 'Widerstände',
+      T: 'Transformatoren', X: 'Klemmen', A: 'Messgeräte'
+    };
+    type LehrmittelEintrag = { haken: boolean; notiz: string };
+    function lehrmittelLesen(): Record<string, LehrmittelEintrag> {
+      const roh: unknown = Store.getMeta(speicherLehrmittel, {});
+      const ergebnis: Record<string, LehrmittelEintrag> = {};
+      if (!roh || typeof roh !== 'object' || Array.isArray(roh)) return ergebnis;
+      for (const [id, wert] of Object.entries(roh)) {
+        if (!werkstatt.istKatalog(id) || !wert || typeof wert !== 'object') continue;
+        const notiz: unknown = (wert as { notiz?: unknown }).notiz;
+        ergebnis[id] = { haken: (wert as { haken?: unknown }).haken === true, notiz: typeof notiz === 'string' ? notiz.slice(0, 200) : '' };
+      }
+      return ergebnis;
+    }
+    function lehrmittelDialog() {
+      const alle = Object.entries(werkstatt.katalog);
+      const stand = lehrmittelLesen();
+      const zaehlText = (): string => `${Object.values(lehrmittelLesen()).filter(e => e.haken).length} von ${alle.length} abgeglichen`;
+      const zeile = (id: string, art: { name: string; zeichen: string; nr: string; praefix: string }) => {
+        const eintrag = stand[id] ?? { haken: false, notiz: '' };
+        const klemmen = art.nr.split(' ').filter(Boolean);
+        const probe = { id: 'abgleich-' + id, bmk: 'X', zeichen: art.zeichen, punkt: [0, 0] as Punkt, klemmen, katalog: id } as typeof modell.teile[number];
+        return `<li class="ta-abgleich-zeile" data-abgleich="${esc(id)}">
+          <svg class="ta-abgleich-zeichen" viewBox="-70 -42 140 84" aria-hidden="true" focusable="false">${zeichenSvg(probe, true)}</svg>
+          <div class="ta-abgleich-text"><b>${esc(art.name)}</b>
+          <span>Kennbuchstabe ${esc(art.praefix)} · Klemmen ${klemmen.length ? klemmen.map(k => esc(k)).join(', ') : 'keine'}</span></div>
+          <label class="ta-abgleich-haken"><input type="checkbox" name="haken-${esc(id)}" data-haken="${esc(id)}"${eintrag.haken ? ' checked' : ''}> stimmt mit meinem Lehrmittel überein</label>
+          <label class="ta-abgleich-notiz">Notiz <textarea name="notiz-${esc(id)}" data-notiz="${esc(id)}" maxlength="200" rows="2">${esc(eintrag.notiz)}</textarea></label>
+        </li>`;
+      };
+      const reihenfolge = Object.keys(lehrmittelGruppen);
+      const gruppe = (titel: string, eintraege: [string, { name: string; zeichen: string; nr: string; praefix: string }][]) =>
+        eintraege.length ? `<section class="ta-abgleich-gruppe"><h3>${esc(titel)}</h3><ul>${eintraege.map(([id, art]) => zeile(id, art)).join('')}</ul></section>` : '';
+      const inhalt = reihenfolge.map(k => gruppe(lehrmittelGruppen[k]!, alle.filter(([, a]) => a.praefix === k)))
+        .concat(gruppe('Weitere Bauteile', alle.filter(([, a]) => !reihenfolge.includes(a.praefix)))).join('');
+      const form = dialog('Lehrmittel-Abgleich', `<p class="ta-abgleich-zaehl" aria-live="polite" data-zaehl>${esc(zaehlText())}</p>
+        <p>Lege dein Lehrmittel neben diese Liste und setze das Häkchen, wenn Schaltzeichen, Name, Kennbuchstabe und Klemmen übereinstimmen. Die Notiz ist für dich.</p>${inhalt}`,
+        'Fertig', () => undefined);
+      form.classList.add('ta-abgleich');
+      const zaehl = form.querySelector<HTMLElement>('[data-zaehl]')!;
+      const speichern = (id: string, teil: Partial<LehrmittelEintrag>) => {
+        const werte = lehrmittelLesen();
+        werte[id] = { ...(werte[id] ?? { haken: false, notiz: '' }), ...teil };
+        Store.setMeta(speicherLehrmittel, werte);
+        zaehl.textContent = zaehlText();
+      };
+      form.querySelectorAll<HTMLInputElement>('[data-haken]').forEach(feld => feld.addEventListener('change', () =>
+        speichern(feld.dataset.haken!, { haken: feld.checked })));
+      form.querySelectorAll<HTMLTextAreaElement>('[data-notiz]').forEach(feld => feld.addEventListener('input', () =>
+        speichern(feld.dataset.notiz!, { notiz: feld.value.slice(0, 200) })));
     }
 
     function eigeneKopie(neu: Projekt, meldung: string) {
@@ -4239,9 +4301,19 @@ const Temperaturalarm = (() => {
         case 'teil-neu': katalogDialog(); return;
         case 'geraet-erstellen': eigenesGeraetDialog(); return;
         case 'material': materialDialog(); return;
+        case 'lehrmittel': lehrmittelDialog(); return;
         case 'beispiele': {
-          const form = dialog('Beispiel öffnen', `<label>Schaltung <select name="beispiel">${Object.entries(werkstatt.beispiele)
-            .map(([key, name]) => `<option value="${key}">${esc(name)}</option>`).join('')}</select></label><div data-startform hidden><label>Startform<select name="startform">
+          /* Übungsreihe (Plan-Punkt 38): die fünf Beispiele in ihrer Folge, je mit
+             Lernziel. Der Rest des Katalogs steht darunter in einer eigenen Gruppe. */
+          const reihe = werkstatt.uebungsreihe;
+          const inReihe = new Set<string>(reihe.map(r => r.art));
+          const reiheOptionen = reihe.map((r, i) => `<option value="${r.art}">${i + 1} · ${esc(werkstatt.beispiele[r.art])}</option>`).join('');
+          const weitereOptionen = Object.entries(werkstatt.beispiele).filter(([key]) => !inReihe.has(key))
+            .map(([key, name]) => `<option value="${key}">${esc(name)}</option>`).join('');
+          const reiheListe = `<section class="ta-uebungsreihe" aria-label="Übungsreihe"><h3>Übungsreihe</h3><ol>${reihe
+            .map(r => `<li>${esc(r.lernziel)}</li>`).join('')}</ol></section>`;
+          const form = dialog('Beispiel öffnen', `${reiheListe}<label>Schaltung <select name="beispiel">
+            <optgroup label="Übungsreihe">${reiheOptionen}</optgroup><optgroup label="Weitere Beispiele">${weitereOptionen}</optgroup></select></label><div data-startform hidden><label>Startform<select name="startform">
             <option value="fertig">Fertiger Plan</option><option value="teilweise">Teilweise verdrahtet</option>
             <option value="selbst">Selbst zeichnen</option><option value="fehler">Fehlersuche S2</option>
           </select></label></div>`,
