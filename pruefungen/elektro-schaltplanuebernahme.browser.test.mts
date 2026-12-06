@@ -86,8 +86,30 @@ try {
     if (process.env.REDION_SCREENSHOTS) {
       await page.screenshot({ path: join(process.env.REDION_SCREENSHOTS, 'Studio-Spannungsmessung' + (mobil ? '-Handy.png' : '-Desktop.png')), animations: 'disabled' });
     }
+    const festhalten = spannung.getByRole('button', { name: 'Messwert festhalten', exact: true });
+    await festhalten.click();
+    assert.equal(await spannung.locator('[data-mess-anzahl]').textContent(), '(1)');
     await reset.click();
     await spannung.locator('output').getByText('Zwei Klemmen wählen', { exact: true }).waitFor();
+    assert.equal(await festhalten.isDisabled(), true);
+    await spannung.locator('.sp-messprotokoll summary').click();
+    const protokoll = spannung.locator('.sp-messprotokoll');
+    await protokoll.getByText('G1:L – G1:N', { exact: false }).waitFor();
+    await protokoll.getByText('230 V AC', { exact: true }).waitFor();
+    const [csv] = await Promise.all([page.waitForEvent('download'), protokoll.getByRole('button', { name: 'CSV exportieren' }).click()]);
+    assert.equal(csv.suggestedFilename(), 'Redion-Messprotokoll.csv');
+    const csvPfad = await csv.path();
+    assert.ok(csvPfad);
+    const protokollText = await readFile(csvPfad, 'utf8');
+    assert.match(protokollText, /"G1:L";"G1:N";230(?:\.0+)?;AC;/);
+    if (process.env.REDION_SCREENSHOTS) await page.screenshot({
+      path: join(process.env.REDION_SCREENSHOTS, 'Studio-Messprotokoll' + (mobil ? '-Handy.png' : '-Desktop.png')),
+      animations: 'disabled'
+    });
+    await protokoll.getByRole('button', { name: 'Messwert 1 entfernen' }).click();
+    assert.equal(await spannung.locator('[data-mess-anzahl]').textContent(), '(0)');
+    assert.equal(await protokoll.getByRole('button', { name: 'CSV exportieren' }).isDisabled(), true);
+    await protokoll.locator('summary').click();
     assert.equal(await page.locator('.ta-labor').count(), 0);
     await editor.locator('.sp-start').click();
     await spannung.waitFor({ state: 'hidden' });
