@@ -744,6 +744,57 @@ const Temperaturalarm = (() => {
       .filter(([key]) => Object.hasOwn(einheiten, key))
       .map(([key, v]) => key + ' ' + String(v).replace('.', ',') + (einheiten[key] ? ' ' + einheiten[key] : ''))
       .join(' · ');
+    // Gerät austauschen (Etappe 5, Punkt 9): die Vorschau zeigt jede belegte Klemme, bevor etwas ersetzt wird.
+    function austauschDialog() {
+      const e = projekt.entwurf;
+      const t = teilGewahlt();
+      if (!bearbeitbar() || !e || !t) return;
+      const ersatz = werkstatt.austauschErsatz(t);
+      if (!ersatz.length) { lauftext('Für dieses Bauteil gibt es kein verträgliches Ersatzgerät.'); return; }
+      const wahlAus = (daten: FormData): Record<string, string> => Object.fromEntries(t.klemmen
+        .filter(nr => daten.has('wahl-' + nr)).map(nr => [nr, String(daten.get('wahl-' + nr))]));
+      const optionen = ersatz.map(id => `<option value="${id}">${esc(werkstatt.katalog[id].name)}</option>`).join('');
+      const form = dialog('Gerät austauschen', `<label>Ersatzgerät <select name="ziel">${optionen}</select></label>
+        <div class="ta-austausch" data-austausch-vorschau></div>`, 'Austauschen', daten => {
+        const ziel = String(daten.get('ziel') ?? '');
+        const wahl = wahlAus(daten);
+        const plan = werkstatt.austauschPlan(projekt, t.id, ziel, wahl);
+        if (plan.fehler) return plan.fehler;
+        const neu = werkstatt.austauschen(projekt, t.id, ziel, wahl);
+        if (!neu) return 'Das Austauschen ist nicht möglich.';
+        setzen(neu.projekt);
+        teilAuswahl = neu.id;
+        ersterPin = zweiterPin = offen = markiert = null;
+        return undefined;
+      });
+      const vorschau = form.querySelector<HTMLElement>('[data-austausch-vorschau]')!;
+      const zeichne = (wahl: Record<string, string>) => {
+        const ziel = String(new FormData(form).get('ziel') ?? ersatz[0]);
+        const plan = werkstatt.austauschPlan(projekt, t.id, ziel, wahl);
+        const fokus = document.activeElement?.getAttribute('name') ?? null;
+        const zeilen = plan.zeilen.map(z => {
+          const adern = z.adern.map(a => 'Ader ' + a.id.slice(1) + (a.farbe ? ' · ' + a.farbe : '')).join(', ');
+          const neuKlemme = z.uebernommen ? esc(z.neu ?? '')
+            : `<select name="wahl-${esc(z.alt)}" aria-label="Neue Klemme für alte Klemme ${esc(z.alt)}">
+                ${z.adern.some(a => a.nach === null) ? '' : `<option value=""${z.neu === null ? ' selected' : ''}>nicht anschliessen</option>`}
+                ${z.frei.map(k => `<option value="${esc(k)}"${k === z.neu ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select>`;
+          return `<tr><th scope="row">${esc(z.alt)}</th><td>${esc(adern)}</td><td>${neuKlemme}</td>
+            <td>${z.uebernommen ? 'übernommen' : 'neu zuordnen'}</td></tr>`;
+        }).join('');
+        vorschau.innerHTML = `<p class="ta-austausch-summe">Wird übernommen: ${plan.uebernommen} Adern · Neu zuordnen: ${plan.neuZuordnen}</p>
+          ${plan.zeilen.length ? `<table><caption>Klemmen des Bauteils ${esc(t.bmk)}</caption>
+          <thead><tr><th scope="col">Alte Klemme</th><th scope="col">Angeschlossen</th><th scope="col">Neue Klemme</th><th scope="col">Stand</th></tr></thead>
+          <tbody>${zeilen}</tbody></table>` : '<p>An diesem Bauteil hängt keine Ader.</p>'}
+          ${plan.fehler ? `<p class="ta-austausch-fehler">${esc(plan.fehler)}</p>` : ''}`;
+        if (fokus) vorschau.querySelector<HTMLElement>(`[name="${fokus}"]`)?.focus();
+      };
+      form.addEventListener('change', ev => {
+        const feld = ev.target as HTMLSelectElement;
+        zeichne(feld.name === 'ziel' ? {} : wahlAus(new FormData(form)));
+      });
+      zeichne({});
+    }
+
     function teilDialog() {
       const e = projekt.entwurf;
       const t = teilGewahlt();
@@ -3199,6 +3250,7 @@ const Temperaturalarm = (() => {
       const teilAktionen = bearbeitbar() && t ? `<div class="ta-bauteile">
         ${aktion('teil-bearbeiten', 'Bauteil bearbeiten')}
         ${aktion('kennzeichen', 'Kennzeichen ändern', t.bmk)}
+        ${werkstatt.austauschErsatz(t).length ? aktion('austauschen', 'Gerät austauschen') : ''}
         ${ansicht === 'stromlauf' ? aktion('teil-drehen', '90° drehen') : ''}
         ${istGrafik() || ansicht === 'grundriss' ? aktion('position', 'Position eingeben') : ''}
         ${aktion('teil-loeschen', 'Bauteil entfernen')}</div>` : '';
@@ -3637,6 +3689,7 @@ const Temperaturalarm = (() => {
         }
         case 'teil-bearbeiten': teilDialog(); return;
         case 'kennzeichen': kennzeichenDialog(id); return;
+        case 'austauschen': austauschDialog(); return;
         case 'fehler-bearbeiten': fehlersucheDialog(); return;
         case 'fehler-kopie': {
           const kopie = werkstatt.diagnoseKopie(Ids.long(), projekt);

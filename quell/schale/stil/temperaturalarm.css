@@ -577,6 +577,14 @@
 .ta-dialog::backdrop { background: #0008; }
 .ta-dialog form { display: grid; gap: 11px; }
 .ta-dialog form > h2 { margin: 0; font-size: 1.15rem; }
+/* Gerät austauschen: Vorschau der Klemmen (Etappe 5, Punkt 9). */
+.ta-austausch { display: grid; gap: 8px; }
+.ta-austausch-summe { margin: 0; font-weight: 600; }
+.ta-austausch table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.ta-austausch caption { text-align: left; color: var(--ta-dim); padding-bottom: 4px; }
+.ta-austausch th, .ta-austausch td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--ta-line); vertical-align: middle; }
+.ta-austausch select { min-height: var(--touch-min, 44px); width: 100%; font: inherit; }
+.ta-austausch-fehler { margin: 0; color: var(--ta-ende); font-weight: 600; }
 .ta-dialog form > p { margin: 0; }
 .ta-dialog label { display: grid; gap: 4px; min-width: 0; }
 .ta-dialog input:not([type="checkbox"]), .ta-dialog textarea {
