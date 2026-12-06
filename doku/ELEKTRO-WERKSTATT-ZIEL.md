@@ -8,8 +8,8 @@ Nach dem Update muss sich das Projekt wieder öffnen lassen.
 | Nr. | Umsetzung und Abnahme |
 |---|---|
 | 1 | Planfokus schliesst Palette und Anschlussleiste. Höhe und Tastatur-Rückweg prüfen. |
-| 2 | Fünf Ansichten in fester Reihenfolge. Pfeiltasten am Rechner und Auswahlliste auf schmalem Bildschirm prüfen. |
-| 3 | Im Messmodus liegen Durchgang und Messspitzen griffbereit. Bauteile bleiben im Werkzeugmenü erreichbar. |
+| 2 | Fünf Ansichten in fester Reihenfolge. Pfeiltasten am Rechner und horizontal verschiebbare Leiste am Telefon prüfen. |
+| 3 | Die Werkzeugleiste wechselt zwischen Zeichnen, Bedienen und Messen. Im Messmodus sind Spannung, Durchgang, Stromzange und Messspitzen erreichbar. Bauteile bleiben im Werkzeugmenü erreichbar. |
 | 4 | Versorgung zeigt Ein, Aus, Pause und ausgelösten Schutz. Alle Zustände prüfen. |
 | 5 | Redions Abstände, Fokus, Kontrast und Touch-Ziele an HIG-Grundsätzen prüfen. |
 | 6 | Palette und Einfügefenster zeigen Fachzeichen und Klemmenbezeichnungen. Die Suche findet den Treppenhausautomaten auch unter «Minuterie». |
@@ -27,8 +27,8 @@ Nach dem Update muss sich das Projekt wieder öffnen lassen.
 | 18 | Gerätefront und Anschlussseite bestehen. Bauformen, Klemmen und Lesbarkeit verbessern. |
 | 19 | Grundriss, Massstab und Hintergrund bestehen. Raum- und Gerätedarstellung abnehmen. |
 | 20 | Ausgewählte Kabelstrecke zeigt ihre Enden, Länge, Kabeltyp und zugeordnete Adern. Abnahme mit Verteilerdosen folgt. |
-| 21 | Strom, Spannung ohne Stromfluss, inaktive Ader und offenes Ende in der Legende unterscheiden. Ruhige Darstellung und Aderfarben prüfen. |
-| 22 | Stromweg einer Lampe oder eines Motors aus der Statusanzeige öffnen. Einen belegten Stromweg und fehlenden Strom prüfen. |
+| 21 | Bewegte Strommarken, ruhige Spannungspunkte, inaktive Adern und markierte offene Enden in der Legende unterscheiden. Ruhige Darstellung und Aderfarben prüfen. |
+| 22 | Stromweg einer Lampe oder eines Motors direkt am Verbraucher oder aus der Statusanzeige öffnen. Unbeteiligte Adern und Geräte werden gedimmt. Einen belegten Stromweg und fehlenden Strom prüfen. |
 | 23 | Erkannten offenen Versorgungskontakt im Plan anspringen. Verdeckte Fehler in Übungen bleiben bei dieser Anzeige verborgen. |
 | 24 | Zeitmarker und gespeicherte Zustände betrachten. Zur Live-Zeit wechseln und dabei den Stromkreis unverändert lassen. |
 | 25 | FI/RCD, Leitungsschutz und dreipoliger Motorschutz vorhanden. Die Motorübung zeigt Überstrom und Rückstellung. Auslöseverzögerung und Wärme bleiben offen. |

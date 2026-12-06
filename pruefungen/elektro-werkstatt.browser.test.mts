@@ -157,7 +157,7 @@ try {
       for (const view of ['Geräteansicht', 'Grundriss', 'Installationsplan', 'Verdrahtung', 'Stromlaufschema']) {
         await click(view);
         if (mobil) {
-          assert.equal(await labor.getByRole('combobox', { name: 'Ansicht', exact: true }).locator('option:checked').textContent(), view);
+          assert.equal(await labor.locator('.ta-ansichten [aria-current="page"] span').textContent(), view);
         } else {
           assert.equal(await taste(view).getAttribute('aria-pressed'), 'true');
         }

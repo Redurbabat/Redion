@@ -28,13 +28,13 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $install = Join-Path $env:RUNNER_TEMP 'Redion-Update'
-          $vorher = Join-Path $env:RUNNER_TEMP 'Redion-Zeichnen-v1816.exe'
-          Invoke-WebRequest -Uri 'https://github.com/Redurbabat/Redion/releases/download/elektro-zeichnen-v1816/Redion-Zeichnen-Windows-x64.exe' -OutFile $vorher
-          if ((Get-FileHash -Path $vorher -Algorithm SHA256).Hash -ne '44289ea14f41683c590d74fc9e700edd181b956007bf8339e3c7315874a3d80e') {
+          $vorher = Join-Path $env:RUNNER_TEMP 'Redion-Zeichnen-v1819.exe'
+          Invoke-WebRequest -Uri 'https://github.com/Redurbabat/Redion/releases/download/elektro-zeichnen-v1819/Redion-Zeichnen-Windows-x64.exe' -OutFile $vorher
+          if ((Get-FileHash -Path $vorher -Algorithm SHA256).Hash -ne '6b6a77ec40b1b684567a183ab8fa7b15ed5d380c82e3edda0c7f340f717b1665') {
             throw 'Prüfsumme der vorherigen Version stimmt nicht überein.'
           }
           $setup = Start-Process -FilePath $vorher -ArgumentList @('/S', "/D=$install") -PassThru -Wait
-          if ($setup.ExitCode -ne 0) { throw "Installation von v1816 fehlgeschlagen ($($setup.ExitCode))." }
+          if ($setup.ExitCode -ne 0) { throw "Installation von v1819 fehlgeschlagen ($($setup.ExitCode))." }
           $app = Join-Path $install 'Redion.exe'
           if (-not (Test-Path -LiteralPath $app -PathType Leaf)) { throw "Installierte EXE fehlt: $app" }
           node pruefungen/elektro-entwurf.electron.mts "--packaged=$app" --update-setup=build/windows-dist/Redion-Zeichnen-Windows-x64.exe --bilder=build/elektro-windows-test
@@ -56,6 +56,14 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: windows/powershell-block.mts
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.20.0'
       - uses: actions/download-artifact@v4
         with:
           name: redion-zeichnen-setup
@@ -67,7 +75,13 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           sha256sum Redion-Zeichnen-Windows-x64.exe > Redion-Zeichnen-Windows-x64.exe.sha256
+          read -r sha256 _ < Redion-Zeichnen-Windows-x64.exe.sha256
+          {
+            printf '%s\n\n' 'Windows-x64 für die Elektro-Werkstatt mit Ansichten, Tätigkeiten und sichtbarem Strompfad. Update von v1819 auf Windows geprüft. Unsignierte Vorabversion.'
+            printf '%s\n\n' '### In Windows PowerShell installieren'
+            node windows/powershell-block.mts --repo "$GH_REPO" --tag "$GITHUB_REF_NAME" --datei Redion-Zeichnen-Windows-x64.exe --sha256 "$sha256"
+          } > "$RUNNER_TEMP/elektro-release.md"
           gh release create "$GITHUB_REF_NAME" Redion-Zeichnen-Windows-x64.exe Redion-Zeichnen-Windows-x64.exe.sha256 \
             Redion-Windows-*.png --verify-tag --prerelease --latest=false \
-            --title "Elektro-Werkstatt · Stromzange und Motorschutz" \
-            --notes "Windows-x64-Setup mit virtueller Stromzange und einer Drehstromübung mit dreipoligem Motorschutz. Geprüft mit Update von v1816 und App-Skalierung bei 125 und 150 Prozent. Unsignierte Vorabversion."
+            --title "Elektro-Werkstatt · Tätigkeiten und Strompfad" \
+            --notes-file "$RUNNER_TEMP/elektro-release.md"
