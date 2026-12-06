@@ -1143,3 +1143,48 @@ body[data-bewegung="ruhig"] .sp-wrap .sp-flaeche .sp-umgelegt .sp-klinge{animati
   .sp-wrap .sp-spannungslabor [data-mess-speichern] {justify-self:stretch}
   .sp-wrap .sp-messprotokoll summary {min-height:36px;box-sizing:border-box}
 }
+
+
+/* Gerätebedienung ist eine Ansicht der kanonischen CAD-Bauteile.
+   Gezeichnete Fronten sind Lernmodelle, keine Herstellerabbildungen. */
+.sp-wrap > .sp-geraetefach[hidden] {display:none}
+.sp-wrap > .sp-geraetefach:not([hidden]) {
+  display:block; min-width:0; padding:10px 12px;
+  background:var(--bg-card); border-bottom:1px solid var(--line);
+}
+.sp-geraetefach > header {display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 12px;margin-bottom:8px}
+.sp-geraetefach > header small {font-size:11px;color:var(--text-dim)}
+.sp-geraetekarten {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));
+  gap:8px;max-height:clamp(190px,30vh,310px);overflow:auto;overscroll-behavior:contain;
+}
+.sp-geraetekarte {
+  min-width:0;display:flex;flex-direction:column;gap:7px;padding:8px;
+  border:1px solid var(--line);border-radius:10px;background:var(--bg);
+}
+.sp-geraetekarte > header {display:flex;align-items:baseline;gap:8px;min-width:0}
+.sp-geraetekarte > header small {font-size:11px;overflow-wrap:anywhere;color:var(--text-dim)}
+.sp-geraet-front {
+  border:1px solid var(--line);border-radius:5px;padding:7px;
+  background:color-mix(in srgb,var(--bg-card) 88%,#7f8c99);flex:1;min-width:0;
+}
+.sp-geraet-klemmen {display:grid;grid-template-columns:repeat(auto-fit,minmax(30px,1fr));gap:4px}
+.sp-geraet-klemme {display:flex;align-items:center;flex-direction:column;font-size:10px;min-width:0;overflow-wrap:anywhere}
+.sp-geraet-klemme i {
+  display:block;width:12px;height:12px;border:2px solid #8794a0;border-radius:50%;
+  background:linear-gradient(45deg,#57616b 42%,#c4cbd1 42% 57%,#57616b 57%);
+}
+.sp-geraet-status {display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px}
+.sp-geraet-led {width:8px;height:8px;border-radius:50%;background:#89949e;flex:none}
+.sp-geraet-aktiv .sp-geraet-led {background:#31b67b;box-shadow:0 0 5px #31b67b}
+.sp-geraet-front p {font-size:11px;margin:5px 0 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.sp-geraetekarte footer {display:flex;gap:5px;flex-wrap:wrap}
+.sp-geraetekarte button {min-height:36px;border:1px solid var(--line);border-radius:7px;background:var(--bg-card);color:var(--text);padding:5px 8px;font:inherit;font-size:12px;cursor:pointer}
+.sp-geraetekarte button:disabled {opacity:.45;cursor:default}
+.sp-geraetekarte [data-geraet-schalten] {touch-action:none;user-select:none}
+@container sp (max-width:640px) {
+  .sp-wrap > .sp-geraetefach:not([hidden]) {padding:7px}
+  .sp-geraetekarten {grid-template-columns:repeat(2,minmax(0,1fr));max-height:235px}
+  .sp-geraetekarte {padding:6px}
+  .sp-geraetekarte button {min-height:44px;flex:1 0 auto}
+}
