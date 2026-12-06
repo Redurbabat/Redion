@@ -96,9 +96,9 @@ try {
     const protokoll = spannung.locator('.sp-messprotokoll');
     await protokoll.getByText('G1:L – G1:N', { exact: false }).waitFor();
     await protokoll.getByText('230 V AC', { exact: true }).waitFor();
-    const [csv] = await Promise.all([page.waitForEvent('download'), protokoll.getByRole('button', { name: 'CSV exportieren' }).click()]);
-    assert.equal(csv.suggestedFilename(), 'Redion-Messprotokoll.csv');
-    const csvPfad = await csv.path();
+    const [messCsv] = await Promise.all([page.waitForEvent('download'), protokoll.getByRole('button', { name: 'CSV exportieren' }).click()]);
+    assert.equal(messCsv.suggestedFilename(), 'Redion-Messprotokoll.csv');
+    const csvPfad = await messCsv.path();
     assert.ok(csvPfad);
     const protokollText = await readFile(csvPfad, 'utf8');
     assert.match(protokollText, /"G1:L";"G1:N";230(?:\.0+)?;AC;/);
