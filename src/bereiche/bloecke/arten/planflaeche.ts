@@ -520,7 +520,7 @@ const Planflaeche = (() => {
     spannungsPanel.innerHTML = '<strong>Spannungsmessung</strong><output aria-live="polite" data-spannungswert>—</output>' +
       '<label class="sp-mess-rot">Rot <select data-messklemme="rot" aria-label="Rote Messspitze"></select></label>' +
       '<label class="sp-mess-schwarz">Schwarz <select data-messklemme="schwarz" aria-label="Schwarze Messspitze"></select></label>' +
-      '<button type="button" data-mess-reset>Messspitzen zurücksetzen</button>' +
+      '<button type="button" data-mess-reset aria-label="Messspitzen zurücksetzen">↺ Reset</button>' +
       '<small>Zwei Klemmen im Plan antippen oder auswählen. Nur Modellwerte; freie Bezugspotentiale sind Modellannahmen.</small>';
     const messRot = spannungsPanel.querySelector<HTMLSelectElement>('[data-messklemme="rot"]')!;
     const messSchwarz = spannungsPanel.querySelector<HTMLSelectElement>('[data-messklemme="schwarz"]')!;
@@ -840,11 +840,12 @@ const Planflaeche = (() => {
     wurzel.appendChild(zeichenpult);
     wurzel.appendChild(labor);
     wurzel.appendChild(messwertePanel);
+    // Messgerät vor der Zeichenfläche, ausserhalb des schwebenden Docks.
+    wurzel.appendChild(spannungsPanel);
     // Die Zeichenfläche ist das Hauptwerkzeug. Übungs- und Prüffächer
     // bleiben echte Redion-Module, verdrängen aber nicht mehr den Plan.
     wurzel.appendChild(koerper);
     wurzel.appendChild(fuss);
-    wurzel.appendChild(spannungsPanel);
     wurzel.appendChild(batteriePanel);
     wurzel.appendChild(relaisPanel);
     wurzel.appendChild(pruefPanel);
@@ -1204,8 +1205,8 @@ const Planflaeche = (() => {
       });
     };
     const laborMalen = (): void => {
-      labor.hidden = !z.simulation;
-      messwertePanel.hidden = !z.simulation;
+      labor.hidden = !z.simulation || spannungsmodus;
+      messwertePanel.hidden = !z.simulation || spannungsmodus;
       if (!z.simulation) { messwertePanel.open=false; messwerteSignatur=''; messwerteInhalt.replaceChildren(); }
       wurzel.classList.toggle('sp-labor-pause', !!(z.simulation && zeitStand.pause));
       wurzel.style.setProperty('--sp-labor-tempo', String(laborTempo));
@@ -4361,7 +4362,7 @@ const Planflaeche = (() => {
       if (b.dataset.a?.startsWith('relay-')) { relaisPanel.querySelector<HTMLButtonElement>(`button[data-rel="${CSS.escape(b.dataset.a.slice(6))}"]`)?.click(); return; }
       if (b.dataset.a?.startsWith('battery-')) { batteriePanel.querySelector<HTMLButtonElement>(`button[data-bat="${CSS.escape(b.dataset.a.slice(8))}"]`)?.click(); dockAktualisieren(); return; }
       if (b.dataset.a === 'sim-pause' || b.dataset.a === 'sim-reset') { labor.querySelector<HTMLButtonElement>(`[data-labor-aktion="${b.dataset.a === 'sim-pause' ? 'pause' : 'reset'}"]`)?.click(); dockAktualisieren(); return; }
-      if (b.dataset.a === 'sim-messen') { labor.tabIndex = -1; labor.focus({ preventScroll: true }); labor.scrollIntoView({ block: 'nearest', behavior: 'auto' }); return; }
+      if (b.dataset.a === 'sim-messen') { if (spannungsmodus) { messmodusSetzen(false); male(true); } labor.tabIndex = -1; labor.focus({ preventScroll: true }); labor.scrollIntoView({ block: 'nearest', behavior: 'auto' }); return; }
       if (b.dataset.a === 'sim-spannung') {
         if (!z.simulation) return;
         tasterLoslassen?.();
