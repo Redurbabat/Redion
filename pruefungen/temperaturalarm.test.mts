@@ -1346,3 +1346,38 @@ test('Drehfeld: alle sechs Phasenfolgen im Stern und Dreieck, ohne Versorgung un
     }
   }
 });
+
+
+test('Lernbeschriftungen: leere und falsche Antworten bestehen nicht, korrekte bleiben im Export', () => {
+  const vorlage = rufMuster();
+  vorlage.entwurf.auftrag.ohneBeschriftung = ['S1', 'P1'];
+  const original = structuredClone(vorlage.entwurf.namen);
+  let kopie = m.lernkopie('antworten', vorlage);
+  kopie = { ...kopie, adern: structuredClone(vorlage.entwurf.auftrag.muster) };
+  assert.equal(m.pruefen(kopie).bestanden, false);
+  assert.equal(m.pruefen(kopie).beschriftungen.length, 2);
+  assert.equal(m.fuerProjekt(kopie).geraete.S1, '');
+  assert.ok(m.fuerProjekt(kopie).bedienung.every((b: { id: string; name: string }) =>
+    b.id !== 'S1' || b.name === 'S1 · '));
+  assert.equal(m.lernBeschriftungSetzen(vorlage, 'S1', 'Antwort'), null);
+  assert.equal(m.lernBeschriftungSetzen(kopie, 'G1', 'Antwort'), null);
+  assert.equal(m.lernBeschriftungSetzen(kopie, 'S1', 'x'.repeat(46)), null);
+  kopie = m.lernBeschriftungSetzen(kopie, 'S1', 'Falscher Name');
+  assert.equal(m.pruefen(kopie).beschriftungen[0].bestanden, false);
+  assert.equal(m.fuerProjekt(kopie).geraete.S1, 'Falscher Name');
+  kopie = m.lernBeschriftungSetzen(kopie, 'S1', '  ' + original.S1.toUpperCase() + '  ');
+  kopie = m.lernBeschriftungSetzen(kopie, 'P1', original.P1);
+  assert.ok(m.istProjekt(kopie));
+  assert.equal(m.pruefen(kopie).bestanden, true, m.pruefen(kopie).meldung);
+  const importiert = m.importieren(m.exportieren(kopie), 'antwort-import');
+  assert.ok(importiert && m.istProjekt(importiert));
+  assert.equal(m.pruefen(importiert).bestanden, true);
+  assert.equal(m.fuerProjekt(importiert).geraete.P1, original.P1);
+  const zurueck = m.lernBeschriftungSetzen(importiert, 'P1', '');
+  assert.equal(m.fuerProjekt(zurueck).geraete.P1, '');
+  assert.equal(m.pruefen(zurueck).bestanden, false);
+  assert.deepEqual(vorlage.entwurf.namen, original);
+  for (const wert of [{ G1: 'unzulässig' }, { S1: '  ' }, { S1: 12 }, { S1: 'x'.repeat(46) }, []]) {
+    assert.equal(m.istProjekt({ ...kopie, entwurf: { ...kopie.entwurf, lernBeschriftungen: wert } }), false);
+  }
+});
