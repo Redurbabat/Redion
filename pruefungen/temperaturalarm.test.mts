@@ -1078,3 +1078,151 @@ test('Wechselschaltung: gleiche Stellung lässt die Lampe leuchten, verschiedene
   assert.equal(licht(0, 1), false);
   assert.equal(licht(1, 1), true);
 });
+
+/* ---- Etappe 8, Punkt 44: Projektdatei mit allem; Punkt 45: Listen als CSV ---- */
+
+const EIGEN_TASTER = { id: 'eig-taster', name: 'Dreh-Taster', basis: 'taster', symbol: 'T', klemmen: ['A', 'B'] };
+/** Ein Projekt, in dem JEDES optionale Feld seit Etappe 2 gesetzt ist (Zeichnung, Verdrahtung, Werte, Übung). */
+function vollesProjekt(): any {
+  let p = m.einfuegen(rufMuster(), 'reihenklemme', null, [420, 300]);
+  p = m.einfuegen(p, 'reihenklemme', null, [460, 300]);
+  p = m.eigenesGeraetEinsetzen(p, EIGEN_TASTER, [300, 350]);
+  const k = structuredClone(p);
+  const teil = (id: string) => k.entwurf.teile.find((t: { id: string }) => t.id === id);
+  const reihe = teil('X1'), reihe2 = teil('X2'), taster = teil('S1'), eigen = k.entwurf.teile.at(-1);
+  for (const [t, nr, leiste] of [[reihe, 1, 'X1'], [reihe2, 2, 'X1']] as const) { t.klemmennummer = nr; t.leiste = leiste; }
+  taster.kreis = 'haupt'; taster.abschnitt = 'Ansteuerung'; taster.drehung = 90; taster.beschriftungen = { '3': '13' };
+  eigen.kreis = 'steuer'; eigen.werte = { R: 470 };
+  teil('G1').werte = { ...teil('G1').werte, U: 24, P: 40 };
+  teil('G1').abschnitt = 'Versorgung';
+  k.entwurf.raeume = ['Technikraum', 'Arbeitsraum', 'Flur'];
+  k.entwurf.plan = {
+    marken: [{ id: 'z1', art: 'wand', von: [10, 10], nach: [300, 10] },
+      { id: 'z2', art: 'mass', von: [10, 60], nach: [300, 60], text: '3 m', automatisch: true }],
+    hintergrund: 'data:image/png;base64,iVBORw0KGgo=',
+    kalibrierung: { von: [10, 10], nach: [300, 10], meter: 3 }
+  };
+  k.entwurf.auftrag.ohneBeschriftung = ['P1'];
+  k.entwurf.auftrag.freieBauteile = ['S1'];
+  k.entwurf.auftrag.fehlersuche = { ader: 'a1', art: 'kontakt', kontakt: 'S1:3', text: 'Der Taster schliesst nicht.',
+    schritte: [{ art: 'messen', von: 'G1:L', nach: 'G1:N', hinweis: 'Spannung messen' }] };
+  k.entwurf.lernkopie = true;
+  k.entwurf.eingesetzt = ['S1'];
+  k.entwurf.diagnoseStand = { messungen: [230], vermutung: 'a1' };
+  k.letzteAdernummer = 9;
+  k.messungen = [{ art: 'messen', von: 'G1:L', nach: 'G1:N', wert: 230, zustand: 'Taster offen', zeit: '10:42' },
+    { art: 'durchgang', von: 'S1:3', nach: 'S1:4', wert: false }];
+  k.leitungswege = [{ id: 'l1', name: 'Flur', punkte: [[10, 400], [300, 400]] }];
+  k.kabel = [{ von: 'G1', nach: 'P1', punkte: [[100, 260]], typ: '3 × 1,5 mm²', name: 'Kabel Flur', adern: ['a1'], leitungsweg: 'l1' }];
+  k.adern = [
+    { id: 'a1', von: 'G1:L', nach: 'S1:3', ziel: 'S1:3', farbe: 'Blau', kennzeichen: 'L1', wegpunkte: [[150, 200], [160, 220]], abgezogen: false },
+    { id: 'a2', von: 'X1:1', nach: 'X2:1', ziel: 'X2:1', bruecke: true },
+    { id: 'a3', von: 'S1:4', nach: null, ziel: 'G1:N', abgezogen: true }
+  ];
+  k.entwurf.auftrag.muster = structuredClone(k.adern);
+  k.entwurf.auftrag.start = structuredClone(k.adern);
+  return k;
+}
+
+test('Punkt 44: ein Projekt mit jedem optionalen Feld überlebt Export → Import unverändert', () => {
+  const voll = vollesProjekt();
+  assert.equal(m.istProjekt(voll), true);
+  const zurueck = m.importieren(m.exportieren(voll), 'voll-kopie');
+  assert.ok(zurueck && m.istProjekt(zurueck));
+  assert.deepStrictEqual(pur(zurueck), pur({ ...voll, id: 'voll-kopie' }));
+});
+
+test('Punkt 44: eigenes Gerät reist mit, der Import legt es an, und ein gleiches wird nicht doppelt angelegt', () => {
+  const voll = vollesProjekt();
+  const text = m.exportieren(voll);
+  assert.deepStrictEqual(pur(JSON.parse(text).eigeneGeraete), [EIGEN_TASTER]);
+  let nr = 0;
+  const neu = () => 'neu-' + ++nr;
+  const leer = m.importierePaket(text, 'imp-1', { geraete: [], projektIds: [], neueId: neu });
+  assert.ok(leer);
+  assert.deepStrictEqual(pur(leer.neueGeraete.map((g: { id: string }) => g.id)), ['eig-taster']);
+  assert.deepStrictEqual(pur(leer.meldungen), []);
+  const gleich = m.importierePaket(text, 'imp-2', { geraete: [structuredClone(leer.neueGeraete[0])], projektIds: [], neueId: neu });
+  assert.ok(gleich);
+  assert.deepStrictEqual(pur(gleich.neueGeraete), []);
+  assert.deepStrictEqual(pur(gleich.meldungen), []);
+});
+
+test('Punkt 44: gleiche Gerätekennung mit anderem Inhalt wird NICHT überschrieben, sondern neu angelegt und im Projekt umgebogen', () => {
+  const voll = vollesProjekt();
+  const andere = { ...EIGEN_TASTER, name: 'Anderer Taster', klemmen: ['C', 'D'] };
+  const paket = m.importierePaket(m.exportieren(voll), 'imp-3', { geraete: [andere], projektIds: [], neueId: () => 'eig-neu' });
+  assert.ok(paket);
+  assert.deepStrictEqual(pur(paket.neueGeraete.map((g: { id: string; name: string }) => [g.id, g.name])), [['eig-neu', 'Dreh-Taster']]);
+  assert.equal(paket.projekt.entwurf.teile.at(-1).eigen.id, 'eig-neu');
+  assert.equal(m.istProjekt(paket.projekt), true);
+  assert.equal(paket.meldungen.length, 1);
+  assert.match(paket.meldungen[0], /Dreh-Taster/);
+  assert.equal(andere.name, 'Anderer Taster', 'das vorhandene Gerät bleibt unangetastet');
+});
+
+test('Punkt 44: gleiche Projektkennung wird als Kopie mit neuer Kennung importiert, mit Meldung', () => {
+  const voll = vollesProjekt();
+  const paket = m.importierePaket(m.exportieren(voll), 'kopie-neu', { geraete: [], projektIds: [voll.id], neueId: () => 'x-1' });
+  assert.ok(paket);
+  assert.equal(paket.projekt.id, 'kopie-neu');
+  assert.equal(paket.meldungen.length, 1);
+  assert.match(paket.meldungen[0], /Kopie/);
+  assert.equal(m.importierePaket(m.exportieren(voll), voll.id, { geraete: [], projektIds: [voll.id], neueId: () => 'x-2' }), null, 'eine belegte Kennung wird nie überschrieben');
+});
+
+test('Punkt 44: eine alte Datei ohne die späteren Felder und ohne eigenes Gerät lädt unverändert', () => {
+  const alt = rufMuster();
+  const datei = JSON.stringify({ format: 'redion-elektro-uebung', version: 1, projekt: alt });
+  const paket = m.importierePaket(datei, 'alt-datei', { geraete: [], projektIds: [], neueId: () => 'x' });
+  assert.ok(paket && m.istProjekt(paket.projekt));
+  assert.deepStrictEqual(pur(paket.projekt), pur({ ...alt, id: 'alt-datei' }));
+  assert.deepStrictEqual(pur(paket.neueGeraete), []);
+  assert.deepStrictEqual(pur(paket.meldungen), []);
+  assert.equal(JSON.parse(m.exportieren(alt)).eigeneGeraete, undefined, 'ohne eigenes Gerät bleibt das Feld weg');
+});
+
+test('Punkt 44: ein ungültiges eigenes Gerät in der Datei lehnt den Import ab, ohne Halbzustand', () => {
+  const datei = JSON.parse(m.exportieren(vollesProjekt()));
+  datei.eigeneGeraete = [{ id: 'Kaputt Id', name: '', basis: 'unbekannt' }];
+  assert.equal(m.importierePaket(JSON.stringify(datei), 'kaputt', { geraete: [], projektIds: [], neueId: () => 'x' }), null);
+});
+
+const zeilenVon = (csv: string) => csv.replace(/^﻿/, '').split('\r\n')
+  .map(z => z.split(';').map(c => c.slice(1, -1).replaceAll('""', '"')));
+/** Objekte aus der vm-Umgebung haben andere Prototypen: vor dem Vergleich einmal durch JSON. */
+const pur = (v: unknown): any => JSON.parse(JSON.stringify(v));
+
+test('Punkt 45: die drei Listen beginnen mit BOM und Kopfzeile, eine Zeile je Teil, Ader und Klemme', () => {
+  const voll = vollesProjekt();
+  const stueck = m.listeCsv(voll, 'stueckliste');
+  const klemmen = m.listeCsv(voll, 'klemmen');
+  const adern = m.listeCsv(voll, 'adern');
+  for (const csv of [stueck, klemmen, adern]) assert.equal(csv.charCodeAt(0), 0xfeff, 'BOM am Anfang');
+  assert.deepStrictEqual(zeilenVon(stueck)[0], ['Menge', 'Bezeichnung', 'Kennzeichen', 'Katalog']);
+  assert.deepStrictEqual(zeilenVon(klemmen)[0], ['Leiste', 'Klemme', 'Nummer', 'Ader(n) von', 'Ader(n) nach', 'Brücke']);
+  assert.deepStrictEqual(zeilenVon(adern)[0], ['Ader', 'Von', 'Nach', 'Farbe', 'Kennzeichen', 'Kabel', 'Querschnitt']);
+  assert.equal(zeilenVon(adern).length, voll.adern.length + 1);
+  assert.equal(zeilenVon(klemmen).length, 2 + 1, 'zwei Reihenklemmen');
+  assert.ok(zeilenVon(stueck).some(z => z[1] === 'Dreh-Taster' && z[0] === '1'), 'das eigene Gerät steht in der Stückliste');
+  const ader1 = zeilenVon(adern).find(z => z[0] === '1');
+  assert.deepStrictEqual(ader1, ['1', 'G1:L', 'S1:13', 'Blau', 'L1', 'Kabel Flur · 3 × 1,5 mm²', '1,5 mm²']);
+});
+
+test('Punkt 45: Werte, die mit = + - @ beginnen, werden mit Hochkomma geschützt; Anführungszeichen werden verdoppelt', () => {
+  const k = vollesProjekt();
+  k.entwurf.teile.at(-1).eigen.name = '=HYPERLINK("http://x")';
+  k.kabel[0].name = '+Kabel';
+  k.adern[0].farbe = 'Blau';
+  const stueck = m.listeCsv(k, 'stueckliste');
+  assert.ok(stueck.includes(`"'=HYPERLINK(""http://x"")";`), stueck);
+  assert.ok(m.listeCsv(k, 'adern').includes(`"'+Kabel · 3 × 1,5 mm²"`));
+  assert.ok(!/(^|;|\r\n)=/.test(stueck), 'keine Zelle beginnt mit einem nackten =');
+});
+
+test('Punkt 45: eine leere Zeichnung liefert nur die Kopfzeile', () => {
+  const leer = m.leer('leer-liste');
+  assert.equal(zeilenVon(m.listeCsv(leer, 'adern')).length, 1);
+  assert.equal(zeilenVon(m.listeCsv(leer, 'stueckliste')).length, 1);
+  assert.equal(zeilenVon(m.listeCsv(leer, 'klemmen')).length, 1);
+});

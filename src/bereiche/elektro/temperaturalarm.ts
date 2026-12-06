@@ -59,14 +59,22 @@ const Temperaturalarm = (() => {
     return Array.isArray(liste) ? liste.filter(werkstatt.istProjekt) : [];
   };
 
-  async function leseProjektDatei(datei: File): Promise<Projekt> {
+  async function leseProjektDatei(datei: File, vorhanden: Parameters<typeof werkstatt.importierePaket>[2]) {
     if (datei.size > projektDateiLimit) throw new Error('Die Projektdatei ist grösser als 16 MB.');
-    const projekt = werkstatt.importieren(await datei.text(), Ids.long());
-    if (!projekt) throw new Error('Die Datei enthält kein gültiges RED-ION-Elektroprojekt der Version 1.');
-    return projekt;
+    const paket = werkstatt.importierePaket(await datei.text(), Ids.long(), vorhanden);
+    if (!paket) throw new Error('Die Datei enthält kein gültiges RED-ION-Elektroprojekt der Version 1.');
+    return paket;
+  }
+  // Was der Import von den vorhandenen Projekten und eigenen Geräten wissen muss (Etappe 8, Punkt 44).
+  const vorhandenesZumImport = () => {
+    const roh: unknown = Store.getMeta(speicherGeraete, []);
+    return { geraete: Array.isArray(roh) ? roh.filter(werkstatt.istEigenesGeraet) : [], projektIds: laden().map(p => p.id), neueId: () => Ids.long() };
+  };
+  async function geraeteSichern(neue: NonNullable<ReturnType<typeof werkstatt.importierePaket>>['neueGeraete']) {
+    if (neue.length) await Store.metaListeAendern(speicherGeraete, (liste: unknown[]) => liste.filter(werkstatt.istEigenesGeraet).concat(neue));
   }
 
-  function zeichnen(wrap: HTMLElement, ziel?: Aufgabe, eingang?: Projekt) {
+  function zeichnen(wrap: HTMLElement, ziel?: Aufgabe, eingang?: Projekt, eingangsMeldung?: string) {
     let projekte = laden();
     const letztesProjekt = (code: Aufgabe) => projekte.filter(p => werkstatt.aufgabeVon(p) === code).at(-1);
     const zuletzt = ziel ?? Store.getMeta(speicher + ':aufgabe', 'alarm');
@@ -358,6 +366,7 @@ const Temperaturalarm = (() => {
                 ${aktion('geraet-erstellen', 'Eigenes Gerät anlegen')}
                 ${aktion('import', 'Projekt importieren')}${aktion('export', 'Projekt exportieren')}
                 ${aktion('aderetiketten-export', 'Aderetiketten als CSV speichern')}
+                ${aktion('listen-export', 'Listen exportieren …')}
                 ${aktion('plan-drucken', 'Plan als PDF speichern')}
                 ${aktion('lehrmittel', 'Lehrmittel-Abgleich')}
                 ${aktion('start-werkstatt', 'Werkstatt beim Start öffnen')}
@@ -1233,6 +1242,27 @@ const Temperaturalarm = (() => {
         ];
         const blob = new Blob(['\uFEFF' + zeilen.map(z => z.map(csv).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
         void dateien.speichern(blob, dateiname).catch(() => lauftext('Die Materialliste konnte nicht gespeichert werden.'));
+      });
+    }
+
+    // Etappe 8, Punkt 45: Stückliste, Klemmenliste und Aderliste, je Liste eine CSV-Datei.
+    function listenDialog() {
+      const haken = (name: string, text: string) => `<label class="ta-check"><input type="checkbox" name="${name}" checked> ${text}</label>`;
+      const basis = titel(projekt).replace(/[^a-z0-9äöüéà -]/gi, '-').trim() || 'elektro-uebung';
+      dialog('Listen exportieren', `<fieldset><legend>Welche Listen</legend>
+        ${haken('stueckliste', 'Stückliste')}${haken('klemmen', 'Klemmenliste')}${haken('adern', 'Aderliste')}
+        </fieldset>
+        <p>Jede Liste wird als eigene CSV-Datei gespeichert: Semikolon als Trennzeichen, UTF-8 mit BOM.</p>`,
+      'CSV speichern', daten => {
+        const gewaehlt = (['stueckliste', 'klemmen', 'adern'] as const).filter(art => daten.get(art) === 'on');
+        if (!gewaehlt.length) return 'Wähle mindestens eine Liste.';
+        void (async () => {
+          for (const art of gewaehlt) {
+            const blob = new Blob([werkstatt.listeCsv(projekt, art)], { type: 'text/csv;charset=utf-8' });
+            await dateien.speichern(blob, basis + '-' + werkstatt.listenNamen[art] + '.csv');
+          }
+        })().catch(() => lauftext('Die Listen konnten nicht gespeichert werden.'));
+        return undefined;
       });
     }
 
@@ -4616,6 +4646,7 @@ const Temperaturalarm = (() => {
           void dateien.speichern(csv, 'Aderetiketten.csv').catch(() => lauftext('Die Aderetiketten konnten nicht gespeichert werden.'));
           return;
         }
+        case 'listen-export': listenDialog(); return;
         case 'import': importFeld.click(); return;
         case 'muster-speichern':
         case 'start-speichern': {
@@ -5484,9 +5515,11 @@ const Temperaturalarm = (() => {
       importFeld.value = '';
       if (!datei) return;
       try {
-        const importiert = await leseProjektDatei(datei);
+        const paket = await leseProjektDatei(datei, vorhandenesZumImport());
+        // Erst die eigenen Geräte sichern, dann das Projekt: scheitert das Sichern, bleibt das Projekt unangetastet.
+        await geraeteSichern(paket.neueGeraete);
         if (!wurzel.isConnected) return;
-        eigeneKopie(importiert, 'Projekt als neue Kopie importiert.');
+        eigeneKopie(paket.projekt, paket.meldungen.join(' ') || 'Projekt als neue Kopie importiert.');
         aktualisieren();
       } catch (e) {
         if (wurzel.isConnected) lauftext(e instanceof Error ? e.message : 'Die Projektdatei konnte nicht gelesen werden.');
@@ -5534,23 +5567,24 @@ const Temperaturalarm = (() => {
     if (eingang) {
       speichern();
       Store.setMeta(speicher + ':aufgabe', aufgabe);
-      hinweis = 'Projekt als neue Kopie importiert.';
+      hinweis = eingangsMeldung || 'Projekt als neue Kopie importiert.';
     }
     zuletztMerken(projekt);
     aktualisieren(false);
   }
 
-  function oeffne(aufgabe?: Aufgabe, importiert?: Projekt) {
+  function oeffne(aufgabe?: Aufgabe, importiert?: Projekt, importMeldung?: string) {
     Seitenleiste.reiter('elektro');
     App.zeigeSonder('Elektro-Werkstatt', (wrap: HTMLElement) => {
       const eingang = importiert;
       importiert = undefined;
-      zeichnen(wrap, aufgabe, eingang);
+      zeichnen(wrap, aufgabe, eingang, importMeldung);
     });
   }
   async function importDatei(datei: File): Promise<void> {
-    const projekt = await leseProjektDatei(datei);
-    oeffne(werkstatt.aufgabeVon(projekt), projekt);
+    const paket = await leseProjektDatei(datei, vorhandenesZumImport());
+    await geraeteSichern(paket.neueGeraete);
+    oeffne(werkstatt.aufgabeVon(paket.projekt), paket.projekt, paket.meldungen.join(' ') || undefined);
   }
   function schaltplanUebernehmen(plan: WerkstattQuellplan, geometrie: WerkstattQuellplanGeometrie) {
     oeffne('eigen', werkstatt.ausSchaltplan(Ids.long(), plan, geometrie));
