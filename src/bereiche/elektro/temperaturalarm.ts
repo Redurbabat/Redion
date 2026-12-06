@@ -154,6 +154,15 @@ const Temperaturalarm = (() => {
     let messprotokollOffen = false;
     let platzieren = false;
     let weg: { von: Geraet | null; punkte: Punkt[] } | null = null;
+    // Etappe 6, Punkt 20: ein Leitungsweg wird gerade gezeichnet (Punkte) und eine Strecke ist gewählt.
+    let zeichenWeg: Punkt[] | null = null;
+    let streckeWahl: { weg: string; index: number } | null = null;
+    // Etappe 6, Punkt 25: der gewählte Fehlerfall. Nur Sitzungszustand, nicht gespeichert.
+    type FehlerFall = ReturnType<ReturnType<typeof werkstatt.fuerProjekt>['fehlerZiele']>[number];
+    let fehlerfall: FehlerFall | null = null;
+    let fehlerAdern = new Set<string>();
+    let fehlerTeile = new Set<string>();
+    let rastet = false;
     // Verlauf: jeder Eintrag hält den Stand davor und eine kurze Beschreibung (nur im Speicher).
     type Verlaufsschritt = { stand: Projekt; text: string };
     let rueck: Verlaufsschritt[] = [];
@@ -957,9 +966,11 @@ const Temperaturalarm = (() => {
         massstabDialog(von, punkt);
         return;
       }
-      const nach: Punkt = art === 'mass' || art === 'messstrecke' ? punkt : Math.abs(von[0] - punkt[0]) >= Math.abs(von[1] - punkt[1])
+      const nach: Punkt = art === 'mass' || art === 'messstrecke' || art === 'raum' ? punkt : Math.abs(von[0] - punkt[0]) >= Math.abs(von[1] - punkt[1])
         ? [punkt[0], von[1]] : [von[0], punkt[1]];
       if (von[0] === nach[0] && von[1] === nach[1]) return;
+      // Ein Raum braucht Breite und Tiefe; eine Linie wäre keine Fläche.
+      if (art === 'raum' && (von[0] === punkt[0] || von[1] === punkt[1])) return;
       const plan = e.plan ?? { marken: [] };
       const id = 'z' + (Math.max(0, ...plan.marken.map(m => Number(m.id.slice(1)))) + 1);
       const speichern = (typ: PlanMarke['art'], text?: string) => schreiben({ ...e, plan: { ...plan,
@@ -979,6 +990,16 @@ const Temperaturalarm = (() => {
           });
         return;
       }
+      if (art === 'raum') {
+        dialog('Raum benennen', '<label>Name des Raums <input name="raum" maxlength="40" required placeholder="z. B. Büro"></label>',
+          'Raum übernehmen', daten => {
+            const text = String(daten.get('raum') ?? '').trim();
+            if (!text) return 'Gib dem Raum einen Namen.';
+            speichern('raum', text);
+            return undefined;
+          });
+        return;
+      }
       speichern(art);
     }
 
@@ -988,6 +1009,14 @@ const Temperaturalarm = (() => {
         const [x, y] = m.von;
         const [u, v] = m.nach;
         const d = `M${x} ${y}L${u} ${v}`;
+        if (m.art === 'raum') {
+          // Ein Raum ist ein Rechteck mit Namen; die Fläche steht nur da, wenn der Grundriss kalibriert ist.
+          const [links, oben] = [Math.min(x, u), Math.min(y, v)];
+          const flaeche = werkstatt.raumFlaeche(projekt, m);
+          return `<rect class="ta-raumfeld" x="${links}" y="${oben}" width="${Math.abs(u - x)}" height="${Math.abs(v - y)}"/>
+            <text class="ta-raumname" x="${links + 8}" y="${oben + 18}">${esc(m.text ?? '')}</text>
+            ${flaeche === null ? '' : `<text class="ta-raumflaeche" x="${links + 8}" y="${oben + 34}">${laengenFormat.format(flaeche)} m²</text>`}`;
+        }
         if (m.art === 'tuer') {
           const dx = u - x, dy = v - y, r = Math.hypot(dx, dy);
           return `<path class="ta-tueroeffnung" d="${d}"/><path class="ta-tuer" d="M${x} ${y}L${x-dy} ${y+dx} A${r} ${r} 0 0 0 ${u} ${v}"/>`;
@@ -1001,6 +1030,93 @@ const Temperaturalarm = (() => {
         const klasse = { wand: 'ta-wand', schiene: 'ta-tragschiene', kanal: 'ta-kabelkanal' }[m.art];
         return `<path class="${klasse}" d="${d}"/>`;
       }).join('');
+    }
+
+    // Wände zum Einrasten (Etappe 6, Punkt 19): Wandstriche, Raumkanten, Rahmen; ohne eigene Wände die Standardwände.
+    function wandSegmente(): [Punkt, Punkt][] {
+      const plan = projekt.entwurf?.plan;
+      const marken = plan?.marken ?? [];
+      const rahmen: [Punkt, Punkt][] = [[[35, 30], [785, 30]], [[785, 30], [785, 442]], [[785, 442], [35, 442]], [[35, 442], [35, 30]]];
+      const raumkanten = marken.filter(m => m.art === 'raum').flatMap((m): [Punkt, Punkt][] => {
+        const [x1, y1] = m.von, [x2, y2] = m.nach;
+        return [[[x1, y1], [x2, y1]], [[x2, y1], [x2, y2]], [[x2, y2], [x1, y2]], [[x1, y2], [x1, y1]]];
+      });
+      const striche = marken.filter(m => m.art === 'wand').map((m): [Punkt, Punkt] => [m.von, m.nach]);
+      const standard: [Punkt, Punkt][] = !striche.length && !plan?.hintergrund
+        ? modell.raeume.slice(1).flatMap((_raum, i): [Punkt, Punkt][] => {
+          const x = 35 + (i + 1) * 750 / modell.raeume.length;
+          return [[[x, 31], [x, 167]], [[x, 252], [x, 442]]];
+        }) : [];
+      return [...rahmen, ...raumkanten, ...striche, ...standard];
+    }
+
+    // Leitungswege (Etappe 6, Punkt 20): Punkte über Dosen und Verteiler, Doppelklick oder Enter beendet.
+    function leitungspunktSetzen(punkt: Punkt) {
+      if (!zeichenWeg) return;
+      const letzter = zeichenWeg.at(-1);
+      if (letzter && Math.hypot(letzter[0] - punkt[0], letzter[1] - punkt[1]) < 3) return;
+      zeichenWeg = [...zeichenWeg, punkt];
+    }
+    function leitungswegFertig() {
+      if (!zeichenWeg) return;
+      const punkte = zeichenWeg;
+      zeichenWeg = null;
+      if (punkte.length < 2) { hinweis = 'Ein Leitungsweg braucht mindestens zwei Punkte. Gezeichnet wurde nichts.'; return; }
+      const vorhanden = projekt.leitungswege ?? [];
+      const id = 'l' + (Math.max(0, ...vorhanden.map(w => Number(w.id.slice(1)))) + 1);
+      setzen({ ...projekt, leitungswege: [...vorhanden, { id, punkte }] }, 'Leitungsweg gezeichnet');
+      hinweis = 'Leitungsweg ' + id + ' gezeichnet. Klicke eine Strecke an, um die Kabel darauf zu sehen.';
+    }
+
+    // Fehlerfall (Etappe 6, Punkt 25): Auswahl im Dialog, Wirkung über die bestehende Schutzmechanik.
+    function fehlerfallDialog() {
+      const ziele = modell.fehlerZiele(projekt, ergebnis);
+      if (!ziele.length) {
+        hinweis = 'Im Plan hat kein Verbraucher ein passendes Schutzgerät davor.';
+        return;
+      }
+      dialog('Fehlerfall wählen', `<label>Fehlerfall <select name="fehler">${ziele.map((z, i) =>
+        `<option value="${i}">${esc(z.name)}</option>`).join('')}</select></label>
+        <p><small>Der Fehler wirkt nur in der Simulation. Die Verdrahtung bleibt unverändert.</small></p>`,
+        'Fehler setzen', daten => {
+          const fall = ziele[Number(daten.get('fehler'))];
+          if (!fall) return 'Wähle einen Fehlerfall.';
+          fehlerSetzen(fall);
+          return undefined;
+        });
+    }
+    function fehlerSetzen(fall: FehlerFall) {
+      fehlerfall = fall;
+      fehlerAdern = modell.fehlerStromkreis(projekt, ergebnis, fall);
+      // Kurzschluss und Körperschluss lösen sofort aus; die Überlast erwärmt den Motorschutz erst (Verzögerung).
+      if (fall.art !== 'ueberlast') schutz = { ...schutz, [fall.schutz]: { art: fall.art === 'koerper' ? 'Fehlerstrom' : 'Überstrom' } };
+      hinweis = fall.name + ' gesetzt.' + (fall.art === 'ueberlast' ? ' Der Motorschutz löst nach seiner Verzögerung aus, solange der Motor läuft.' : '');
+      neuRechnen();
+      aktualisieren();
+    }
+    function fehlerfallText(): string {
+      return fehlerfall ? 'Fehlerfall: ' + fehlerfall.name + '.' : '';
+    }
+
+    // Der Inspektor zeigt eine gewählte Strecke: die Kabel darauf mit Bezeichnung, Aderzahl und Farben als Text.
+    function streckenInspektor(w: NonNullable<Projekt['leitungswege']>[number]): string {
+      const index = streckeWahl?.index ?? 0;
+      const name = w.name?.trim() || w.id;
+      const auf = projekt.kabel.map((k, i) => ({ k, i, bezeichnung: kabelName(k, i) })).filter(({ k }) => k.leitungsweg === w.id);
+      const frei = projekt.kabel.map((k, i) => ({ k, i, bezeichnung: kabelName(k, i) })).filter(({ k }) => k.leitungsweg !== w.id);
+      const liste = auf.map(({ k, i, bezeichnung }) => {
+        const adern = kabelAdern(k);
+        const farben = adern.map(a => a.farbe ?? 'ohne Farbe').join(', ');
+        return `<li><b>${esc(bezeichnung)}</b> · ${esc(k.von)} → ${esc(k.nach)} · ${adern.length} ${adern.length === 1 ? 'Ader' : 'Adern'}${adern.length ? ' · Farben: ' + esc(farben) : ''}
+          ${bearbeitbar() ? aktion('kabel-weg', 'Von diesem Weg nehmen', i + ':' + w.id) : ''}</li>`;
+      }).join('');
+      return `<h2>Leitungsweg ${esc(name)}</h2>
+        <p>Strecke ${index + 1} von ${w.punkte.length - 1}.</p>
+        ${liste ? `<ul class="ta-kabelliste" aria-label="Kabel auf dem Leitungsweg">${liste}</ul>` : '<p>Auf diesem Leitungsweg liegt noch kein Kabel.</p>'}
+        ${bearbeitbar() && frei.length ? `<h3>Kabel auf diesen Weg legen</h3><div class="ta-bauteile">${frei.map(({ i, bezeichnung }) =>
+          aktion('kabel-weg', esc(bezeichnung) + ' auf diesen Weg legen', i + ':' + w.id)).join('')}</div>` : ''}
+        <div class="ta-bauteile">${bearbeitbar() ? aktion('weg-loeschen', 'Leitungsweg entfernen', w.id) : ''}
+        ${aktion('weg-schliessen', 'Auswahl aufheben')}</div>`;
     }
 
     const meter = (wert: number | null) => wert === null ? 'Massstab fehlt' : laengenFormat.format(wert) + ' m';
@@ -1264,7 +1380,7 @@ const Temperaturalarm = (() => {
     function planWerkzeuge(): string {
       if (!bearbeitbar()) return '';
       const gruppe = ansicht === 'geraete' ? [['schiene', 'Hutschiene'], ['kanal', 'Kabelkanal']]
-        : ansicht === 'grundriss' ? [['wand', 'Wand'], ['tuer', 'Tür'], ['mass', 'Masslinie']] : [];
+        : ansicht === 'grundriss' ? [['wand', 'Wand'], ['tuer', 'Tür'], ['mass', 'Masslinie'], ['raum', 'Raum']] : [];
       const marken = projekt.entwurf?.plan?.marken ?? [];
       const loeschbar = gruppe.some(([art]) => marken.some(m => m.art === art));
       return gruppe.map(([art, text]) => aktion('plan-zeichnen', text!, art, `aria-pressed="${zeichenwerkzeug === art}"`)).join('')
@@ -1303,7 +1419,12 @@ const Temperaturalarm = (() => {
     function lageProjekt(basis: Projekt, id: string, teil: boolean, punkt: Punkt): Projekt {
       const e = basis.entwurf;
       if (!e) return basis;
-      if (ansicht === 'grundriss') return { ...basis, orte: { ...basis.orte, [id]: punkt } };
+      if (ansicht === 'grundriss') {
+        // Ein Gerät rastet an der nächsten Wand ein (Abstand höchstens 12 Einheiten).
+        const rast = teil ? null : werkstatt.anWandRasten(punkt, wandSegmente());
+        rastet = rast !== null;
+        return { ...basis, orte: { ...basis.orte, [id]: rast ?? punkt } };
+      }
       if (ansicht === 'geraete') return { ...basis, entwurf: { ...e, front: { ...e.front, [id]: punkt } } };
       return teil ? { ...basis, entwurf: { ...e, teile: e.teile.map(t => t.id === id ? { ...t, punkt } : t) } } : basis;
     }
@@ -1521,9 +1642,12 @@ const Temperaturalarm = (() => {
       bild.dataset.eingepasst = String(eingepasst.has(ansicht));
       // Im Modus Bedienen und Messen zählt nur ein Verbraucher (Motor, Lampe, Hupe, Schützspule) als Auswahl.
       const nurVerbraucher = planBedienen || modus === 'messen';
-      fokusAdern = (modus === 'verdrahten' || modus === 'messen') && auswahl && !markiert && !ersterPin
+      fokusAdern = fehlerfall ? fehlerAdern : (modus === 'verdrahten' || modus === 'messen') && auswahl && !markiert && !ersterPin
         && !werkstatt.fehlerAktiv(projekt) && (!nurVerbraucher || verbraucherBmk(auswahl))
         ? modell.stromweg(projekt, ergebnis, auswahl, stroeme, planBedienen ? teilAuswahl : null) : new Set<string>();
+      // Die Teile, deren Klemmen an der markierten Fehlerstrecke liegen, bleiben sichtbar (Punkt 25).
+      fehlerTeile = new Set(fehlerfall ? modell.teile.filter(t => t.klemmen.some(nr => projekt.adern.some(a =>
+        fehlerAdern.has(a.id) && (a.von === t.id + ':' + nr || a.nach === t.id + ':' + nr)))).map(t => t.id) : []);
       bild.innerHTML = istGrafik() ? stromBild() : ansicht === 'verdrahtung' ? verdrahtungBild() : grundrissBild();
       const zeile = markiert && bild.querySelector<HTMLElement>(`tr[data-ader="${markiert}"]`);
       if (zeile) {
@@ -1590,7 +1714,7 @@ const Temperaturalarm = (() => {
 
     function ziehStarten(event: PointerEvent) {
       if (planBedienen || gruppenmodus || panoramamodus || !bearbeitbar() || (ansicht !== 'stromlauf' && ansicht !== 'geraete' && ansicht !== 'grundriss')
-        || (event.button !== 0) || !(event.target instanceof Element) || knotenEin || knickEinfuegen || zeichenwerkzeug || platzieren) return;
+        || (event.button !== 0) || !(event.target instanceof Element) || knotenEin || knickEinfuegen || zeichenwerkzeug || platzieren || zeichenWeg) return;
       if (event.target.closest('.ta-frontbedienung, .ta-zeitknopf')) return;
       const bild = event.target.closest('.ta-plan[data-drag="true"]');
       if (!bild || !event.isPrimary) return;
@@ -1664,6 +1788,8 @@ const Temperaturalarm = (() => {
       const z = zieh;
       if (!z || z.pointer !== event.pointerId) return;
       zieh = null;
+      const gerastet = rastet;
+      rastet = false;
       if (!z.bewegt) return;
       const neu = projekt;
       projekt = z.basis;
@@ -1671,6 +1797,7 @@ const Temperaturalarm = (() => {
       ausrichtung = {};
       if (event.type !== 'pointercancel') {
         setzen(neu, z.teil ? 'Bauteil verschoben' : z.knick !== null ? 'Knickpunkt verschoben' : 'Ader verschoben');
+        if (z.knick === null && !z.teil && gerastet) hinweis = z.id + ' an Wand eingerastet.';
         if (z.knick === null) {
           if (z.teil) gruppeZeigen(z.id);
           else geraetKlick(z.id);
@@ -2135,6 +2262,12 @@ const Temperaturalarm = (() => {
         if (auswahl && !modell.istGeraet(auswahl)) auswahl = teilAuswahl = null;
         if (teilAuswahl && !modell.teile.some(t => t.id === teilAuswahl)) teilAuswahl = null;
       }
+      // Ein Fehlerfall gilt nur, solange sein Schutzgerät im Plan liegt; sonst wird er zurückgenommen.
+      if (fehlerfall) {
+        const liegt = modell.teile.some(t => t.id === fehlerfall!.schutz);
+        fehlerfall = liegt ? fehlerfall : null;
+        fehlerAdern = fehlerfall ? modell.fehlerStromkreis(projekt, ergebnis, fehlerfall) : new Set<string>();
+      }
       speichern();
     }
 
@@ -2192,8 +2325,14 @@ const Temperaturalarm = (() => {
       const lasten = modell.signale.filter(s => s.art !== 'relais');
       const lastenVorher = new Map(lasten.map(s => [s.id, istAn(s.id)]));
       const letzterStand = ergebnis.ok && ergebnis.konvergiert !== false ? ergebnis.spulen : {};
-      const stand = modell.takt(projekt, temperatur, stellungen, letzterStand, uhren, delta, versorgt, schutz);
+      const vorherAusgeloest = !!fehlerfall && !!schutz[fehlerfall.schutz];
+      const stand = modell.takt(projekt, temperatur, stellungen, letzterStand, uhren, delta, versorgt, schutz,
+        fehlerfall?.art === 'ueberlast' ? [fehlerfall.schutz] : []);
       schutz = stand.schutz;
+      if (fehlerfall && !vorherAusgeloest && schutz[fehlerfall.schutz]) {
+        const bmk = modell.teile.find(t => t.id === fehlerfall!.schutz)?.bmk ?? fehlerfall.schutz;
+        hinweis = bmk + ' hat ausgelöst: ' + fehlerfall.name + '.';
+      }
       uhren = stand.uhren;
       ergebnis = stand.ergebnis;
       stroeme = modell.aderstroeme(projekt, ergebnis);
@@ -2399,6 +2538,11 @@ const Temperaturalarm = (() => {
     }
 
     function geraetKlick(id: Geraet) {
+      if (zeichenWeg && (ansicht === 'installation' || ansicht === 'grundriss')) {
+        const punkt = projekt.orte[id];
+        if (punkt) leitungspunktSetzen(punkt);
+        return;
+      }
       if (ansicht === 'installation' && weg) {
         if (!weg.von) { weg = { von: id, punkte: [] }; }
         else if (weg.von !== id) {
@@ -2408,6 +2552,7 @@ const Temperaturalarm = (() => {
         }
       }
       auswahl = id;
+      streckeWahl = null;
       teilAuswahl = null;
       markiert = offen = null;
     }
@@ -2796,13 +2941,13 @@ const Temperaturalarm = (() => {
       const beschriftung = projekt.entwurf && definition
         ? 'kontakt' in definition ? definition.name : geratename !== definition.name ? geratename : '' : '';
       const breitesSymbol = ['motorbrett', 'drehstromquelle', 'fi'].includes(t.katalog ?? '');
-      const abgeblendet = fokusAdern.size > 0 && !teilAufPfad(t);
-      return `<g class="ta-symbol${auswahl === t.bmk ? ' markiert' : ''}${teilAuswahl === t.id ? ' ta-teilfokus' : ''}${gruppe.has(t.bmk) ? ' ta-gruppiert' : ''}${aktiv ? ' aktiv' : ''}${abgeblendet ? ' abgeblendet' : ''}"
+      const abgeblendet = fokusAdern.size > 0 && !teilAufPfad(t) && !fehlerTeile.has(t.id);
+      return `<g class="ta-symbol${auswahl === t.bmk ? ' markiert' : ''}${teilAuswahl === t.id ? ' ta-teilfokus' : ''}${gruppe.has(t.bmk) ? ' ta-gruppiert' : ''}${aktiv ? ' aktiv' : ''}${abgeblendet ? ' abgeblendet' : ''}${schutz[t.id] ? ' ta-ausgeloest' : ''}"
         data-teil="${t.id}" transform="translate(${x} ${y}) rotate(${t.drehung ?? 0})"
         ${planBedienen && bedienung ? attrs('bedienen', t.id, bedienung.name + ' bedienen', !!stellungen[t.id]) : bearbeitbar() ? attrs('teil', t.id, t.bmk + ' · ' + modell.geraete[t.bmk] + ' auswählen', gruppenmodus ? gruppe.has(t.bmk) : teilAuswahl === t.id)
           : bedienung ? attrs('bedienen', t.id, bedienung.name + ' bedienen') : attrs('geraet', t.bmk, t.bmk + ' · ' + modell.geraete[t.bmk], auswahl === t.bmk)}>
         <rect class="ta-symboltreffer" x="${breitesSymbol ? -74 : -27}" y="${breitesSymbol ? -36 : -21}" width="${breitesSymbol ? 148 : 59}" height="${breitesSymbol ? 72 : 42}" rx="7"/>
-        <title>${esc(t.bmk + ' · ' + geratename)}</title>
+        <title>${esc(t.bmk + ' · ' + geratename)}${schutz[t.id] ? ' · ausgelöst' : ''}</title>
         ${bild}<g transform="rotate(${-(t.drehung ?? 0)})">
           <text class="ta-geraet-id" x="${breitesSymbol ? -77 : t.zeichen === 'temperaturfuehler' ? -54 : t.zeichen.startsWith('taster') ? -36 : -26}" y="4" text-anchor="end">${t.bmk}</text>
           ${beschriftung ? `<text x="-26" y="17" text-anchor="end" class="ta-symbolname">${esc(beschriftung.slice(0, 25))}</text>` : ''}
@@ -2988,6 +3133,20 @@ const Temperaturalarm = (() => {
         <text class="ta-masszahl" x="${(kal.von[0] + kal.nach[0]) / 2}" y="${(kal.von[1] + kal.nach[1]) / 2 - 7}">${meter(kal.meter)} als Referenz</text>` : '';
       const vorschau = installation && weg?.von
         ? `<path class="ta-kabel ta-kabel-offen" d="${kabelPfad([projekt.orte[weg.von]!, ...weg.punkte])}"/>` : '';
+      // Strecken der Leitungswege: beim Zeichnen nicht anklickbar, sonst mit Trefferfläche und Bezeichnung.
+      const strecken = installation || ansicht === 'grundriss' ? (projekt.leitungswege ?? []).map(w => {
+        const name = w.name?.trim() || w.id;
+        const teile = w.punkte.slice(1).map((punkt, i) => {
+          const d = `M${w.punkte[i]![0]} ${w.punkte[i]![1]} L${punkt[0]} ${punkt[1]}`;
+          const gewaehlt = streckeWahl?.weg === w.id && streckeWahl.index === i;
+          const sichtbar = `<path class="ta-strecke${gewaehlt ? ' markiert' : ''}${streckeWahl && !gewaehlt ? ' abgeblendet' : ''}" d="${d}" aria-hidden="true"/>`;
+          return zeichenWeg ? sichtbar
+            : `<path class="ta-streckentreffer" d="${d}" ${attrs('strecke-waehlen', w.id + ':' + i, 'Strecke ' + (i + 1) + ' von Leitungsweg ' + name + ' auswählen', gewaehlt)}/>${sichtbar}`;
+        }).join('');
+        return teile + `<text class="ta-streckenname" x="${w.punkte[0]![0] + 6}" y="${w.punkte[0]![1] - 8}">${esc(name)}</text>`;
+      }).join('') : '';
+      const vorschauWeg = installation || ansicht === 'grundriss' ? (zeichenWeg?.length ?? 0) >= 2
+        ? `<path class="ta-strecke ta-kabel-offen" d="${kabelPfad(zeichenWeg!)}" aria-hidden="true"/>` : '' : '';
       return `<svg class="ta-plan ta-grundriss" viewBox="0 0 820 475" role="group" data-drag="${bearbeitbar() && !installation}" aria-label="${ansichten[ansicht].label}">
         <rect class="ta-raum" x="35" y="30" width="750" height="412"/>
         ${projekt.entwurf?.plan?.hintergrund ? `<image class="ta-planhintergrund" x="35" y="30" width="750" height="412" href="${projekt.entwurf.plan.hintergrund}"/>` : ''}
@@ -2996,7 +3155,7 @@ const Temperaturalarm = (() => {
           return `${i && !projekt.entwurf?.plan?.marken.some(m => m.art === 'wand') && !projekt.entwurf?.plan?.hintergrund ? `<path class="ta-wand" d="M${x} 31V167 M${x} 252V442"/><path class="ta-tuer" d="M${x} 252h83 a83 83 0 0 0 -83 -83"/>` : ''}
             <text class="ta-raumtitel" x="${x + 24}" y="60">${esc(raum)}</text>`;
         }).join('')}
-        ${planMarken(false)}${referenz}${kabel}${vorschau}
+        ${planMarken(false)}${referenz}${kabel}${strecken}${vorschauWeg}${vorschau}
         ${geraete().map(id => {
           const [x, y] = projekt.orte[id]!;
           const aktiv = geraetAktiv(id);
@@ -3151,10 +3310,14 @@ const Temperaturalarm = (() => {
           `role="radio" aria-checked="${tatigkeit === w.id}" tabindex="${tabZiel === w.id ? 0 : -1}"${w.gesperrt ? ' disabled' : ''}`)).join('')}
       </div>` : '';
       if (ansicht === 'grundriss') {
-        direkt = verschieben;
+        direkt = verschieben + (bearbeitbar()
+          ? aktion('leitungsweg', zeichenWeg ? 'Leitungsweg abbrechen' : 'Leitungsweg zeichnen', '', `aria-pressed="${!!zeichenWeg}"`)
+            + (zeichenWeg ? aktion('leitungsweg-fertig', 'Leitungsweg fertig') : '') : '');
         fach = `${bearbeitbar() ? aktion('raeume', 'Räume beschriften') : ''}${plan}`;
       } else if (ansicht === 'installation') {
-        direkt = aktion('kabel', weg ? 'Kabelweg abbrechen' : 'Kabelweg zeichnen', '', `aria-pressed="${!!weg}"`);
+        direkt = aktion('kabel', weg ? 'Kabelweg abbrechen' : 'Kabelweg zeichnen', '', `aria-pressed="${!!weg}"`)
+          + aktion('leitungsweg', zeichenWeg ? 'Leitungsweg abbrechen' : 'Leitungsweg zeichnen', '', `aria-pressed="${!!zeichenWeg}"`)
+          + (zeichenWeg ? aktion('leitungsweg-fertig', 'Leitungsweg fertig') : '');
         fach = aktion('material', 'Materialliste öffnen');
       } else {
         const edit = bearbeitbar() && istGrafik() ? verschieben : '';
@@ -3178,7 +3341,7 @@ const Temperaturalarm = (() => {
           const palette = ansicht === 'stromlauf' && bearbeitbar() ? aktion('palette', 'Bauteilpalette', '', `aria-pressed="${paletteOffen}" title="Bauteilpalette (Alt+1)"`) : '';
           direkt = tatigkeit === 'zeichnen' ? `${neu}${verdrahten}${farbwahl}${klemme}${knoten}${knick}${edit}${palette}${messen}`
             : tatigkeit === 'messen' ? `${messen}${durchgang}${klemme}`
-            : '<span class="ta-taetigkeit-hinweis">Schalter und Taster im Plan anklicken.</span>';
+            : '<span class="ta-taetigkeit-hinweis">Schalter und Taster im Plan anklicken.</span>' + (bedienbar ? aktion('fehlerfall', 'Fehlerfall', '', 'aria-haspopup="dialog"') : '');
           // Was nicht in der Reihe steht, bleibt im Menü — jeder Name genau einmal im DOM.
           fach = `${tatigkeit === 'zeichnen' ? '' : `${verdrahten}${edit}${knoten}${knick}${palette}`}${tatigkeit === 'messen' ? '' : durchgang}${plan}`;
         }
@@ -3384,6 +3547,8 @@ const Temperaturalarm = (() => {
     }
 
     function inspektor() {
+      const gewaehlterWeg = streckeWahl ? projekt.leitungswege?.find(w => w.id === streckeWahl!.weg) : undefined;
+      if (gewaehlterWeg) return streckenInspektor(gewaehlterWeg);
       const a = gespeicherteAder();
       const t = teilGewahlt();
       const spule = t && modell.teile.find(k => k.bmk === t.bmk && k.zeichen.startsWith('spule'));
@@ -3601,12 +3766,13 @@ const Temperaturalarm = (() => {
       const schutzStatus = modell.schutzteile.map(t => {
         const aus = schutz[t.id];
         const name = esc(t.id + ' · ' + (modell.geraete[t.bmk] ?? t.bmk));
-        return aus ? `<span class="ta-schutz-aus"><b>${name}</b> ausgelöst · ${aus.art} ${wert(aus.ampere, 'A')}
+        return aus ? `<span class="ta-schutz-aus"><b>${name}</b> ausgelöst · ${aus.art}${aus.ampere === undefined ? '' : ' ' + wert(aus.ampere, 'A')}
           ${aktion('schutz-reset', t.katalog === 'sicherung' ? t.id + ' ersetzen' : t.id + ' zurücksetzen', t.id)}</span>`
           : `<span><b>${name}</b> bereit</span>`;
       }).join('');
+      const fehlerZeile = fehlerfall ? `<span class="ta-fehlerfall"><b>${esc(fehlerfallText())}</b> ${aktion('fehler-beheben', 'Fehler beheben')}</span>` : '';
       const signaleElement = ui('.ta-signale');
-      if (signaleElement.innerHTML !== status + schutzStatus) signaleElement.innerHTML = status + schutzStatus;
+      if (signaleElement.innerHTML !== status + schutzStatus + fehlerZeile) signaleElement.innerHTML = status + schutzStatus + fehlerZeile;
       ui('[data-aktion="schaltfolge"]').setAttribute('aria-pressed', String(folgeSichtbar));
       const folge = ui('.ta-schaltfolge');
       folge.hidden = !folgeSichtbar;
@@ -3868,7 +4034,7 @@ const Temperaturalarm = (() => {
         case 'position': positionDialog(); return;
         case 'raeume': raeumeDialog(); return;
         case 'plan-zeichnen':
-          if (id === 'wand' || id === 'tuer' || id === 'mass' || id === 'schiene' || id === 'kanal' || id === 'kalibrierung' || id === 'messstrecke') waehleWerkzeug(id);
+          if (id === 'wand' || id === 'tuer' || id === 'mass' || id === 'raum' || id === 'schiene' || id === 'kanal' || id === 'kalibrierung' || id === 'messstrecke') waehleWerkzeug(id);
           break;
         case 'planmarke-entfernen': {
           const e = projekt.entwurf;
@@ -3876,7 +4042,7 @@ const Temperaturalarm = (() => {
           if (!e || !plan || !bearbeitbar()) return;
           const geraeteansicht = ansicht === 'geraete';
           const marken = plan.marken.filter(m => geraeteansicht === (m.art === 'schiene' || m.art === 'kanal'));
-          const namen = { wand: 'Wand', tuer: 'Tür', mass: 'Masslinie', schiene: 'Hutschiene', kanal: 'Kabelkanal' };
+          const namen = { wand: 'Wand', tuer: 'Tür', mass: 'Masslinie', schiene: 'Hutschiene', kanal: 'Kabelkanal', raum: 'Raum' };
           dialog('Zeichenelement entfernen', `<label>Element <select name="marke">${marken.map(m =>
             `<option value="${m.id}">${namen[m.art]} · ${m.von.join(', ')} bis ${m.nach.join(', ')}</option>`).join('')}</select></label>`,
           'Element entfernen', daten => {
@@ -4225,6 +4391,44 @@ const Temperaturalarm = (() => {
         case 'redo':
           if (!verlaufSchritt(ziel?.dataset.aktion === 'undo')) return;
           break;
+        case 'fehlerfall': fehlerfallDialog(); return;
+        case 'fehler-beheben':
+          fehlerfall = null;
+          fehlerAdern = new Set<string>();
+          hinweis = 'Fehlerfall behoben. Setze das ausgelöste Schutzgerät zurück, dann bekommt der Stromkreis wieder Strom.';
+          break;
+        case 'leitungsweg':
+          zeichenWeg = zeichenWeg ? null : [];
+          streckeWahl = null;
+          break;
+        case 'leitungsweg-fertig': leitungswegFertig(); break;
+        case 'strecke-waehlen': {
+          const [wegId = '', nummer = '0'] = id.split(':');
+          streckeWahl = { weg: wegId, index: Number(nummer) };
+          auswahl = null;
+          teilAuswahl = null;
+          break;
+        }
+        case 'weg-schliessen': streckeWahl = null; break;
+        case 'weg-loeschen': {
+          if (!bearbeitbar()) return;
+          setzen({ ...projekt, leitungswege: (projekt.leitungswege ?? []).filter(w => w.id !== id),
+            kabel: projekt.kabel.map(k => k.leitungsweg === id ? (({ leitungsweg: _alt, ...ohne }) => ohne)(k) : k) }, 'Leitungsweg entfernt');
+          streckeWahl = null;
+          break;
+        }
+        case 'kabel-weg': {
+          if (!bearbeitbar()) return;
+          const [nummer = '', wegId = ''] = id.split(':');
+          const index = Number(nummer);
+          if (!projekt.kabel[index]) return;
+          setzen({ ...projekt, kabel: projekt.kabel.map((k, i) => {
+            if (i !== index) return k;
+            if (k.leitungsweg === wegId) return (({ leitungsweg: _alt, ...ohne }) => ohne)(k);
+            return { ...k, leitungsweg: wegId };
+          }) }, 'Kabel auf dem Leitungsweg geändert');
+          break;
+        }
         case 'schutz-reset':
           if (Object.hasOwn(schutz, id)) delete schutz[id];
           break;
@@ -4401,19 +4605,27 @@ const Temperaturalarm = (() => {
         }
         default: {
           const svg = event.target.closest<SVGSVGElement>('.ta-plan');
-          if (!svg || (!zeichenwerkzeug && !knickEinfuegen && !knotenEin && !(platzieren && auswahl) && !(ansicht === 'installation' && weg?.von))) return;
+          if (!svg || (!zeichenwerkzeug && !knickEinfuegen && !knotenEin && !(platzieren && auswahl) && !(ansicht === 'installation' && weg?.von) && !zeichenWeg)) return;
           const p = punktBei(svg, event);
           if (!p) return;
           if (zeichenwerkzeug) zeichneMarke(p);
           else if (knickEinfuegen) knickSetzen(null, p);
           else if (knotenEin && ansicht === 'stromlauf') abzweigSetzen(p, null);
           else if (platzieren && auswahl) positionSetzen(p);
+          else if (zeichenWeg) leitungspunktSetzen(p);
           else if (weg) weg.punkte.push(p);
         }
       }
       aktualisieren();
     });
     const zeichenflaeche = ui('.ta-bild');
+    // Doppelklick beendet den Leitungsweg; der Klick davor hat den letzten Punkt schon gesetzt.
+    zeichenflaeche.addEventListener('dblclick', e => {
+      if (!zeichenWeg || !(e.target instanceof Element) || !e.target.closest('.ta-plan')) return;
+      e.preventDefault();
+      leitungswegFertig();
+      aktualisieren();
+    });
     zeichenflaeche.addEventListener('pointerdown', e => {
       if (!planBedienen || e.button !== 0 || !e.isPrimary || gehalten) return;
       const id = (e.target as Element).closest<SVGElement>('.ta-symbol[data-aktion="bedienen"]')?.dataset.id;
@@ -4648,6 +4860,14 @@ const Temperaturalarm = (() => {
           else teilDrehen(teilId);
           return;
         }
+      }
+      if (zeichenWeg && (e.key === 'Enter' || e.key === 'Escape')
+        && !(e.target instanceof Element && e.target.closest('dialog, input, select, textarea'))) {
+        e.preventDefault();
+        if (e.key === 'Enter') leitungswegFertig();
+        else { zeichenWeg = null; hinweis = 'Leitungsweg abgebrochen.'; }
+        aktualisieren(false);
+        return;
       }
       if (e.key === 'Escape' && ersterPin && modus === 'verdrahten' && !(e.target as Element).closest('dialog')) {
         ersterPin = zielPin = null; ecken = []; aktualisieren(false); e.preventDefault(); return;

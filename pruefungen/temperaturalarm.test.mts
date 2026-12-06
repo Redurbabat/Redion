@@ -826,3 +826,88 @@ test('Gerät austauschen: Ader ohne zweites Ende kann nicht offen bleiben, Gegen
   assert.equal(m.austauschErsatz(p.entwurf!.teile.find((t: any) => t.id === 'G1')!).length, 0);
   assert.equal(m.austauschPlan(p, 'S1', 'lampe').fehler !== undefined, true);
 });
+
+/* ---- Etappe 6: Raum, Leitungsweg und Fehlerfall (optionale Felder) ---- */
+test('alte Projekte ohne Leitungswege und Raumfelder laden unverändert', () => {
+  const p = m.beispiel('alt-motor', 'motor');
+  assert.ok(m.istProjekt(p));
+  assert.equal(p.leitungswege, undefined);
+  assert.ok(p.kabel.every((k: { leitungsweg?: string }) => k.leitungsweg === undefined));
+  const wieder = JSON.parse(JSON.stringify(p));
+  assert.equal(JSON.stringify(wieder), JSON.stringify(p));
+  assert.ok(m.istProjekt(wieder));
+});
+
+test('Leitungswege und Kabelzuordnung überstehen Export und Import; ungültige Werte werden abgelehnt', () => {
+  const p = m.beispiel('leitung', 'motor');
+  const kabel = [{ von: 'G1', nach: 'M1', punkte: [[60, 300]], typ: 'NYM-J 3x1,5' }];
+  const mit = { ...p, kabel, leitungswege: [{ id: 'l1', name: 'Dose', punkte: [[60, 60], [200, 60], [200, 140]] }] };
+  mit.kabel = [{ ...kabel[0], leitungsweg: 'l1' }];
+  assert.ok(m.istProjekt(mit));
+  const wieder = JSON.parse(JSON.stringify(mit));
+  assert.equal(JSON.stringify(wieder), JSON.stringify(mit));
+  assert.ok(m.istProjekt(wieder));
+  const ungueltig = (aenderung: object) => ({ ...mit, ...aenderung });
+  assert.equal(m.istProjekt(ungueltig({ leitungswege: [{ id: 'x1', punkte: [[1, 1], [2, 2]] }] })), false, 'falsche Kennung');
+  assert.equal(m.istProjekt(ungueltig({ leitungswege: [{ id: 'l1', punkte: [[1, 1]] }] })), false, 'ein Punkt ist kein Weg');
+  assert.equal(m.istProjekt(ungueltig({ leitungswege: [{ id: 'l1', name: 'x'.repeat(41), punkte: [[1, 1], [2, 2]] }] })), false, 'Name zu lang');
+  assert.equal(m.istProjekt(ungueltig({ leitungswege: [{ id: 'l1', punkte: [[1, 1], [999, 2]] }] })), false, 'Punkt ausserhalb');
+  assert.equal(m.istProjekt(ungueltig({ kabel: mit.kabel.map((k: object) => ({ ...k, leitungsweg: 'weg' })) })), false, 'Kabelweg mit falscher Kennung');
+  // Ein verwaister Verweis wird nicht abgelehnt: das Kabel bleibt, es liegt nur auf keinem sichtbaren Weg.
+  assert.ok(m.istProjekt(ungueltig({ leitungswege: undefined })), 'verwaister Verweis bleibt gültig');
+});
+
+test('ein Raum im Grundriss hat eine Fläche, sobald der Massstab stimmt', () => {
+  let p = m.beispiel('raum', 'motor');
+  const plan = { marken: [{ id: 'z1', art: 'raum', von: [35, 30], nach: [235, 130], text: 'Büro' }] };
+  p = { ...p, entwurf: { ...p.entwurf, plan } };
+  assert.ok(m.istProjekt(p), 'Raum ist gültiger Plan');
+  assert.equal(m.raumFlaeche(p, plan.marken[0]), null, 'ohne Massstab keine Fläche');
+  // 100 Einheiten sind 5 m: 0,05 m je Einheit. 200 × 100 Einheiten = 50 m².
+  const kal = { ...p, entwurf: { ...p.entwurf, plan: { ...plan, kalibrierung: { von: [0, 0], nach: [100, 0], meter: 5 } } } };
+  assert.ok(Math.abs(m.raumFlaeche(kal, plan.marken[0]) - 50) < 1e-9);
+  const falsch = { ...p, entwurf: { ...p.entwurf, plan: { marken: [{ id: 'z1', art: 'raum2', von: [1, 1], nach: [2, 2] }] } } };
+  assert.equal(m.istProjekt(falsch), false, 'unbekannte Markenart');
+});
+
+test('Einrasten: ein Gerät nahe einer Wand (höchstens 12 Einheiten) springt auf die Wand', () => {
+  const wand: [[number, number], [number, number]][] = [[[35, 30], [35, 442]]];
+  assert.equal(JSON.stringify(m.anWandRasten([40, 100], wand)), '[35,100]');
+  assert.equal(m.anWandRasten([60, 100], wand), null, 'zu weit weg bleibt frei');
+  assert.equal(JSON.stringify(m.anWandRasten([200, 438], [[[35, 442], [785, 442]]])), '[200,442]');
+});
+
+test('Fehlerfall: Schutzgerät vor dem Verbraucher, Körperschluss am FI, Überlast nur mit Motorschutz', () => {
+  const motor = m.beispiel('fehler-motor', 'motorSchutz');
+  assert.ok(m.istProjekt(motor));
+  const modell = m.fuerProjekt(motor);
+  const ergebnis = modell.takt(motor, 20, {}, {}, {}).ergebnis;
+  const ziele = modell.fehlerZiele(motor, ergebnis);
+  assert.ok(ziele.some((z: { art: string; ziel: string; schutz: string }) => z.art === 'kurzschluss' && z.ziel === 'M1' && z.schutz === 'F1'));
+  assert.ok(ziele.some((z: { art: string; ziel: string; schutz: string }) => z.art === 'ueberlast' && z.ziel === 'M1' && z.schutz === 'Q1'));
+  assert.equal(ziele.some((z: { art: string }) => z.art === 'koerper'), false, 'kein FI in diesem Plan');
+  const weg = modell.fehlerStromkreis(motor, ergebnis, { schutz: 'F1', ziel: 'M1' });
+  assert.ok(weg.size >= 2, 'der Stromkreis besteht aus Adern');
+
+  const vert = m.beispiel('fehler-verteilung', 'verteilung');
+  const vmodell = m.fuerProjekt(vert);
+  const vziele = vmodell.fehlerZiele(vert, vmodell.takt(vert, 20, {}, {}, {}).ergebnis);
+  assert.ok(vziele.some((z: { art: string; ziel: string; schutz: string }) => z.art === 'koerper' && z.ziel === 'P1' && z.schutz === 'F1'));
+});
+
+test('Überlast wirkt erst nach der Verzögerung, und nur mit dem Fehlerfall', () => {
+  const motor = m.beispiel('fehler-zeit', 'motorSchutz');
+  const modell = m.fuerProjekt(motor);
+  let schutz: Record<string, { art: string; ampere?: number }> = {}, uhren = {};
+  for (let s = 1; s <= 4; s++) {
+    const r = modell.takt(motor, 20, {}, {}, uhren, 1, true, schutz, ['Q1']);
+    uhren = r.uhren; schutz = r.schutz;
+    assert.equal(schutz.Q1, undefined, 'nach ' + s + ' s noch nicht ausgelöst');
+  }
+  const spaet = modell.takt(motor, 20, {}, {}, uhren, 2, true, schutz, ['Q1']);
+  assert.equal(spaet.schutz.Q1?.art, 'Überstrom', 'nach der Verzögerung ausgelöst');
+  // Ohne Fehlerfall läuft der Motor mit 0,36 A und löst nie aus.
+  let ohne: Record<string, { art: string; ampere?: number }> = {}, u2 = {};
+  for (let s = 1; s <= 8; s++) { const r = modell.takt(motor, 20, {}, {}, u2, 1, true, ohne); u2 = r.uhren; ohne = r.schutz; }
+  assert.equal(ohne.Q1, undefined);
+});
