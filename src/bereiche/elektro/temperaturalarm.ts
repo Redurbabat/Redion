@@ -4350,6 +4350,7 @@ const Temperaturalarm = (() => {
     function messErgebnis() {
       if (modus === 'durchgang' && versorgt) return 'Strom ausschalten';
       if (!ersterPin || !zweiterPin) return '';
+      if (!simGueltig()) return 'Messwert nicht bestimmbar';
       if (modus === 'messen') return wert(modell.spannung(projekt, ergebnis, ersterPin, zweiterPin), 'V');
       return modell.durchgang(projekt, ergebnis, ersterPin, zweiterPin) ? 'Durchgang' : 'Unterbrochen';
     }
@@ -4579,6 +4580,13 @@ const Temperaturalarm = (() => {
       const fehlersuche = !lernfehler && t && (istGrafik() || ansicht === 'verdrahtung') ? modell.diagnose(projekt, ergebnis, t) : null;
       const messPaar = (a: string, b: string) => a + '|' + b;
       const motor = t?.katalog === 'motorbrett' ? modell.motorwerte(projekt, ergebnis, t) : null;
+      const pe = motor && t && !lernfehler ? modell.schutzleiterPruefung(projekt, t.id + ':PE', versorgt) : null;
+      const peTexte = { versorgung: 'Versorgung ausschalten, um die PE-Verbindung zu prüfen.',
+        unbekannt: 'Kein geeignetes PE-Bezugsnetz im Modell.',
+        verbunden: 'PE-Verbindung zur Quelle vorhanden.',
+        unterbrochen: 'Keine durchgehende PE-Verbindung zur Quelle.',
+        fehlverbindung: 'Fehlverbindung: PE ist mit einem anderen Anschluss der Quelle oder des Motors verbunden.',
+        mehrdeutig: 'Mehrere PE-Bezugsnetze verbunden; Zuordnung nicht eindeutig.' } as const;
       const bemerkung = t?.katalog === 'motorbrett' ? 'Drei gleich grosse ohmsche Wicklungen. Die Übung nach Kapitel 15.1 zeigt Strangspannung und Aderstrom.'
         : t?.katalog === 'fi' ? 'Auslösung bei Überschreiten des Differenzstroms. Die Zeigersumme aller belegten FI-Pole wird ausgewertet.'
           : t?.katalog === 'sicherung' || t?.katalog === 'leitungsschutz' ? 'Vereinfachte Sofortauslösung bei Überschreiten der eingestellten Stromschwelle.'
@@ -4619,7 +4627,13 @@ const Temperaturalarm = (() => {
             <p>${motor.einspeisung.map(v => esc(v.phase + ' → ' + (v.nr ?? '—'))).join(' · ')}</p>
             <small>Modell aus Phasenfolge und Verdrahtung; keine berechnete mechanische Drehzahl.</small>` : ''}
           ${!lernfehler && motor.fehlt ? `<p>${motor.fehlt.phase} fehlt am Klemmenbrett oder ist nicht eindeutig zugeordnet.</p>` : ''}
-          ${aktion('messpaar', 'Wicklung U messen', messPaar(t!.id + ':U1', t!.id + ':U2'))}` : ''}
+          ${aktion('messpaar', 'Wicklung U messen', messPaar(t!.id + ':U1', t!.id + ':U2'))}
+          ${aktion('messpaar', 'Wicklung V messen', messPaar(t!.id + ':V1', t!.id + ':V2'))}
+          ${aktion('messpaar', 'Wicklung W messen', messPaar(t!.id + ':W1', t!.id + ':W2'))}
+          ${pe ? `<section aria-label="Virtuelle Schutzleiterprüfung"><h3>PE-Verbindungsprüfung</h3>
+            <p role="status" data-pe-status="${pe.status}">${esc(peTexte[pe.status])}</p>
+            ${pe.quellen.length === 1 && pe.status === 'verbunden' ? aktion('pe-messpaar', 'PE-Durchgang prüfen', messPaar(pe.quellen[0]!, t!.id + ':PE')) : ''}
+            <small>Nur Topologie des Lernmodells. Kein Messwert in Ohm und kein Nachweis für eine reale Installation.</small></section>` : ''}` : ''}
         ${spule && kontaktspiegel?.length ? `<h2>Spule und Kontakte · ${esc(spule.bmk)}</h2>
           <div class="ta-bauteile">${aktion('kontakt-sprung', 'Spule zeigen', spule.id)}
           ${kontaktspiegel.map(k => aktion('kontakt-sprung',
@@ -5526,10 +5540,13 @@ const Temperaturalarm = (() => {
           hinweis = 'Amperemeter in Reihe eingesetzt.';
           break;
         }
+        case 'pe-messpaar':
         case 'messpaar': {
           const [a, b] = id.split('|');
           if (!modell.istPin(a) || !modell.istPin(b)) return;
-          modus = 'messen';
+          const pe = ziel?.dataset.aktion === 'pe-messpaar';
+          if (pe && (versorgt || werkstatt.fehlerAktiv(projekt) || modell.schutzleiterPruefung(projekt, b, versorgt).status !== 'verbunden')) return;
+          modus = pe ? 'durchgang' : 'messen';
           stromzange = false;
           ersterPin = a;
           zweiterPin = b;
