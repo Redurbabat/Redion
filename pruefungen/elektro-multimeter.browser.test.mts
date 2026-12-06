@@ -90,7 +90,10 @@ try {
     assert.match(await anzeige.innerText(), /L1:\s*\d+(?:[.,]\d+)?\s*A/);
     assert.equal(await anzeige.locator('table.ta-zangen tbody tr').count(), 1);
     await anzeige.locator('.ta-anzeige-wert').getByText(/\(live\)/).waitFor();
-    await anzeige.getByRole('caption').getByText('Vergleich · Werte zum Messzeitpunkt').waitFor();
+    await anzeige.locator('caption').getByText('Vergleich · Werte zum Messzeitpunkt').waitFor();
+    await anzeige.getByRole('columnheader', { name: 'Schaltzustand' }).waitFor();
+    assert.equal(await labor.locator('.ta-messgeraet').getByRole('button', { name: 'Rote Messspitze setzen' }).count(), 0);
+    assert.equal(await labor.locator('.ta-messgeraet').getByRole('button', { name: 'Messwert übernehmen' }).count(), 0);
 
     // Drei Leiter nebeneinander, sofern die Schaltung sie führt (max. 5 Einträge).
     const leiter = await plan.locator('.ta-ader').evaluateAll(els => els
@@ -105,6 +108,7 @@ try {
     // Ohne Versorgung: Hinweis statt Zahl.
     await klick('Versorgung ausschalten');
     await anzeige.getByText('Schalte die Versorgung ein, um Strom zu messen.').waitFor();
+    assert.equal(await anzeige.locator('table.ta-zangen tbody tr').count(), erwartet, 'Momentaufnahmen bleiben bei ausgeschalteter Versorgung erhalten.');
     await klick('Versorgung einschalten');
     await anzeige.locator('.ta-anzeige-wert').getByText(/\d+(?:[.,]\d+)?\s*A/).waitFor();
 
