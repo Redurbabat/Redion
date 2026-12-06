@@ -389,6 +389,12 @@ const Planflaeche = (() => {
     let pruefungOffen = false;
     let pruefAnsicht: 'diagnose' | 'bauteile' | 'netze' = 'diagnose';
     let pruefSuche = '';
+    let studioAnsicht: 'plan' | 'bauteile' | 'netze' | 'diagnose' = 'plan';
+    let netzFokus = new Set<string>();
+    const netzMarkieren = (): void => {
+      leinwand.querySelectorAll<SVGPathElement>('.sp-leitung[data-id]').forEach(l =>
+        l.classList.toggle('sp-netz-fokus', studioAnsicht === 'netze' && netzFokus.has(l.dataset.id || '')));
+    };
     /* Reine Ansichts-/Simulationswerte, nie Bestandteil von block.plan. */
     let laborTempo = 1;
     /** Die schnelle Eigenschaftenkarte ist eine Ansichts-Funktion, keine Plan-Datenbank. */
@@ -791,6 +797,31 @@ const Planflaeche = (() => {
       studioZeichenWahl(id);
       wurzel.focus({ preventScroll: true });
     });
+    const ansichtLeiste = document.createElement('nav');
+    ansichtLeiste.className = 'sp-studio-ansichten';
+    ansichtLeiste.setAttribute('aria-label', 'Elektro Studio Ansichten');
+    ansichtLeiste.innerHTML = [
+      ['plan', 'Schaltplan'], ['bauteile', 'Geräteliste'], ['netze', 'Verdrahtung'], ['diagnose', 'Prüfen']
+    ].map(([id, name]) => '<button type="button" data-studio-ansicht="' + id +
+      '" aria-pressed="' + (id === 'plan') + '">' + name + '</button>').join('');
+    ansichtLeiste.addEventListener('click', e => {
+      const id = (e.target as Element).closest<HTMLButtonElement>('[data-studio-ansicht]')?.dataset.studioAnsicht;
+      if (!id || z.zieht || !['plan', 'bauteile', 'netze', 'diagnose'].includes(id)) return;
+      studioAnsicht = id as typeof studioAnsicht;
+      netzFokus.clear();
+      if (id === 'plan') {
+        pruefungOffen = false; pruefPanel.hidden = true;
+      } else {
+        pruefAnsicht = id as typeof pruefAnsicht;
+        pruefSuche = '';
+        pruefungOffen = true; pruefPanel.hidden = false;
+        relaisOffen = batterieOffen = false;
+      }
+      kopfMalen();
+      netzMarkieren();
+      if (pruefungOffen) pruefMalen();
+    });
+    wurzel.appendChild(ansichtLeiste);
     wurzel.appendChild(zeichenpult);
     wurzel.appendChild(labor);
     wurzel.appendChild(messwertePanel);
@@ -819,8 +850,14 @@ const Planflaeche = (() => {
       relaisPanel.hidden = z.simulation || !relaisOffen;
       batteriePanel.hidden = z.simulation || !batterieOffen;
       const werkstattSichtbar = !relaisPanel.hidden || !batteriePanel.hidden;
+      if (!pruefungOffen) { studioAnsicht = 'plan'; netzFokus.clear(); }
+      const inlineFach = pruefungOffen && studioAnsicht !== 'plan';
+      wurzel.dataset.studioAnsicht = studioAnsicht;
+      ansichtLeiste.hidden = !z.plan.art.startsWith('stromlauf');
+      ansichtLeiste.querySelectorAll<HTMLButtonElement>('button').forEach(b =>
+        b.setAttribute('aria-pressed', String(b.dataset.studioAnsicht === studioAnsicht)));
       fachSchliessen.hidden = !werkstattSichtbar;
-      wurzel.classList.toggle('sp-fach-offen', werkstattSichtbar || !pruefPanel.hidden);
+      wurzel.classList.toggle('sp-fach-offen', werkstattSichtbar || (!pruefPanel.hidden && !inlineFach));
     };
 
     /* --- Der Kopf (E777) und das Werkzeug-Dock (E778) ----------------------
@@ -1438,6 +1475,7 @@ const Planflaeche = (() => {
       } else zuletztGemalt = {};
       leinwand.innerHTML = Schaltplan.alsSvg(z.plan, opt);
       messMarkierungen();
+      netzMarkieren();
       tischLegen();
       ansichtAnwenden();
       buehne.classList.toggle('sp-laeuft', z.simulation);
@@ -1781,7 +1819,8 @@ const Planflaeche = (() => {
       const tasten = (['diagnose', 'bauteile', 'netze'] as const).map((id, i) =>
         `<button type="button" data-p-tab="${id}" aria-pressed="${pruefAnsicht === id}"` +
         ` class="${pruefAnsicht === id ? 'an' : ''}">${['Prüfpunkte', 'Stückliste', 'Netze'][i]}</button>`).join('');
-      const kopf = `<div class="sp-pruef-titel"><div><strong>Schaltplan-Prüfzentrum</strong>` +
+      const fachTitel = studioAnsicht === 'netze' ? 'Verdrahtung · Netzliste' : studioAnsicht === 'bauteile' ? 'Geräteliste · Stückliste' : 'Schaltplan-Prüfzentrum';
+      const kopf = `<div class="sp-pruef-titel"><div><strong>${fachTitel}</strong>` +
         `<p>Hinweise zur Zeichnung – keine elektrische Sicherheitsabnahme.</p></div>` +
         `<button type="button" data-p-a="schliessen" aria-label="Prüfzentrum schliessen">✕</button></div>` +
         `<div class="sp-pruef-kennzahlen" aria-live="polite">` +
@@ -1805,11 +1844,16 @@ const Planflaeche = (() => {
           `<b>${esc(b.name)}</b><span>${b.anzahl} ×</span><small>${esc(b.kennzeichen.join(', ') || b.zeichen)}</small></button>`).join('') ||
           '<p class="sp-pruef-leer">Noch keine Bauteile im Plan.</p>';
       } else {
-        liste = r.netze.map((n: any) =>
-          `<button type="button" title="Netz im Plan auswählen" class="sp-pruef-bestand" data-p-netz="${n.nummer}"` +
-          ` data-suche="${esc(('N'+n.nummer+' '+n.klemmen.map((k:any)=>k.teil+' '+k.nr).join(' ')).toLocaleLowerCase('de'))}">` +
-          `<b>Netz ${n.nummer + 1}</b><span>${n.leitungen.length} Leiter</span>` +
-          `<small>${esc(n.klemmen.map((k: any) => `${k.teil}:${k.nr}`).join(', ') || 'Keine Bauteilklemme')}</small></button>`).join('') ||
+        const teile = new Map<string, { bmk?: string; zeichen: string }>(z.plan.teile.map((t: any) => [String(t.id), t]));
+        const nameVon = (id: string, nr: string) => (teile.get(id)?.bmk || id) + ':' + nr;
+        liste = r.netze.map((n: any) => {
+          const klemmen = n.klemmen.map((k: any) => nameVon(k.teil, k.nr));
+          const aktiv = n.leitungen.some((id: string) => netzFokus.has(id));
+          return `<button type="button" title="Netz im Plan hervorheben" class="sp-pruef-bestand" data-p-netz="${n.nummer}"` +
+            ` aria-pressed="${aktiv}" data-suche="${esc(('Netz '+(n.nummer+1)+' '+klemmen.join(' ')).toLocaleLowerCase('de'))}">` +
+            `<b>Netz ${n.nummer + 1}</b><span>${n.leitungen.length} Leitungszüge</span>` +
+            `<small>${esc(klemmen.join(' · ') || 'Keine Bauteilklemme')}</small></button>`;
+        }).join('') ||
           '<p class="sp-pruef-leer">Keine elektrischen Netze vorhanden.</p>';
       }
       pruefPanel.innerHTML = kopf + `<div class="sp-pruef-werkzeuge">` +
@@ -1930,14 +1974,24 @@ const Planflaeche = (() => {
     pruefPanel.addEventListener('click', e => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-p-tab],[data-p-a],[data-p-id],[data-p-typ],[data-p-netz]');
       if (!b) return;
-      if (b.dataset.pTab) { pruefAnsicht = b.dataset.pTab as typeof pruefAnsicht; pruefMalen(); return; }
+      if (b.dataset.pTab) {
+        pruefAnsicht = b.dataset.pTab as typeof pruefAnsicht;
+        if (studioAnsicht !== 'plan') studioAnsicht = pruefAnsicht;
+        netzFokus.clear(); kopfMalen(); netzMarkieren(); pruefMalen(); return;
+      }
       if (b.dataset.pTyp) {
         const ids=(z.plan.teile as any[]).filter(t=>t.zeichen===b.dataset.pTyp).map(t=>t.id);
         pruefMehrfach(ids); return;
       }
       if (b.dataset.pNetz !== undefined) {
         const n=pruefDaten().netze.find((n:any)=>String(n.nummer)===b.dataset.pNetz);
-        if (n) pruefMehrfach([...new Set([...n.leitungen,...n.klemmen.map((k:any)=>k.teil)])] as string[]);
+        if (n && studioAnsicht === 'netze') {
+          const gleich = n.leitungen.length > 0 && n.leitungen.every((id: string) => netzFokus.has(id)) && netzFokus.size === n.leitungen.length;
+          netzFokus = gleich ? new Set() : new Set<string>(n.leitungen);
+          netzMarkieren();
+          pruefPanel.querySelectorAll<HTMLButtonElement>('[data-p-netz]').forEach(k =>
+            k.setAttribute('aria-pressed', String(!gleich && k === b)));
+        } else if (n) pruefMehrfach([...new Set([...n.leitungen,...n.klemmen.map((k:any)=>k.teil)])] as string[]);
         return;
       }
       if (b.dataset.pId) {
@@ -1946,7 +2000,7 @@ const Planflaeche = (() => {
         if (eintrag?.id === b.dataset.pId) pruefFokussieren(eintrag);
         return;
       }
-      if (b.dataset.pA === 'schliessen') { pruefungOffen = false; pruefPanel.hidden = true; kopfMalen(); return; }
+      if (b.dataset.pA === 'schliessen') { pruefungOffen = false; pruefPanel.hidden = true; kopfMalen(); netzMarkieren(); return; }
       if (b.dataset.pA === 'json') {
         pruefHerunterladen((window as any).Planpruefung.berichtJson(pruefDaten()),
           'Redion-Schaltplan-Pruefbericht.json', 'application/json;charset=utf-8');
@@ -1962,7 +2016,7 @@ const Planflaeche = (() => {
         return;
       }
       if (b.dataset.pA === 'aufraeumen') {
-        if (z.zieht) return;
+        if (z.zieht || z.simulation) { UI.toast('Simulation anhalten, bevor Leitungen bearbeitet werden.'); return; }
         const P=(window as any).Planpruefung;
         const kopie=JSON.parse(JSON.stringify(z.plan));
         const ergebnis=P.vereinfachen(kopie,(t:any)=>Schaltplan.anschluesseVon(t));
