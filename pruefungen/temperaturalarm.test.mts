@@ -1381,3 +1381,34 @@ test('Lernbeschriftungen: leere und falsche Antworten bestehen nicht, korrekte b
     assert.equal(m.istProjekt({ ...kopie, entwurf: { ...kopie.entwurf, lernBeschriftungen: wert } }), false);
   }
 });
+
+
+test('PE-Lernprüfung: abgeschaltetes Modell, Unterbrechung, Fehlverbindung und Reihenklemme', () => {
+  const p = m.beispiel('pe-stern', 'stern');
+  const pe = (projekt: any, versorgt = false, ziel = 'M1:PE') =>
+    m.fuerProjekt(projekt).schutzleiterPruefung(projekt, ziel, versorgt);
+  assert.equal(pe(p, true).status, 'versorgung');
+  assert.equal(pe(p).status, 'verbunden');
+  assert.deepEqual([...pe(p).quellen], ['G1:PE']);
+  assert.equal(pe(p, false, 'M1:U1').status, 'unbekannt');
+  const getrennt = structuredClone(p);
+  const ader = getrennt.adern.find((a: { nach: string }) => a.nach === 'M1:PE');
+  ader.nach = null;
+  assert.equal(pe(getrennt).status, 'unterbrochen');
+  const falsch = structuredClone(p);
+  const peAder = falsch.adern.find((a: { nach: string }) => a.nach === 'M1:PE');
+  peAder.von = 'G1:N';
+  assert.equal(pe(falsch).status, 'fehlverbindung');
+  const gebrueckt = structuredClone(p);
+  gebrueckt.adern.push({ id: m.naechsteAder(gebrueckt), von: 'M1:PE', nach: 'M1:U1', ziel: 'M1:U1' });
+  assert.equal(pe(gebrueckt).status, 'fehlverbindung');
+  const klemme = m.einfuegen(p, 'reihenklemme', null, [500, 220]);
+  const x = klemme.entwurf.teile.find((t: { katalog: string }) => t.katalog === 'reihenklemme').id;
+  const kAder = klemme.adern.find((a: { nach: string }) => a.nach === 'M1:PE');
+  kAder.nach = kAder.ziel = x + ':1';
+  klemme.adern.push({ id: m.naechsteAder(klemme), von: x + ':2', nach: 'M1:PE', ziel: 'M1:PE' });
+  assert.ok(m.istProjekt(klemme));
+  assert.equal(pe(klemme).status, 'verbunden');
+  const ohneQuelle = m.entfernen(p, 'G1', false);
+  assert.equal(pe(ohneQuelle).status, 'unbekannt');
+});
