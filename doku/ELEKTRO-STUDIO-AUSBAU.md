@@ -1,0 +1,43 @@
+# Elektro Studio – Ausbau und Abnahme
+
+Stand: 6. Dezember 2026. Basis: PR #288 (e0905ed). Weiterentwicklung der vorhandenen Werkstatt, keine neue konkurrierende Zeichenfläche. Schweizer Lernmodell, keine Freigabe oder Messung realer Installationen.
+
+## Phase 1 – im Entwicklungszweig geändert
+
+- Drehfeld: die drei Aussenleiter müssen einer einzigen Quelle und drei verschiedenen Motorklemmen eindeutig zugeordnet sein. Zyklische und ungerade Permutationen liefern unterschiedliche Richtungen. Ohne Versorgung, bei fehlender Phase oder uneindeutigem Netz keine Richtung behaupten.
+- Drehfeldstatus im Motorinspektor und in der Geräteansicht; keine zusätzlichen Lösungshinweise in Fehlersuchaufgaben.
+- Stromzange: aktiven Leiter live aus dem aktuellen Simulationsergebnis ablesen, Vergleichstabelle ausdrücklich als Momentaufnahmen kennzeichnen.
+- Modelltest für sechs Phasenfolgen, Stern und Dreieck, abgeschaltete Versorgung sowie fehlende Phase; Browserzusagen für Drehfeld und Live-Anzeige.
+
+**Abnahme noch offen:** TypeScript, generierte Browserdateien, Einzeldatei, Modell- und Browserläufe, Windows-Paket und reale Bedienung. Keine generierten Dateien von Hand bearbeiten. Der Graphify-Bericht muss nach dem Build aktualisiert werden.
+
+## Weiterer Ausbau (nicht als erledigt zählen)
+
+| Priorität | Arbeitspaket | Abnahme |
+|---|---|---|
+| P0 | Integration #288 und bestehende Regressionen | aktuelle CI abwarten; Kontrast, mobile Trefferflächen, Projektstände mit eigenen Geräten, keine Datenverluste; alte und neue Projektdateien prüfen |
+| P0 | Fokusmodus, flexible Docks und Tabs | bei 1366×768 und Windows 150 % messen; 85–90 % Planfläche nur im reinen Vollbild, Werkzeuge über kompakte Leiste erreichbar; Esc, Tastatur, Touch, hoher Kontrast |
+| P1 | Ein gemeinsames Netzmodell für Schema, Geräte, Verdrahtung, Grundriss und Schaltfolge | dieselbe Klemmen-ID und Verbindungen in allen Ansichten; Auswahl und Undo bleiben konsistent |
+| P1 | Physik: Zeitrelais, RLC, AC | vorhandene Zeitsteuerung der Werkstatt mit dem allgemeinen Solver abgleichen; komplexe Admittanzen und Zeitbereich getrennt prüfen; RC analytisch, RL analytisch, RLC Referenzfälle, Netzfrequenz, cos phi, P/Q/S |
+| P1 | Motoren | Stern-Dreieck-Anlauf, Verriegelung, Phasenausfall, Anlauf und Drehzahl nur mit dokumentiertem parametrisiertem Modell; keine geschätzten Messwerte als exakt ausgeben |
+| P1 | Schutz und Leitungen | FI/LS und Motorschutz mit dokumentierten Kennlinien, Leitungsimpedanzen, Spannungsfall, Kurzschlussstrom und Modellgrenzen; keine NIN-Konformität behaupten |
+| P1 | Messlabor | Zweipolprüfer, Widerstand, Isolation, PE-Durchgang und FI-Prüfung als Lernsimulation; sichere spannungsfreie Messmodi; Messbereich, Einheiten und Schaltzustand dokumentieren; Oszilloskop erst mit zeitabhängigem Solver |
+| P1 | Lernaufgaben | ausgeblendete Beschriftungen als eigene Antworten erfassen, Sollwerte je Schaltzustand, keine Lösung in Lernkopie verraten; Äquivalenz von Netzen und Funktion testen |
+| P2 | Installationswand und Unterverteilung | editierbare T13, Dosen, Schalter, Leitungen, Hutschienen, N/PE-Klemmen, FI/LS; Geräte- und Netzmodell konsistent; Materialliste und Export |
+| P2 | EFZ-Lernpfad | Kapitel anhand tatsächlich bereitgestellter Lehrmittel abgleichen; eigene Aufgaben, Muster, Messprotokoll, Zeitlimit, Noten und Fortschritt; keine nicht geprüfte Vollständigkeit versprechen |
+
+## Build und Abnahme
+
+Auf dem Entwicklungszweig mit installierten Projektabhängigkeiten:
+
+```sh
+npm run typecheck
+npm run bauen:ts
+npm run bauen
+node --test pruefungen/temperaturalarm.test.mts
+node pruefungen/elektro-drehstrom.browser.test.mts
+node pruefungen/elektro-multimeter.browser.test.mts
+graphify update .
+```
+
+Zusätzlich die zugehörigen Elektro- und vollständigen Regressionsläufe sowie Windows-Offline-Paketprüfungen ausführen. Ergebnisse und erzeugte Dateien committen, bevor der Draft bereit zur Integration ist.
