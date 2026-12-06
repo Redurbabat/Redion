@@ -721,3 +721,49 @@ test('Alte Projekte ohne Gerätewerte rechnen wie vor der Änderung', () => {
   const mm = m.fuerProjekt(minuterie).takt(minuterie, 20, { S1: 1 }, {}, {}, 0);
   assert.ok(Math.abs(mm.ergebnis.werte.M1.P - 8.72668756221904) < 1e-9);
 });
+
+test('Messprotokoll (Paket B): alte Projekte laden unverändert, Messwerte mit Schaltzustand überstehen Export und Import', () => {
+  const alt = m.fabrik('messprotokoll-alt', 'fertig');
+  assert.equal(m.istProjekt(JSON.parse(JSON.stringify(alt))), true, 'ein altes Projekt ohne neue Felder bleibt gültig');
+  const messung = { art: 'messen', von: 'S1:1', nach: 'S1:2', wert: 230,
+    zustand: 'S1 gedrückt, K1 angezogen', zeit: '2026-12-06T10:15:00.000Z' };
+  const mit = { ...alt, messungen: [messung, { art: 'durchgang', von: 'S1:1', nach: 'S1:2', wert: true }] };
+  assert.equal(m.istProjekt(mit), true);
+  const zurueck = m.importieren(m.exportieren(mit), 'messung-test');
+  assert.ok(zurueck);
+  // Die Ausgabe der Simulation läuft in einem eigenen Kontext: Vergleich über JSON.
+  assert.deepEqual(JSON.parse(JSON.stringify(zurueck.messungen)), mit.messungen);
+  assert.equal(zurueck.messungen[0].zustand, 'S1 gedrückt, K1 angezogen');
+  // Länge wird begrenzt: über 120 Zeichen für den Schaltzustand wird das ganze Projekt abgelehnt.
+  assert.equal(m.istProjekt({ ...alt, messungen: [{ ...messung, zustand: 'x'.repeat(121) }] }), false);
+});
+
+test('Fehlersuche (Paket B): eine unbekannte Fehlerart wird abgelehnt', () => {
+  const lernkopie = m.diagnoseKopie('fehler-art', m.beispiel('motorMinuterie', 'motorMinuterie'));
+  assert.ok(lernkopie);
+  assert.equal(m.istProjekt(lernkopie), true);
+  const fall = lernkopie.entwurf!.auftrag!.fehlersuche!;
+  const falsch = { ...lernkopie, entwurf: { ...lernkopie.entwurf!, auftrag: { ...lernkopie.entwurf!.auftrag!,
+    fehlersuche: { ...fall, art: 'falsch' } } } };
+  assert.equal(m.istProjekt(falsch as unknown), false);
+});
+
+test('Fehlersuche (Paket B): ein Kontakt, der nie schliesst, lässt den Verbraucher nicht laufen', () => {
+  const muster = m.beispiel('motorMinuterie', 'motorMinuterie');
+  const gesund = m.diagnoseKopie('fehler-gesund', muster)!;
+  const fall = gesund.entwurf!.auftrag!.fehlersuche!;
+  // Q1k1:1 ist der Hauptkontakt des Schützes; an ihm liegt die Ader a14.
+  const kontakt = { ...gesund, entwurf: { ...gesund.entwurf!, auftrag: { ...gesund.entwurf!.auftrag!,
+    fehlersuche: { ader: 'a14', schritte: fall.schritte, text: fall.text, art: 'kontakt' as const, kontakt: 'Q1k1:1' } } } };
+  assert.equal(m.istProjekt(kontakt), true, 'der Kontakt Q1k1:1 mit seiner Ader a14 muss gültig sein');
+  const ohneFehler = m.fuerProjekt(gesund).takt(gesund, 20, { S1: 1 }, {}, {}, 0);
+  const mitFehler = m.fuerProjekt(kontakt).takt(kontakt, 20, { S1: 1 }, {}, {}, 0);
+  assert.ok(ohneFehler.ergebnis.werte.M1.P > 0, 'ohne Fehler läuft der Motor');
+  assert.equal(mitFehler.ergebnis.werte.M1.P, 0, 'mit dem offenen Kontakt läuft der Motor nicht');
+  // Ein Kontakt, der nicht an einer Ader liegt, wird abgelehnt.
+  assert.equal(m.istProjekt({ ...kontakt, entwurf: { ...kontakt.entwurf!, auftrag: { ...kontakt.entwurf!.auftrag!,
+    fehlersuche: { ...kontakt.entwurf!.auftrag!.fehlersuche!, kontakt: 'S1:3' } } } } as unknown), false);
+  // Die gezeichneten Adern bleiben unverändert: der Fehler ist nicht sichtbar.
+  assert.deepEqual(kontakt.adern, gesund.adern);
+  assert.deepEqual(m.kontaktPins(kontakt).includes('Q1k1:1'), true);
+});

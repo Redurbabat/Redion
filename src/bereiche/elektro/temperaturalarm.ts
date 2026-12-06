@@ -1730,13 +1730,32 @@ const Temperaturalarm = (() => {
           <label>Hinweis für Lernende <input name="hinweis-${i}" maxlength="150" value="${esc(s?.hinweis ?? '')}"></label>
           <button type="button" data-messung-entfernen>Messschritt entfernen</button>
         </fieldset>`;
+      const artAktiv = alt?.art ?? 'unterbrochen';
+      const adernOptionen = (aktiv?: string) => adern.map(a =>
+        `<option value="${a.id}" ${a.id === aktiv ? 'selected' : ''}>${esc(aderName(a))}</option>`).join('');
+      const kontaktOptionen = (aktiv?: string) => werkstatt.kontaktPins(projekt).map(pin =>
+        `<option value="${esc(pin)}" ${pin === aktiv ? 'selected' : ''}>${esc(modell.pinNamen(pin))}</option>`).join('');
       const form = dialog('Fehlersuche bearbeiten', `
         <label>Aufgabenstellung <textarea name="text" rows="3" maxlength="1000">${esc(alt?.text ?? '')}</textarea></label>
-        <label>Unterbrochene Ader <select name="ader">${adern.map(a =>
-          `<option value="${a.id}" ${a.id === alt?.ader ? 'selected' : ''}>${esc(aderName(a))}</option>`).join('')}</select></label>
+        <label>Fehlerart <select name="art">
+          <option value="unterbrochen" ${artAktiv === 'unterbrochen' ? 'selected' : ''}>Unterbrochene Ader</option>
+          <option value="vertauscht" ${artAktiv === 'vertauscht' ? 'selected' : ''}>Vertauschte Klemmen</option>
+          <option value="kontakt" ${artAktiv === 'kontakt' ? 'selected' : ''}>Defekter Kontakt</option></select></label>
+        <label data-fehler-feld="unterbrochen vertauscht">Betroffene Ader <select name="ader">${adernOptionen(alt?.ader)}</select></label>
+        <label data-fehler-feld="vertauscht">Zweite vertauschte Ader <select name="tausch">${adernOptionen(alt?.tausch?.[1])}</select></label>
+        <label data-fehler-feld="kontakt">Kontakt, der nie schliesst <select name="kontakt">${kontaktOptionen(alt?.kontakt)}</select></label>
+        <label data-fehler-feld="kontakt">Ader am Kontakt <select name="kontakt-ader">${adernOptionen(alt?.ader)}</select></label>
         <div data-messfolge-liste>${(alt?.schritte ?? [undefined]).map((s, i) => block(i, s)).join('')}</div>
         <button type="button" data-messung-neu>Messschritt hinzufügen</button>`, 'Fehlersuche speichern', daten => {
-        const adr = String(daten.get('ader') ?? '');
+        const art = String(daten.get('art') ?? 'unterbrochen');
+        if (art !== 'unterbrochen' && art !== 'vertauscht' && art !== 'kontakt') return 'Wähle eine Fehlerart.';
+        const adr = String(daten.get(art === 'kontakt' ? 'kontakt-ader' : 'ader') ?? '');
+        const zweite = String(daten.get('tausch') ?? '');
+        const kontakt = String(daten.get('kontakt') ?? '');
+        if (art === 'kontakt' && !projekt.adern.some(a => a.id === adr && (a.von === kontakt || a.nach === kontakt)))
+          return 'Wähle die Ader, die an diesem Kontakt liegt.';
+        if (art === 'vertauscht' && (!zweite || zweite === adr)) return 'Wähle zwei verschiedene Adern für die Vertauschung.';
+        if (art === 'kontakt' && !kontakt) return 'Wähle den Kontakt, der nie schliesst.';
         const schritte = [...form.querySelectorAll<HTMLElement>('[data-messfolge]')].map(feld => {
           const i = feld.dataset.messfolge;
           return {
@@ -1747,11 +1766,21 @@ const Temperaturalarm = (() => {
         });
         if (!schritte.length || schritte.some(s => s.von === s.nach)) return 'Lege mindestens einen Messschritt mit zwei verschiedenen Klemmen an.';
         schreiben({ ...e, auftrag: { ...(e.auftrag ?? { text: '' }), fehlersuche: {
-          ader: adr, schritte, text: String(daten.get('text') ?? '').trim(), adern: structuredClone(projekt.adern)
+          ader: adr, schritte, text: String(daten.get('text') ?? '').trim(), adern: structuredClone(projekt.adern),
+          art,
+          ...(art === 'vertauscht' ? { tausch: [adr, zweite] as [string, string] } : {}),
+          ...(art === 'kontakt' ? { kontakt } : {})
         } } });
         hinweis = 'Fehlersuche gespeichert. Öffne eine Lernkopie, um sie durchzuspielen.';
         return undefined;
       });
+      // Nur die Felder der gewählten Fehlerart zeigen.
+      const artFeld = form.querySelector<HTMLSelectElement>('select[name="art"]')!;
+      const artFelderZeigen = () => form.querySelectorAll<HTMLElement>('[data-fehler-feld]').forEach(feld => {
+        feld.hidden = !feld.dataset.fehlerFeld!.split(' ').includes(artFeld.value);
+      });
+      artFeld.addEventListener('change', artFelderZeigen);
+      artFelderZeigen();
       const liste = form.querySelector<HTMLElement>('[data-messfolge-liste]')!;
       const neu = form.querySelector<HTMLButtonElement>('[data-messung-neu]')!;
       let n = alt?.schritte.length ?? 1;
@@ -1785,14 +1814,21 @@ const Temperaturalarm = (() => {
     function diagnoseAbgeben() {
       const e = projekt.entwurf, fall = werkstatt.fehlerAktiv(projekt);
       if (!e?.diagnoseStand || !fall || e.diagnoseStand.messungen.length !== fall.schritte.length) return;
+      const art = fall.art ?? 'unterbrochen';
+      const frage = art === 'kontakt' ? 'Welcher Kontakt schliesst nie?'
+        : art === 'vertauscht' ? 'Welche Ader ist vertauscht?' : 'Welche Ader ist unterbrochen?';
+      const optionen = art === 'kontakt'
+        ? werkstatt.kontaktPins(projekt).map(pin => `<option value="${esc(pin)}" ${pin === e.diagnoseStand?.vermutung ? 'selected' : ''}>${esc(modell.pinNamen(pin))}</option>`)
+        : projekt.adern.filter(a => a.nach).map(a =>
+          `<option value="${a.id}" ${a.id === e.diagnoseStand?.vermutung ? 'selected' : ''}>${esc(aderName(a))}</option>`);
       dialog('Diagnose abgeben', `
-        <label>Welche Ader ist unterbrochen? <select name="ader">${projekt.adern.filter(a => a.nach).map(a =>
-          `<option value="${a.id}" ${a.id === e.diagnoseStand?.vermutung ? 'selected' : ''}>${esc(aderName(a))}</option>`).join('')}</select></label>
+        <label>${frage} <select name="ader">${optionen.join('')}</select></label>
       `, 'Diagnose prüfen', daten => {
         const vermutung = String(daten.get('ader') ?? '');
         schreiben({ ...e, diagnoseStand: { ...e.diagnoseStand!, vermutung } });
-        hinweis = vermutung === fall.ader ? 'Die Diagnose stimmt. Das Messprotokoll bleibt in der Lernkopie.'
-          : 'Diese Ader ist nicht unterbrochen. Vergleiche deine Messungen und prüfe erneut.';
+        hinweis = werkstatt.fehlerStellen(fall).includes(vermutung) ? 'Die Diagnose stimmt. Das Messprotokoll bleibt in der Lernkopie.'
+          : art === 'unterbrochen' ? 'Diese Ader ist nicht unterbrochen. Vergleiche deine Messungen und prüfe erneut.'
+            : 'Das ist nicht die Fehlerstelle. Vergleiche deine Messungen und prüfe erneut.';
       });
     }
 
@@ -2968,6 +3004,13 @@ const Temperaturalarm = (() => {
       return modell.durchgang(projekt, ergebnis, ersterPin, zweiterPin) ? 'Durchgang' : 'Unterbrochen';
     }
 
+    // Schaltzustand zum Messzeitpunkt: betätigte Bedienteile und angezogene Relais, höchstens 120 Zeichen.
+    function schaltzustand(): string {
+      const bedient = modell.bedienung.filter(b => !!stellungen[b.id]).map(b => b.id + ' gedrückt');
+      const relais = Object.entries(ergebnis.spulen).filter(([, an]) => an).map(([id]) => id + ' angezogen');
+      return [...bedient, ...relais].join(', ').slice(0, 120) || 'alles in Ruhe';
+    }
+
     function protokollEintraege(): Messung[] {
       const schritte = werkstatt.fehlerAktiv(projekt)?.schritte ?? [];
       const diagnose = projekt.entwurf?.diagnoseStand?.messungen.map((wert, i) => ({
@@ -3019,17 +3062,34 @@ const Temperaturalarm = (() => {
       const bild = `${aktion('messspitze', 'Rot', 'rot', `aria-label="Rote Messspitze setzen" aria-pressed="${messspitze === 'rot'}"`)}
         ${aktion('messspitze', 'Schwarz', 'schwarz', `aria-label="Schwarze Messspitze setzen" aria-pressed="${messspitze === 'schwarz'}"`)}
         ${zangenKnopf}
-        ${aktion('messung-merken', 'Messwert speichern', '', messbar ? '' : 'disabled')}
+        ${aktion('messung-merken', 'Messwert übernehmen', '', messbar ? '' : 'disabled')}
         ${aktion('messverlauf', 'Messprotokoll', '', `aria-expanded="${messprotokollOffen}"`)}`;
       if (geraet.innerHTML !== bild) geraet.innerHTML = bild;
       if (!messprotokollOffen) return;
       const liste = protokollEintraege();
+      const eigene = projekt.messungen?.length ?? 0;
       const name = (pin: string) => modell.istPin(pin) ? modell.pinNamen(pin) : pin;
-      const inhalt = `<h2>Messprotokoll</h2>${liste.length ? `<ol>${liste.map((m, i) =>
-        '<li>' + aktion('messung-zeigen', esc(name(m.von) + ' ↔ ' + name(m.nach) + ' · ' +
-          (typeof m.wert === 'boolean' ? (m.wert ? 'Durchgang' : 'Unterbrochen') : wert(m.wert, 'V'))), String(i),
-          modell.istPin(m.von) && modell.istPin(m.nach) ? '' : 'disabled') + '</li>').join('')}</ol>`
-        : '<p>Speichere eine Messung, um sie hier wiederzufinden.</p>'}`;
+      const zeilen = liste.map((m, i) => {
+        const nr = i + 1;
+        const wertText = typeof m.wert === 'boolean' ? (m.wert ? 'Durchgang' : 'Unterbrochen') : wert(m.wert, 'V');
+        const zeit = m.zeit ? new Date(m.zeit).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }) : '';
+        const zustand = [m.zustand ?? '', zeit].filter(Boolean).join(' · ') || '–';
+        const aktionZelle = i < eigene
+          ? aktion('messung-entfernen', 'Entfernen', String(i), `aria-label="Messung ${nr} entfernen"`)
+          : '<span>Teil der Diagnose</span>';
+        return `<tr><th scope="row">${nr}</th>
+          <td>${aktion('messung-zeigen', esc(name(m.von) + ' ↔ ' + name(m.nach)), String(i),
+            modell.istPin(m.von) && modell.istPin(m.nach) ? '' : 'disabled')}</td>
+          <td>${m.art === 'durchgang' ? 'Durchgang' : 'Spannung'}</td>
+          <td>${esc(wertText)}</td><td>${esc(zustand)}</td><td>${aktionZelle}</td></tr>`;
+      }).join('');
+      const inhalt = `<h2>Messprotokoll</h2>${liste.length ? `<table class="ta-messtabelle">
+        <caption>Gespeicherte Messwerte</caption>
+        <thead><tr><th scope="col">Nr.</th><th scope="col">Messstelle</th><th scope="col">Art</th>
+          <th scope="col">Wert</th><th scope="col">Schaltzustand</th><th scope="col">Aktion</th></tr></thead>
+        <tbody>${zeilen}</tbody></table>`
+        : '<p>Übernimm einen Messwert, um ihn hier wiederzufinden.</p>'}
+        <div class="ta-reihe">${aktion('messung-leeren', 'Protokoll leeren', '', eigene ? '' : 'disabled')}</div>`;
       if (verlauf.innerHTML !== inhalt) verlauf.innerHTML = inhalt;
     }
 
@@ -3539,9 +3599,10 @@ const Temperaturalarm = (() => {
         }
         case 'reparatur': {
           const fall = werkstatt.fehlerAktiv(projekt);
-          if (!fall || projekt.entwurf?.diagnoseStand?.vermutung !== fall.ader) return;
+          const vermutung = projekt.entwurf?.diagnoseStand?.vermutung;
+          if (!fall || !projekt.entwurf || vermutung === undefined || !werkstatt.fehlerStellen(fall).includes(vermutung)) return;
           const p = werkstatt.kopie(Ids.long(), projekt, projekt.entwurf.front);
-          p.adern = p.adern.map(a => a.id === fall.ader ? { ...a, nach: null } : a);
+          if (!fall.art || fall.art === 'unterbrochen') p.adern = p.adern.map(a => a.id === fall.ader ? { ...a, nach: null } : a);
           eigeneKopie(p, 'Schliesse die offene Ader an und prüfe die Lösung.');
           break;
         }
@@ -3977,12 +4038,26 @@ const Temperaturalarm = (() => {
           const messwert = modus === 'messen' ? modell.spannung(projekt, ergebnis, ersterPin, zweiterPin)
             : modell.durchgang(projekt, ergebnis, ersterPin, zweiterPin);
           if (messwert === null) { hinweis = 'Der Messwert ist nicht bestimmbar.'; break; }
-          const messung = { art: modus, von: ersterPin, nach: zweiterPin, wert: messwert };
+          const messung: Messung = { art: modus, von: ersterPin, nach: zweiterPin, wert: messwert,
+            zustand: schaltzustand(), zeit: new Date().toISOString() };
           setzen({ ...projekt, messungen: [...(projekt.messungen ?? []).slice(-49), messung] });
           messprotokollOffen = true;
-          hinweis = 'Messung gespeichert.';
+          hinweis = 'Messwert übernommen.';
           break;
         }
+        case 'messung-entfernen': {
+          const index = Number(id);
+          setzen({ ...projekt, messungen: (projekt.messungen ?? []).filter((_, i) => i !== index) });
+          hinweis = 'Messwert entfernt.';
+          break;
+        }
+        case 'messung-leeren':
+          dialog('Protokoll leeren', `<p>Alle ${projekt.messungen?.length ?? 0} übernommenen Messwerte werden aus dem Protokoll genommen.
+            Messungen einer Fehlersuche bleiben erhalten.</p>`, 'Protokoll leeren', () => {
+            setzen({ ...projekt, messungen: [] });
+            hinweis = 'Protokoll geleert.';
+          });
+          return;
         case 'messung-zeigen': {
           const m = protokollEintraege()[Number(id)];
           if (!m || !modell.istPin(m.von) || !modell.istPin(m.nach)) return;

@@ -26,7 +26,8 @@ const TemperaturalarmModell = (() => {
   type Ader = { id: string; von: string; nach: string | null; ziel: string; abgezogen?: boolean;
     wegpunkte?: Punkt[]; farbe?: Aderfarbe; kennzeichen?: Kennzeichen | null; bruecke?: true };
   type Kabelweg = { von: Geraet; nach: Geraet; punkte: Punkt[]; typ?: string; adern?: string[]; name?: string };
-  type Messung = { art: 'messen' | 'durchgang'; von: string; nach: string; wert: number | boolean };
+  type Messung = { art: 'messen' | 'durchgang'; von: string; nach: string; wert: number | boolean;
+    zustand?: string; zeit?: string };
   type Projekt = { id: string; aufgabe?: VorlageCode; entwurf?: Entwurf; art: 'fertig' | 'uebung' | 'fehler';
     adern: Ader[]; orte: Record<Geraet, Punkt>; kabel: Kabelweg[]; letzteAdernummer?: number; messungen?: Messung[] };
   type Teil = { id: string; bmk: Geraet; zeichen: string; klemmen: string[]; punkt: Punkt; abschnitt?: string; werte?: Record<string, number>; drehung?: number; katalog?: KatalogId; beschriftungen?: Record<string, string>; eigen?: EigenesGeraet; leiste?: string; klemmennummer?: number };
@@ -210,7 +211,13 @@ const TemperaturalarmModell = (() => {
     widerstand?: number; bild?: string;
   };
   type Messauftrag = { art: 'messen' | 'durchgang'; von: string; nach: string; hinweis: string };
-  type Fehlersuche = { ader: string; schritte: Messauftrag[]; adern?: Ader[]; text?: string };
+  // Art der Fehlerstelle. Fehlt sie, gilt 'unterbrochen' (alte Daten bleiben gleich).
+  // vertauscht: die Enden der beiden Adern in `tausch` sind getauscht.
+  // kontakt: der Kontakt `kontakt` (Klemme, z. B. 'K1:13') schliesst nie.
+  const fehlerarten = ['unterbrochen', 'vertauscht', 'kontakt'] as const;
+  type Fehlerart = typeof fehlerarten[number];
+  type Fehlersuche = { ader: string; schritte: Messauftrag[]; adern?: Ader[]; text?: string;
+    art?: Fehlerart; tausch?: [string, string]; kontakt?: string };
   type DiagnoseStand = { messungen: (number | boolean)[]; vermutung?: string };
   type Schutzstand = Record<string, { art: 'Fehlerstrom' | 'Überstrom'; ampere: number }>;
 
@@ -815,9 +822,30 @@ const TemperaturalarmModell = (() => {
   const fehlerAktiv = (p: Projekt) => p.entwurf?.lernkopie ? p.entwurf.auftrag?.fehlersuche : undefined;
   const fehlendeBauteile = (p: Projekt) => p.entwurf?.lernkopie && !fehlerAktiv(p)
     ? (p.entwurf.auftrag?.freieBauteile ?? []).filter(id => !p.entwurf!.eingesetzt?.includes(id)) : [];
+  // Die Fehlerstelle wirkt nur in der Simulation; die gezeichneten Adern bleiben unverändert.
+  const fehlerAdern = (adern: Ader[], fehler: Fehlersuche): Ader[] => {
+    const art = fehler.art ?? 'unterbrochen';
+    // Ein Kontakt schliesst nie, wenn die Ader an seiner Klemme keinen Strom führt.
+    if (art === 'kontakt') return adern.filter(a => a.von !== fehler.kontakt && a.nach !== fehler.kontakt);
+    if (art === 'vertauscht' && fehler.tausch) {
+      const [ersteId, zweiteId] = fehler.tausch;
+      const erste = adern.find(a => a.id === ersteId), zweite = adern.find(a => a.id === zweiteId);
+      const nachErste = erste?.nach, nachZweite = zweite?.nach;
+      if (!nachErste || !nachZweite) return adern;
+      return adern.map(a => a.id === ersteId ? { ...a, nach: nachZweite, ziel: nachZweite }
+        : a.id === zweiteId ? { ...a, nach: nachErste, ziel: nachErste } : a);
+    }
+    return adern.filter(a => a.id !== fehler.ader);
+  };
+  const fehlerStellen = (fall: Fehlersuche | undefined): string[] => !fall ? []
+    : fall.art === 'vertauscht' ? [...(fall.tausch ?? [])]
+      : fall.art === 'kontakt' ? (fall.kontakt ? [fall.kontakt] : []) : [fall.ader];
+  // Klemmen von Geräten, die einen Kontakt schalten. Vorlage für die Auswahl bei 'kontakt'.
+  const kontaktPins = (p: Projekt): string[] => (p.entwurf?.teile ?? [])
+    .flatMap(t => Stromfluss.stellungenVon(t.zeichen).length ? t.klemmen.map(nr => t.id + ':' + nr) : []);
   const wirksameAdern = (p: Projekt): Ader[] => {
     const fehler = fehlerAktiv(p);
-    if (fehler) return p.adern.filter(a => a.id !== fehler.ader);
+    if (fehler) return fehlerAdern(p.adern, fehler);
     const fehlend = new Set(fehlendeBauteile(p));
     if (!fehlend.size) return p.adern;
     const pins = new Set(p.entwurf!.teile.filter(t => fehlend.has(t.bmk)).flatMap(t => t.klemmen.map(nr => t.id + ':' + nr)));
@@ -925,11 +953,13 @@ const TemperaturalarmModell = (() => {
       && !teilIds.has(fall.signal) && [...(fall.schritte ?? []), fall]
         .every(schritt => Object.keys(schritt.stellungen).every(key => !teilIds.has(key))));
     const diagnose = e.auftrag?.fehlersuche;
-    const fehlerAdern = diagnose ? adernFiltern(diagnose.adern ?? e.auftrag?.muster ?? projekt.adern) : [];
-    const fehlerBleibt = !!diagnose && fehlerAdern.some(a => a.id === diagnose.ader)
-      && diagnose.schritte.every(s => bleibt(s.von) && bleibt(s.nach));
+    const fehlerAdernNeu = diagnose ? adernFiltern(diagnose.adern ?? e.auftrag?.muster ?? projekt.adern) : [];
+    const fehlerBleibt = !!diagnose && fehlerAdernNeu.some(a => a.id === diagnose.ader)
+      && diagnose.schritte.every(s => bleibt(s.von) && bleibt(s.nach))
+      && (diagnose.art !== 'vertauscht' || (diagnose.tausch ?? []).every(id => fehlerAdernNeu.some(a => a.id === id && a.nach)))
+      && (diagnose.art !== 'kontakt' || (!!diagnose.kontakt && bleibt(diagnose.kontakt)));
     const auftrag = e.auftrag ? { text: e.auftrag.text,
-      ...(fehlerBleibt && diagnose ? { fehlersuche: { ...diagnose, adern: fehlerAdern } } : {}),
+      ...(fehlerBleibt && diagnose ? { fehlersuche: { ...diagnose, adern: fehlerAdernNeu } } : {}),
       ...(e.auftrag.muster ? { muster: adernFiltern(e.auftrag.muster) } : {}),
       ...(e.auftrag.start ? { start: adernFiltern(e.auftrag.start) } : {}),
       ...(e.auftrag.freieBauteile ? { freieBauteile: e.auftrag.freieBauteile.filter(id => gruppen.has(id)) } : {}),
@@ -1409,6 +1439,8 @@ const TemperaturalarmModell = (() => {
         && (p.messungen === undefined || (Array.isArray(p.messungen) && p.messungen.length <= 50
           && p.messungen.every(m => m && typeof m.von === 'string' && m.von.length <= 60
             && typeof m.nach === 'string' && m.nach.length <= 60 && m.von !== m.nach
+            && (m.zustand === undefined || istText(m.zustand, 120))
+            && (m.zeit === undefined || istText(m.zeit, 40))
             && (m.art === 'messen' ? typeof m.wert === 'number' && Number.isFinite(m.wert) && m.wert >= 0
               : m.art === 'durchgang' && typeof m.wert === 'boolean'))))
         && Array.isArray(p.kabel) && p.kabel.every(k => !!k && istGeraet(k.von) && istGeraet(k.nach)
@@ -1506,6 +1538,16 @@ const TemperaturalarmModell = (() => {
       new Set(e.eingesetzt).size !== e.eingesetzt.length ||
       !e.eingesetzt.every(id => auftrag.freieBauteile?.includes(id)))) return false;
     const fall = auftrag.fehlersuche;
+    if (fall !== undefined && fall.art !== undefined && !(fehlerarten as readonly string[]).includes(fall.art)) return false;
+    if (fall !== undefined && (fall.art === 'vertauscht') !== (fall.tausch !== undefined)) return false;
+    if (fall !== undefined && fall.art === 'vertauscht' && (!Array.isArray(fall.tausch) || fall.tausch.length !== 2
+      || fall.tausch[0] === fall.tausch[1] || !fall.tausch.every(id => (fall.adern ?? auftrag.muster ?? p.adern)
+        .some(a => a.id === id && a.nach)))) return false;
+    if (fall !== undefined && (fall.art === 'kontakt') !== (fall.kontakt !== undefined)) return false;
+    if (fall !== undefined && fall.art === 'kontakt' && (typeof fall.kontakt !== 'string' || !pins.has(fall.kontakt)
+      || !e.teile.some(t => fall.kontakt!.startsWith(t.id + ':') && Stromfluss.stellungenVon(t.zeichen).length > 0))) return false;
+    if (fall !== undefined && fall.art === 'kontakt' && !(fall.adern ?? auftrag.muster ?? p.adern)
+      .some(a => a.id === fall.ader && (a.von === fall.kontakt || a.nach === fall.kontakt))) return false;
     if (fall !== undefined && (!struktur(fall) || typeof fall.ader !== 'string'
       || (fall.text !== undefined && !istText(fall.text, 1000))
       || (fall.adern !== undefined && !adernGueltig(fall.adern))
@@ -1517,7 +1559,8 @@ const TemperaturalarmModell = (() => {
     if (d !== undefined && (!e.lernkopie || !fall || !struktur(d) || !Array.isArray(d.messungen)
       || d.messungen.length > fall.schritte.length || !d.messungen.every((m, i) => fall.schritte[i]!.art === 'durchgang'
         ? typeof m === 'boolean' : typeof m === 'number' && Number.isFinite(m) && m >= 0)
-      || (d.vermutung !== undefined && !p.adern.some(a => a.id === d.vermutung)))) return false;
+      || (d.vermutung !== undefined && !p.adern.some(a => a.id === d.vermutung)
+        && !(fall.art === 'kontakt' && d.vermutung === fall.kontakt)))) return false;
     const faelle = faelleVon(auftrag);
     if (!Array.isArray(faelle) || faelle.length > 20 || (e.lernkopie && (fall ? !d : !auftrag.muster || !auftrag.start || !faelle.length))) return false;
     const vorlage = entwurfsvorlage(p);
@@ -1607,7 +1650,7 @@ const TemperaturalarmModell = (() => {
       const ist = motor ? modell.motorBestromt(projekt, stand.ergebnis, motor) : modell.signalAn(signal, stand.ergebnis, stand.uhren);
       const bestanden = ist === fall.aktiv;
       const diagnose = gruppe ? modell.diagnose(projekt, stand.ergebnis, gruppe) : null;
-      const hinweisPin = bestanden ? undefined : diagnose?.offen?.ziel ?? diagnose?.kontakt?.von
+      const hinweisPin = bestanden || fehlerAktiv(projekt) ? undefined : diagnose?.offen?.ziel ?? diagnose?.kontakt?.von
         ?? erwarteteKlemme;
       return { name, bestanden, meldung: signal.name + ' ist ' + (ist ? 'aktiv' : 'inaktiv') +
         (hinweisPin ? '. Kontrolliere den Anschluss an ' + modell.pinNamen(hinweisPin) : '') +
@@ -1632,5 +1675,5 @@ const TemperaturalarmModell = (() => {
   };
   const fuerProjekt = (p: Projekt) => p.entwurf ? fuer('eigen', entwurfsvorlage(p)) : modelle[vorlagenCode(p)];
   return { ...modelle.alarm, modelle, codes, aufgabeVon, istAufgabe, istModus, istProjekt, fuerProjekt, klemmenLeisten, klemmenNummerieren, klemmeVerschieben, klemmeLeisteSetzen, klemmeBruecke,
-    katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, amperemeterEinsetzen, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen };
+    katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, amperemeterEinsetzen, fehlerarten, fehlerStellen, kontaktPins, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen };
 })();
