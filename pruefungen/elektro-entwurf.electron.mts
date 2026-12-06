@@ -173,7 +173,8 @@ try {
     }
     if (updateSetup) {
       await app.evaluate(({ BrowserWindow }) => {
-        const fenster = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().startsWith('redion-local://app/'));
+        const fenster = BrowserWindow.getAllWindows().find((w: { webContents: { getURL: () => string } }) =>
+          w.webContents.getURL().startsWith('redion-local://app/'));
         if (!fenster) throw new Error('Das Redion-Fenster fehlt.');
         fenster.webContents.setZoomFactor(1);
       });
