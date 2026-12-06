@@ -1057,3 +1057,45 @@ body[data-bewegung="ruhig"] .sp-wrap .sp-flaeche .sp-umgelegt .sp-klinge{animati
 .sp-kapitelfenster button { align-self:flex-end; margin:4px 8px; min-height:44px; color:inherit;
   background:var(--bg); border:1px solid var(--line); border-radius:7px; padding:4px 12px }
 .sp-kapitelfenster iframe { flex:1; min-height:0; width:100%; border:0 }
+
+
+/* Electro Studio: Ansichten gehören zu derselben Zeichnung. Kein Overlay
+   über Klemmen und keine zweite Arbeitsfläche für Verdrahtungslisten. */
+.sp-wrap > .sp-studio-ansichten {
+  display:flex; gap:4px; align-items:center; overflow-x:auto;
+  padding:4px 10px; border-bottom:1px solid var(--line);
+  background:var(--bg-card);
+}
+.sp-wrap > .sp-studio-ansichten[hidden] {display:none}
+.sp-studio-ansichten button {
+  flex:0 0 auto; min-height:36px; padding:5px 12px;
+  border:1px solid transparent; border-radius:8px;
+  color:var(--text-dim); background:transparent; font:inherit;
+  font-size:13px; cursor:pointer;
+}
+.sp-studio-ansichten button[aria-pressed="true"] {
+  color:var(--accent-text); background:var(--bg-hover);
+  border-color:var(--line); font-weight:650;
+}
+.sp-studio-ansichten button:focus-visible {
+  outline:2px solid var(--accent-text); outline-offset:-2px;
+}
+.sp-wrap:is([data-studio-ansicht="netze"],[data-studio-ansicht="bauteile"],[data-studio-ansicht="diagnose"]) > .sp-pruef-fach:not([hidden]) {
+  position:relative; inset:auto; z-index:auto; width:auto;
+  max-height:clamp(220px,36vh,400px); margin:0;
+  border-radius:0; box-shadow:none; animation:none;
+}
+.sp-wrap .sp-leitung.sp-netz-fokus {
+  stroke:#258ad6; stroke-width:4.5; stroke-dasharray:none;
+}
+.sp-wrap .sp-pruef-bestand[aria-pressed="true"] {
+  border-color:var(--accent-text); background:var(--bg-hover);
+}
+.sp-wrap .sp-spannung-knopf {
+  min-height:36px; flex:0 0 auto; padding:5px 10px;
+  background:var(--bg-card); color:var(--text); border:1px solid var(--line);
+  border-radius:8px; font:inherit; font-size:13px; cursor:pointer;
+}
+@media(pointer:coarse) {
+  .sp-studio-ansichten button,.sp-wrap .sp-spannung-knopf {min-height:44px}
+}
