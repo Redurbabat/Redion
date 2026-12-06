@@ -767,3 +767,62 @@ test('Fehlersuche (Paket B): ein Kontakt, der nie schliesst, lässt den Verbrauc
   assert.deepEqual(kontakt.adern, gesund.adern);
   assert.deepEqual(m.kontaktPins(kontakt).includes('Q1k1:1'), true);
 });
+
+// Gerät austauschen (Etappe 5, Punkt 9): Vorschau, Umhängen der Adern, Export → Import.
+function schalterSchaltung(katalogSchalter = 'schalter') {
+  let p = m.leer('austausch-test');
+  p = m.einfuegen(p, 'quelle', null, [100, 100])!;
+  p = m.einfuegen(p, 'lampe', null, [300, 100])!;
+  p = m.einfuegen(p, katalogSchalter, null, [200, 100])!;
+  return { ...p, adern: [
+    { id: 'a1', von: 'G1:L', nach: 'S1:1', ziel: 'S1:1' },
+    { id: 'a2', von: 'S1:2', nach: 'P1:X1', ziel: 'P1:X1' },
+    { id: 'a3', von: 'G1:N', nach: 'P1:X2', ziel: 'P1:X2' }
+  ] };
+}
+
+test('Gerät austauschen: Schalter gegen Wechselschalter übernimmt alle Adern nach gleichem Klemmennamen', () => {
+  const p = schalterSchaltung();
+  assert.ok(m.austauschErsatz(p.entwurf!.teile.find((t: any) => t.id === 'S1')!).includes('wechsler'));
+  const plan = m.austauschPlan(p, 'S1', 'wechsler');
+  assert.equal(plan.fehler, undefined);
+  assert.equal(plan.uebernommen, 2);
+  assert.equal(plan.neuZuordnen, 0);
+  const neu = m.austauschen(p, 'S1', 'wechsler');
+  assert.ok(neu);
+  assert.equal(neu!.id, 'S1', 'Kennung bleibt, der Kennbuchstabe S passt');
+  const teil = neu!.projekt.entwurf!.teile.find((t: any) => t.id === 'S1')!;
+  assert.equal(teil.zeichen, 'ch-schema3');
+  assert.equal(teil.klemmen.join(' '), '3 1 2');
+  assert.equal(neu!.projekt.adern.find((a: any) => a.id === 'a1')!.nach, 'S1:1');
+  assert.equal(neu!.projekt.adern.find((a: any) => a.id === 'a2')!.von, 'S1:2');
+  assert.ok(m.istProjekt(neu!.projekt));
+  const zurueck = m.importieren(m.exportieren(neu!.projekt), 'austausch-test');
+  assert.equal(JSON.stringify(zurueck), JSON.stringify({ ...neu!.projekt, id: 'austausch-test' }));
+});
+
+test('Gerät austauschen: nicht passende Klemme wird als neu zuzuordnen gemeldet und kann offen bleiben', () => {
+  let p = schalterSchaltung('wechsler');
+  p = m.einfuegen(p, 'lampe', null, [300, 200])!;
+  p.adern = p.adern.map((a: any) => a.id === 'a1' ? { ...a, von: 'G1:L', nach: 'S1:1', ziel: 'S1:1' } : a)
+    .concat({ id: 'a4', von: 'S1:3', nach: 'P2:X1', ziel: 'P2:X1' });
+  const plan = m.austauschPlan(p, 'S1', 'schalter');
+  assert.equal(plan.neuZuordnen, 1, 'die Klemme 3 hat am Schalter keinen Namen');
+  assert.equal(plan.zeilen.find((z: any) => z.alt === '3')!.uebernommen, false);
+  const offen = m.austauschen(p, 'S1', 'schalter', { '3': '' });
+  assert.ok(offen);
+  const a4 = offen!.projekt.adern.find((a: any) => a.id === 'a4')!;
+  assert.equal(a4.von, 'P2:X1');
+  assert.equal(a4.nach, null, 'das Ende an der Klemme 3 ist offen, die Ader bleibt');
+  assert.ok(m.istProjekt(offen!.projekt));
+  // Die Klemme 1 gehört schon der Ader 1 (gleicher Name): eine zweite Zuordnung dorthin ist abgelehnt.
+  assert.match(m.austauschPlan(p, 'S1', 'schalter', { '3': '1' }).fehler ?? '', /nicht frei/);
+});
+
+test('Gerät austauschen: Ader ohne zweites Ende kann nicht offen bleiben, Gegenstellen ohne Ersatz sind abgelehnt', () => {
+  const p = schalterSchaltung('wechsler');
+  p.adern = [...p.adern, { id: 'a4', von: 'S1:3', nach: null, ziel: 'S1:3' }];
+  assert.match(m.austauschPlan(p, 'S1', 'schalter', { '3': '' }).fehler ?? '', /zweites Ende/);
+  assert.equal(m.austauschErsatz(p.entwurf!.teile.find((t: any) => t.id === 'G1')!).length, 0);
+  assert.equal(m.austauschPlan(p, 'S1', 'lampe').fehler !== undefined, true);
+});
