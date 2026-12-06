@@ -904,3 +904,20 @@
   /* §37 Nebenweg: nur mit Maus in kurzen Fenstern (Windows bei 125/150 %), damit der Plan Platz behält. */
   .ta-werkzeuge button, .ta-labor .ta-werkzeuggruppe .ta-taetigkeit button { min-height: 36px; }
 }
+
+
+@media (pointer: coarse) {
+  .ta-labor .ta-werkzeuggruppe .ta-taetigkeit button { min-height: var(--touch-min, 44px); }
+}
+
+@container ta-labor (max-width: 580px) {
+  .ta-katalog .ta-katalog-vorschau section {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 8px;
+    width: 100%;
+  }
+  .ta-katalog .ta-katalog-vorschau :is(h3, p) { grid-column: 2; }
+  .ta-katalog .ta-vorschau-zeichen { grid-column: 1; grid-row: 1 / span 3; }
+}

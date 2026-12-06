@@ -43,8 +43,10 @@ try {
     await klick('Leeres Projekt');
     await klick('Bauteilpalette');
     await suche.fill('Minuterie');
-    await taste('Treppenhausautomat').getByText('Klemmen A1 · A2', { exact: true }).waitFor();
-    assert.equal(await taste('Treppenhausautomat').locator('svg').count(), 1);
+    await taste('Treppenhausautomat').focus();
+    const vorschau = labor.getByRole('region', { name: 'Vorschau Treppenhausautomat', exact: true });
+    await vorschau.getByText('A1, A2', { exact: true }).waitFor();
+    assert.equal(await vorschau.locator('svg').count(), 1);
     await suche.fill('Wechselspannungsquelle');
     if (mobil) {
       await klick('Wechselspannungsquelle');
@@ -82,10 +84,10 @@ try {
       assert.notEqual(verschoben, vorher);
       assert.equal(await lampe.evaluate(el => document.activeElement === el), true);
       const rueck = labor.getByRole('button', { name: 'Rückgängig', exact: true, includeHidden: true });
-      assert.equal(await rueck.getAttribute('aria-description'), 'Bauteil verschieben');
+      assert.equal(await rueck.getAttribute('aria-description'), 'Rückgängig: Bauteil verschieben');
       await klick('Rückgängig');
       assert.equal(await lampe.getAttribute('transform'), vorher);
-      await labor.locator('.ta-meldung').getByText('Bauteil verschieben rückgängig gemacht.', { exact: true }).waitFor();
+      await labor.locator('.ta-meldung').getByText('Rückgängig: Bauteil verschieben', { exact: true }).waitFor();
       await klick('Wiederholen');
       assert.equal(await lampe.getAttribute('transform'), verschoben);
     }
@@ -112,7 +114,7 @@ try {
     await pin('P1:X2').press('Enter');
     assert.equal(await plan.locator('.ta-ader.aktiv').count(), 2);
     assert.equal(await labor.getByRole('button', { name: 'Rückgängig', exact: true, includeHidden: true })
-      .getAttribute('aria-description'), 'Ader zeichnen');
+      .getAttribute('aria-description'), 'Rückgängig: Ader zeichnen');
     if (!mobil) {
       await plan.locator('.ta-ader[data-id="a1"]').press('Enter');
       const knick = plan.getByRole('button', { name: 'Knickpunkt 1', exact: true });

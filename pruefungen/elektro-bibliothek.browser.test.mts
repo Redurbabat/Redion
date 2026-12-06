@@ -137,7 +137,7 @@ try {
     const linien = () => plan.locator('.ta-fuehrungslinie').count();
     const ziel = await lage(erster), zieh = await lage(lampe);
     const scale = await plan.evaluate(svg => (svg as SVGSVGElement).getScreenCTM()!.a);
-    await teil(lampe).scrollIntoViewIfNeeded();
+    await teil(lampe).evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
     const sicht = await teil(lampe).boundingBox();
     assert.ok(sicht, 'Das Bauteil ist sichtbar');
     const sx = sicht.x + sicht.width / 2, sy = sicht.y + sicht.height / 2;

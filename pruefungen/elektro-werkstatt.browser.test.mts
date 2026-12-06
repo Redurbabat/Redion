@@ -21,15 +21,6 @@ try {
         : route.abort();
     });
     const page = await context.newPage();
-    await page.addInitScript(() => {
-      const impulse: number[] = [];
-      const abspielen = AudioBufferSourceNode.prototype.start;
-      AudioBufferSourceNode.prototype.start = function (...args) {
-        if (!this.loop) impulse.push(this.playbackRate.value);
-        return abspielen.apply(this, args);
-      };
-      Object.assign(window, { elektroImpulse: impulse });
-    });
     page.setDefaultTimeout(8500);
     const fehler: string[] = [];
     page.on('pageerror', e => fehler.push(e.message));
@@ -51,20 +42,22 @@ try {
       await labor.getByRole('heading', { name, exact: true }).waitFor();
     };
     const pin = (id: string) => labor.locator('.ta-inspektor button[data-aktion="pin"][data-id="' + id + '"]');
-    const hoerbar = (tempo: number) => page.waitForFunction(tempo =>
-      (window as Window & { elektroImpulse?: number[] }).elektroImpulse?.some(t => Math.abs(t - tempo) < .001), tempo);
+    const hoerbar = (klang: string, phase: string) => page.waitForFunction(({ klang, phase }) =>
+      TemperaturalarmTon.protokoll.some(e => e.klang === klang && e.phase === phase), { klang, phase });
+    const tonprotokollLeeren = () => page.evaluate(() => { TemperaturalarmTon.protokoll.length = 0; });
 
     await anzeige('alarm', 'Temperaturalarm');
     await click('Ton einschalten');
     await taste('Ton ausschalten').waitFor();
     await arm('65 °C');
     await signal('P2 ertönt');
+    await tonprotokollLeeren();
     await click('S1 · Quittieren');
-    await hoerbar(1.04);
+    await hoerbar('taster', 'druck');
     await signal('P2 still');
     await signal('P1 leuchtet');
     await signal('K2 angezogen');
-    await hoerbar(.87);
+    await hoerbar('relais', 'an');
     await click('Ton ausschalten');
     await click('Fehlersuche');
     await arm('65 °C');
@@ -98,8 +91,9 @@ try {
     await signal('Summer Korridor ertönt');
     await signal('Summer Korridor still');
     await click('Ton einschalten');
+    await tonprotokollLeeren();
     await arm('Warten');
-    await hoerbar(.79);
+    await hoerbar('wippe', 'an');
     await click('Ton ausschalten');
     await signal('Warten · Büro leuchtet');
     await signal('Warten · Korridor leuchtet');
@@ -135,8 +129,9 @@ try {
     await signal('Büroglocke ertönt');
     await signal('Büroglocke still');
     await click('Ton einschalten');
+    await tonprotokollLeeren();
     await click('Rufziel · Büro');
-    await hoerbar(1.18);
+    await hoerbar('wippe', 'an');
     await click('Ton ausschalten');
     await arm('S1 · Rufen');
     await signal('Werkstatthorn ertönt');

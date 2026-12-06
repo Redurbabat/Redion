@@ -64,7 +64,7 @@ try {
       return namen.length;
     };
     assert.equal(await messenEintraege(), 1, 'In der Werkzeugzeile steht «Messen» nicht genau einmal');
-    assert.equal(await taste('Spannung messen').isVisible(), true, 'Der Modusknopf «Spannung messen» fehlt');
+    assert.equal(await taste('Spannung messen').isVisible(), false, 'Das Messwerkzeug erscheint schon beim Zeichnen');
 
     // (2) Der Schalter «Messen» schaltet die Messwerkzeuge ein, Zeichnen schaltet sie aus.
     await tippe(tatigkeit('Messen'));
@@ -76,7 +76,7 @@ try {
     assert.equal(await messgeraet.isVisible(), false, 'Zeichnen lässt die Messwerkzeuge stehen');
 
     // (3) Der Knopf «Spannung messen» schaltet denselben Modus, ohne dass «Messen» doppelt steht.
-    await tippe(taste('Spannung messen'));
+    await click('Spannung messen');
     assert.ok(await messgeraet.isVisible(), 'Der Knopf «Spannung messen» zeigt keine Messwerkzeuge');
     assert.equal(await messenEintraege(), 1, 'Nach dem Knopf «Spannung messen» steht «Messen» nicht mehr genau einmal');
     await tippe(tatigkeit('Zeichnen'));
