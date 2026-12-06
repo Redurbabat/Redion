@@ -12,12 +12,12 @@ Nach dem Update muss sich das Projekt wieder öffnen lassen.
 | 3 | Im Messmodus liegen Durchgang und Messspitzen griffbereit. Bauteile bleiben im Werkzeugmenü erreichbar. |
 | 4 | Versorgung zeigt Ein, Aus, Pause und ausgelösten Schutz. Alle Zustände prüfen. |
 | 5 | Redions Abstände, Fokus, Kontrast und Touch-Ziele an HIG-Grundsätzen prüfen. |
-| 6 | Bauteilsuche besteht. Vorschau von Symbol und Anschlüssen ergänzen. |
-| 7 | Raster und Ausrichtung bestehen. Pfeiltasten für ausgewählte Bauteile prüfen und ergänzen. |
+| 6 | Palette und Einfügefenster zeigen Fachzeichen und Klemmenbezeichnungen. Die Suche findet den Treppenhausautomaten auch unter «Minuterie». |
+| 7 | Raster und Ausrichtung bestehen. Pfeiltasten verschieben das fokussierte Bauteil im Stromlaufschema. |
 | 8 | Mehrfachauswahl, Ausrichtung und Kopie bestehen. Gruppen, interne Adern und Rückgängig zusammen abnehmen. |
 | 9 | Gerät mit Vorschau der Klemmenzuordnung ersetzen und Verdrahtung übernehmen. |
-| 10 | Rückgängig und Wiederholen mit der Bezeichnung des Bearbeitungsschritts. |
-| 11 | Rechtwinklige Vorschau, Wegpunkte und Abbruch bestehen. Bestehende Ecken per Maus und Tastatur umsetzen. |
+| 10 | Rückgängig und Wiederholen zeigen den Bearbeitungsschritt im Werkzeugmenü und bestätigen ihn nach der Aktion. |
+| 11 | Rechtwinklige Vorschau, Wegpunkte und Abbruch bestehen. Bestehende Ecken lassen sich mit Maus und Pfeiltasten verschieben. |
 | 12 | Farbe und Kennzeichen bestehen. Auswahl mehrerer Adern und gemeinsame Änderung ergänzen. |
 | 13 | Kreuzung und Abzweig bestehen. Unterscheidbarkeit im Schwarzweiss-PDF prüfen. |
 | 14 | Kabelwege und Aderzuordnung bestehen. Kabel an beiden Enden kennzeichnen. |
@@ -53,7 +53,7 @@ Nach dem Update muss sich das Projekt wieder öffnen lassen.
 | 44 | Projektdatei besteht. Import älterer Projekte und Vollständigkeit aller neuen Felder prüfen. |
 | 45 | Aderetiketten und Materialliste bestehen. Klemmen- und Aderliste einheitlich exportieren. |
 | 46 | Direkter PowerShell-Download. Release erzeugt zusätzlich eine SHA-256-Datei. |
-| 47 | Windows-Test installiert v1804, speichert ein Projekt, installiert das neue Setup und öffnet das Testprofil erneut. |
+| 47 | Windows-Test installiert die vorherige Vorabversion, speichert ein Projekt, installiert das neue Setup und öffnet das Testprofil erneut. |
 | 48 | Elektro-UI, Ton, Speichern und PDF in installierter Windows-App offline abnehmen. |
 | 49 | Installierte App bei 125 und 150 Prozent sowie im kleinen Fenster prüfen. |
 | 50 | Bildschirmfotos von Plan, Stromweg und Schaltfolge. Windows-Test sichert zusätzlich ein Foto des geöffneten Projekts nach dem Update. |

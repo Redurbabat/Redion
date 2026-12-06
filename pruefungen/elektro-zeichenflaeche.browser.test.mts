@@ -42,6 +42,9 @@ try {
 
     await klick('Leeres Projekt');
     await klick('Bauteilpalette');
+    await suche.fill('Minuterie');
+    await taste('Treppenhausautomat').getByText('Klemmen A1 · A2', { exact: true }).waitFor();
+    assert.equal(await taste('Treppenhausautomat').locator('svg').count(), 1);
     await suche.fill('Wechselspannungsquelle');
     if (mobil) {
       await klick('Wechselspannungsquelle');
@@ -72,6 +75,20 @@ try {
     await dialog.getByLabel('Betriebsmittelkennzeichen').fill('H1');
     await dialog.getByRole('button', { name: 'Kennzeichen speichern' }).click();
     await lampe.getByText('H1', { exact: true }).waitFor();
+    if (!mobil) {
+      const vorher = await lampe.getAttribute('transform');
+      await lampe.press('ArrowRight');
+      const verschoben = await lampe.getAttribute('transform');
+      assert.notEqual(verschoben, vorher);
+      assert.equal(await lampe.evaluate(el => document.activeElement === el), true);
+      const rueck = labor.getByRole('button', { name: 'Rückgängig', exact: true, includeHidden: true });
+      assert.equal(await rueck.getAttribute('aria-description'), 'Bauteil verschieben');
+      await klick('Rückgängig');
+      assert.equal(await lampe.getAttribute('transform'), vorher);
+      await labor.locator('.ta-meldung').getByText('Bauteil verschieben rückgängig gemacht.', { exact: true }).waitFor();
+      await klick('Wiederholen');
+      assert.equal(await lampe.getAttribute('transform'), verschoben);
+    }
 
     const pin = (id: string) => plan.locator('.ta-pin[data-id="' + id + '"]');
     await pin('G1:L').press('Enter');
@@ -87,11 +104,26 @@ try {
       await pin('G1:L').press('Enter');
       await pin('P1:X1').hover();
       await plan.locator('.ta-drahtvorschau text').getByText('H1:X1').waitFor();
+      const wegpunkt = await punkt(350, 220);
+      await page.mouse.click(wegpunkt.x, wegpunkt.y);
     }
     await pin('P1:X1').press('Enter');
     await pin('G1:N').press('Enter');
     await pin('P1:X2').press('Enter');
     assert.equal(await plan.locator('.ta-ader.aktiv').count(), 2);
+    assert.equal(await labor.getByRole('button', { name: 'Rückgängig', exact: true, includeHidden: true })
+      .getAttribute('aria-description'), 'Ader zeichnen');
+    if (!mobil) {
+      await plan.locator('.ta-ader[data-id="a1"]').press('Enter');
+      const knick = plan.getByRole('button', { name: 'Knickpunkt 1', exact: true });
+      const vorher = await knick.getAttribute('transform');
+      await knick.press('ArrowDown');
+      assert.notEqual(await knick.getAttribute('transform'), vorher);
+      await klick('Rückgängig');
+      await plan.locator('.ta-ader[data-id="a1"]').press('Enter');
+      assert.equal(await knick.getAttribute('transform'), vorher);
+      assert.equal(await plan.locator('.ta-ader.aktiv').count(), 2);
+    }
     await klick('Geräteansicht');
     await plan.locator('.ta-gehaeuse[data-id="H1"]').waitFor();
     await klick('Grundriss');

@@ -13,6 +13,8 @@ Dieses Dokument hält **ab jetzt jede neue Redion-Version** mit Versionsnummer, 
   führt zu seiner Stelle im Stromlaufschema.
 - Der Zeitregler zeigt frühere Schaltzustände. Die Schaltung läuft mit ihren
   aktuellen Einstellungen weiter.
+- Die Bauteilsuche zeigt Symbol und Klemmen. Pfeiltasten verschieben
+  Bauteile und Knickpunkte. Rückgängig und Wiederholen nennen die Änderung.
 - Abnahme und offene Aufgaben stehen in [Elektro-Werkstatt](doku/ELEKTRO-WERKSTATT-ZIEL.md).
 
 **ChatGPT-Live-Steuerung · 18. November 2026 (E791)**

@@ -228,7 +228,11 @@
 .ta-katalog-liste { display: grid; gap: 4px; overflow: auto; max-height: min(55vh, 495px); }
 .ta-labor .ta-katalog-liste button { display: flex; align-items: center; gap: 7px; text-align: start; padding: 6px 7px; }
 .ta-katalog-liste button[draggable="true"] { cursor: grab; }
-.ta-katalog-liste b { flex: 0 0 2rem; color: var(--ta-blue); text-align: center; }
+.ta-katalog-symbol { display: grid; place-items: center; flex: 0 0 34px; min-height: 32px; color: var(--ta-blue); }
+.ta-katalog-symbol svg { display: block; width: 30px; height: 30px; }
+.ta-katalog-angaben { min-width: 0; }
+.ta-katalog-angaben small { display: block; font-size: .75rem; color: var(--ta-dim); overflow-wrap: anywhere; }
+.ta-katalog-vorschau { display: flex; align-items: center; gap: 9px; padding: 6px 8px; background: var(--ta-flaeche); border-radius: 8px; }
 .ta-katalog-liste span { overflow-wrap: anywhere; font-size: .83rem; }
 .ta-katalog-liste p { color: var(--ta-dim); font-size: .84rem; }
 @container ta-labor (min-width: 970px) {
@@ -270,7 +274,7 @@
 }
 .ta-labor .ta-einpassen, .ta-labor .ta-fokusknopf { min-width: 44px; padding: 6px 8px; }
 .ta-labor .ta-einpassen[aria-pressed="true"] { background: var(--ta-flaeche); border-color: var(--ta-line); color: var(--text); }
-.ta-labor .ta-menuegruppe button:is([data-aktion="undo"], [data-aktion="redo"]) { width: 40px; padding: 0; }
+.ta-labor .ta-menuegruppe button:is([data-aktion="undo"], [data-aktion="redo"]) { min-width: 44px; text-align: start; }
 .ta-planbereich { display: grid; grid-template-columns: minmax(0, 1fr); }
 .ta-planstatus {
   display: flex;
