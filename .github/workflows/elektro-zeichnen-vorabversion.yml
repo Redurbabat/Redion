@@ -28,13 +28,13 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $install = Join-Path $env:RUNNER_TEMP 'Redion-Update'
-          $vorher = Join-Path $env:RUNNER_TEMP 'Redion-Zeichnen-v1807.exe'
-          Invoke-WebRequest -Uri 'https://github.com/Redurbabat/Redion/releases/download/elektro-zeichnen-v1807/Redion-Zeichnen-Windows-x64.exe' -OutFile $vorher
-          if ((Get-FileHash -Path $vorher -Algorithm SHA256).Hash -ne '5ebc4d6315b5619e52109d730f2bcc6319373592ec47e4054757c357d75f3984') {
+          $vorher = Join-Path $env:RUNNER_TEMP 'Redion-Zeichnen-v1810.exe'
+          Invoke-WebRequest -Uri 'https://github.com/Redurbabat/Redion/releases/download/elektro-zeichnen-v1810/Redion-Zeichnen-Windows-x64.exe' -OutFile $vorher
+          if ((Get-FileHash -Path $vorher -Algorithm SHA256).Hash -ne '97792b4c47dabf276b6587236630da9cd2f223293494f4513aebb01fb822e04e') {
             throw 'Prüfsumme der vorherigen Version stimmt nicht überein.'
           }
           $setup = Start-Process -FilePath $vorher -ArgumentList @('/S', "/D=$install") -PassThru -Wait
-          if ($setup.ExitCode -ne 0) { throw "Installation von v1807 fehlgeschlagen ($($setup.ExitCode))." }
+          if ($setup.ExitCode -ne 0) { throw "Installation von v1810 fehlgeschlagen ($($setup.ExitCode))." }
           $app = Join-Path $install 'Redion.exe'
           if (-not (Test-Path -LiteralPath $app -PathType Leaf)) { throw "Installierte EXE fehlt: $app" }
           node pruefungen/elektro-entwurf.electron.mts "--packaged=$app" --update-setup=build/windows-dist/Redion-Zeichnen-Windows-x64.exe --bilder=build/elektro-windows-test
@@ -68,6 +68,6 @@ jobs:
         run: |
           sha256sum Redion-Zeichnen-Windows-x64.exe > Redion-Zeichnen-Windows-x64.exe.sha256
           gh release create "$GITHUB_REF_NAME" Redion-Zeichnen-Windows-x64.exe Redion-Zeichnen-Windows-x64.exe.sha256 \
-            Redion-Windows-Projekt-nach-Update.png --verify-tag --prerelease --latest=false \
+            Redion-Windows-*.png --verify-tag --prerelease --latest=false \
             --title "Elektro-Werkstatt · Zeichnen und Verdrahten" \
-            --notes "Windows-x64-Setup mit Symbol- und Klemmenvorschau, Pfeiltasten zum Verschieben und benanntem Rückgängig-Verlauf. Das Setup wurde mit einem Projekt aus v1807 geprüft. Unsignierte Vorabversion."
+            --notes "Windows-x64-Setup mit gemeinsamer Aderfarbe und Kennzeichnung, Kabelbeschriftung an beiden Leitungsenden und Kabelzuordnung direkt im Installationsplan. Geprüft mit Update von v1810 und App-Skalierung bei 125 und 150 Prozent. Unsignierte Vorabversion."

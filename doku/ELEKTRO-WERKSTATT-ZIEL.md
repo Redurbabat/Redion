@@ -18,15 +18,15 @@ Nach dem Update muss sich das Projekt wieder öffnen lassen.
 | 9 | Gerät mit Vorschau der Klemmenzuordnung ersetzen und Verdrahtung übernehmen. |
 | 10 | Rückgängig und Wiederholen zeigen den Bearbeitungsschritt im Werkzeugmenü und bestätigen ihn nach der Aktion. |
 | 11 | Rechtwinklige Vorschau, Wegpunkte und Abbruch bestehen. Bestehende Ecken lassen sich mit Maus und Pfeiltasten verschieben. |
-| 12 | Farbe und Kennzeichen bestehen. Auswahl mehrerer Adern und gemeinsame Änderung ergänzen. |
+| 12 | In der Verdrahtung können mehrere Adern gemeinsam eine Farbe oder ein Kennzeichen erhalten. Eine gemeinsame Änderung lässt sich in einem Schritt zurücknehmen. |
 | 13 | Kreuzung und Abzweig bestehen. Unterscheidbarkeit im Schwarzweiss-PDF prüfen. |
-| 14 | Kabelwege und Aderzuordnung bestehen. Kabel an beiden Enden kennzeichnen. |
+| 14 | Kabelwege erhalten ein Kennzeichen an beiden Enden. Bezeichnung, Typ und zugehörige Adern bleiben im Projekt gespeichert. |
 | 15 | Reihenklemmen bestehen. Nummern, Brücken und durchgehende Anschlussliste abnehmen. |
 | 16 | Seitengleiche Klemmenmarkierung besteht. Auswahl beim Wechsel aller fünf Ansichten prüfen. |
 | 17 | Abschnitte und Sprünge zwischen Spule und Kontakt bestehen. Haupt- und Steuerstromkreis einer eigenen Übung abnehmen. |
 | 18 | Gerätefront und Anschlussseite bestehen. Bauformen, Klemmen und Lesbarkeit verbessern. |
 | 19 | Grundriss, Massstab und Hintergrund bestehen. Raum- und Gerätedarstellung abnehmen. |
-| 20 | Installationswege bestehen. Kabel und Dosen auf einer ausgewählten Strecke anzeigen. |
+| 20 | Ausgewählte Kabelstrecke zeigt ihre Enden, Länge, Kabeltyp und zugeordnete Adern. Abnahme mit Verteilerdosen folgt. |
 | 21 | Strom, Spannung ohne Stromfluss, inaktive Ader und offenes Ende in der Legende unterscheiden. Ruhige Darstellung und Aderfarben prüfen. |
 | 22 | Stromweg einer Lampe oder eines Motors aus der Statusanzeige öffnen. Einen belegten Stromweg und fehlenden Strom prüfen. |
 | 23 | Erkannten offenen Versorgungskontakt im Plan anspringen. Verdeckte Fehler in Übungen bleiben bei dieser Anzeige verborgen. |
@@ -55,7 +55,7 @@ Nach dem Update muss sich das Projekt wieder öffnen lassen.
 | 46 | Direkter PowerShell-Download. Release erzeugt zusätzlich eine SHA-256-Datei. |
 | 47 | Windows-Test installiert die vorherige Vorabversion, speichert ein Projekt, installiert das neue Setup und öffnet das Testprofil erneut. |
 | 48 | Elektro-UI, Ton, Speichern und PDF in installierter Windows-App offline abnehmen. |
-| 49 | Installierte App bei 125 und 150 Prozent sowie im kleinen Fenster prüfen. |
+| 49 | Nativer Test öffnet die installierte App bei 125 und 150 Prozent App-Skalierung, wechselt die Ansicht und erfasst beide Zustände. Windows-Anzeigeskalierung auf einem Endgerät bleibt offen. |
 | 50 | Bildschirmfotos von Plan, Stromweg und Schaltfolge. Windows-Test sichert zusätzlich ein Foto des geöffneten Projekts nach dem Update. |
 
 Erst nach nachgewiesener Bedienung auf der jeweiligen Plattform gilt der

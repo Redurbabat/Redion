@@ -445,6 +445,11 @@
 .ta-tabelle td, .ta-tabelle th { padding: 3px 8px; border-bottom: 1px solid var(--ta-line); white-space: nowrap; }
 .ta-tabelle tr.markiert { background: color-mix(in srgb, var(--ta-blue) 15%, var(--bg)); }
 .ta-leiterfilter { display: flex; flex-wrap: wrap; gap: 5px; padding: 8px; border-bottom: 1px solid var(--ta-line); }
+.ta-aderwahl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px; border-bottom: 1px solid var(--ta-line); }
+.ta-aderwahl span { font-size: .83rem; color: var(--ta-dim); }
+.ta-tabelle [role="checkbox"] { display: inline-flex; align-items: center; gap: 5px; }
+.ta-tabelle [role="checkbox"]::before { content: ''; width: 10px; height: 10px; border: 1px solid currentColor; border-radius: 3px; }
+.ta-tabelle [aria-checked="true"]::before { background: currentColor; }
 .ta-labor .ta-leiterfilter button { font-size: .85rem; }
 .ta-aderart { display: flex; align-items: center; gap: 8px; font-size: .86rem; }
 .ta-aderetiketten { pointer-events: none; }
@@ -523,6 +528,11 @@
   .ta-labor button, .ta-labor select, .ta-labor details[data-werkstattmenue] summary { min-height: 44px; }
 }
 
+@container ta-labor (min-width: 581px) and (max-width: 820px) {
+  .ta-ansichten svg { display: none; }
+  .ta-labor .ta-ansichten button { padding-inline: 4px; font-size: .8rem; }
+}
+
 .ta-labor [hidden] { display: none; }
 .ta-zeit { color: var(--ta-dim); font-variant-numeric: tabular-nums; }
 .ta-fehlerziel { color: var(--ta-dim); }
@@ -565,6 +575,11 @@
 .ta-tueroeffnung { fill: none; stroke: var(--bg); stroke-width: 8; }
 .ta-masslinie { fill: none; stroke: var(--ta-blue); }
 .ta-plan .ta-masszahl { fill: var(--ta-blue); text-anchor: middle; }
+.ta-kabelweg { cursor: pointer; }
+.ta-kabeltreffer { fill: none; stroke: transparent; stroke-width: 24; pointer-events: stroke; }
+.ta-kabelweg:focus-visible .ta-kabel { stroke-width: 5; }
+.ta-plan .ta-kabel-beschriftung { fill: var(--ta-blue); stroke: var(--bg); stroke-width: 3px; font-weight: 650; }
+.ta-kabelzuordnung { margin: 6px 0 0; padding-inline-start: 18px; max-height: 12rem; overflow: auto; font-size: .84rem; }
 .ta-kabelkanal { fill: none; stroke: var(--ta-dim); opacity: .48; stroke-width: 22; stroke-dasharray: 5 3; }
 .ta-planhintergrund { opacity: .72; pointer-events: none; }
 .ta-pin.ta-rot .ta-klemme { fill: #e04542; stroke: #a42a26; }

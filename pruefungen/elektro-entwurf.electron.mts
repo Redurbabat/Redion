@@ -141,7 +141,35 @@ try {
   await wieder.locator('.ta-signale').getByText('P1 · Glocke ertönt', { exact: true }).waitFor();
   if (bilder) {
     await mkdir(bilder, { recursive: true });
+    await neu.keyboard.press('Escape');
+    await werkstattKlick(wieder, 'Plan einpassen');
+    await wieder.locator('.ta-bild[data-eingepasst="true"]').waitFor();
+    const stromlauf = wieder.getByRole('button', { name: 'Stromlaufschema', exact: true });
+    if (await stromlauf.isVisible()) {
+      const zeilen = await stromlauf.locator('span').evaluate(el => {
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        return text.getClientRects().length;
+      });
+      assert.equal(zeilen, 1, 'Der Name der aktiven Ansicht darf im Windows-Fenster nicht umbrechen.');
+    }
     await neu.screenshot({ path: path.join(bilder, 'Redion-Windows-Projekt-nach-Update.png') });
+    const startSkalierung = await neu.evaluate(() => devicePixelRatio);
+    for (const prozent of [125, 150]) {
+      await app.evaluate(({ BrowserWindow }, zoom) => {
+        const fenster = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().startsWith('redion-local://app/'));
+        if (!fenster) throw new Error('Das Redion-Fenster fehlt.');
+        fenster.webContents.setZoomFactor(zoom);
+      }, prozent / 100);
+      await neu.waitForFunction(wert => Math.abs(devicePixelRatio - wert) < 0.02, startSkalierung * prozent / 100);
+      const auswahl = wieder.getByRole('combobox', { name: 'Ansicht', exact: true });
+      await auswahl.or(stromlauf).waitFor();
+      await werkstattKlick(wieder, 'Geräteansicht');
+      await wieder.locator('.ta-bild .ta-geraete').waitFor();
+      await werkstattKlick(wieder, 'Stromlaufschema');
+      await wieder.locator('.ta-bild[data-eingepasst="true"] .ta-plan').waitFor();
+      await neu.screenshot({ path: path.join(bilder, `Redion-Windows-${prozent}-Prozent.png`) });
+    }
   }
   await app.close();
   app = await starten(datei);

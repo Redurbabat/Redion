@@ -173,7 +173,7 @@ const TemperaturalarmModell = (() => {
             const name = t.eigen?.name ?? (id ? katalog[id].name : t.zeichen);
             geraete.set(name, (geraete.get(name) ?? 0) + 1);
         }
-        const kabel = p.kabel.map(k => ({ von: k.von, nach: k.nach, typ: k.typ ?? '', meter: kabellaenge(p, k) }));
+        const kabel = p.kabel.map((k, i) => ({ von: k.von, nach: k.nach, bezeichnung: kabelName(k, i), typ: k.typ ?? '', meter: kabellaenge(p, k) }));
         const kabeltypen = new Map();
         for (const k of kabel) {
             const typ = k.typ || 'Ohne Typ';
@@ -331,6 +331,11 @@ const TemperaturalarmModell = (() => {
         while (belegt(praefix + i))
             i++;
         return praefix + i;
+    };
+    const kabelName = (kabel, index) => kabel.bezeichnung ?? 'Kabel ' + (index + 1);
+    const neuesKabelKennzeichen = (projekt) => {
+        const belegt = new Set(projekt.kabel.map((k, i) => kabelName(k, i).toLowerCase()));
+        return nummer('W', id => belegt.has(id.toLowerCase()));
     };
     function einfuegen(projekt, code, zuRelais, punkt) {
         const entwurf = projekt.entwurf;
@@ -1323,6 +1328,7 @@ const TemperaturalarmModell = (() => {
                             : m.art === 'durchgang' && typeof m.wert === 'boolean'))))
                 && Array.isArray(p.kabel) && p.kabel.every(k => !!k && istGeraet(k.von) && istGeraet(k.nach)
                 && Array.isArray(k.punkte) && k.punkte.every(istPunkt)
+                && (k.bezeichnung === undefined || (istText(k.bezeichnung, 24) && !!k.bezeichnung.trim()))
                 && (k.typ === undefined || istText(k.typ, 45))
                 && (k.adern === undefined || (Array.isArray(k.adern) && k.adern.every(a => /^a[1-9]\d{0,8}$/.test(a)))))
                 && Array.isArray(p.adern) && p.adern.every(a => !!a && /^a[0-9]+$/.test(a.id) && istPin(a.von)
@@ -1555,5 +1561,5 @@ const TemperaturalarmModell = (() => {
     };
     const fuerProjekt = (p) => p.entwurf ? fuer('eigen', entwurfsvorlage(p)) : modelle[vorlagenCode(p)];
     return { ...modelle.alarm, modelle, codes, aufgabeVon, istAufgabe, istModus, istProjekt, fuerProjekt,
-        katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, amperemeterEinsetzen, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen };
+        katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, kabelName, neuesKabelKennzeichen, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, amperemeterEinsetzen, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen };
 })();

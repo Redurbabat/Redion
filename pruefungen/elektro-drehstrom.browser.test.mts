@@ -132,8 +132,15 @@ try {
     await click('M1');
     await inspektor.getByText('G1 → M1 · 8.32 m').waitFor();
     await click('Kabeltyp von G1 bis M1');
+    await dialog.getByLabel('Kabelbezeichnung').fill('W-Motor');
     await dialog.getByLabel('Kabeltyp').fill('4 × 1.5 mm²');
     await dialog.getByRole('button', { name: 'Kabeltyp speichern' }).click();
+    const kabel = graph.getByRole('button', { name: 'W-Motor · G1 bis M1', exact: true });
+    assert.deepEqual(await kabel.locator('.ta-kabel-beschriftung').allTextContents(), ['W-Motor', 'W-Motor']);
+    await kabel.press('Enter');
+    const kabelstatus = labor.locator('.ta-planstatus');
+    await kabelstatus.getByText('W-Motor', { exact: true }).waitFor();
+    assert.ok(await kabelstatus.locator('.ta-kabelzuordnung li').count() >= 3);
     await click('Materialliste öffnen');
     await dialog.getByText('Gesamtlänge der Kabelwege · 8.32 m').waitFor();
     await dialog.getByText('4 × 1.5 mm² · 8.32 m', { exact: true }).waitFor();

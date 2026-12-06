@@ -25,7 +25,7 @@ const TemperaturalarmModell = (() => {
     typeof wert === 'string' && Object.hasOwn(aderfarben, wert);
   type Ader = { id: string; von: string; nach: string | null; ziel: string; abgezogen?: boolean;
     wegpunkte?: Punkt[]; farbe?: Aderfarbe; kennzeichen?: Kennzeichen | null };
-  type Kabelweg = { von: Geraet; nach: Geraet; punkte: Punkt[]; typ?: string; adern?: string[] };
+  type Kabelweg = { von: Geraet; nach: Geraet; punkte: Punkt[]; bezeichnung?: string; typ?: string; adern?: string[] };
   type Messung = { art: 'messen' | 'durchgang'; von: string; nach: string; wert: number | boolean };
   type Projekt = { id: string; aufgabe?: VorlageCode; entwurf?: Entwurf; art: 'fertig' | 'uebung' | 'fehler';
     adern: Ader[]; orte: Record<Geraet, Punkt>; kabel: Kabelweg[]; letzteAdernummer?: number; messungen?: Messung[] };
@@ -232,7 +232,7 @@ const TemperaturalarmModell = (() => {
       const name = t.eigen?.name ?? (id ? katalog[id].name : t.zeichen);
       geraete.set(name, (geraete.get(name) ?? 0) + 1);
     }
-    const kabel = p.kabel.map(k => ({ von: k.von, nach: k.nach, typ: k.typ ?? '', meter: kabellaenge(p, k) }));
+    const kabel = p.kabel.map((k, i) => ({ von: k.von, nach: k.nach, bezeichnung: kabelName(k, i), typ: k.typ ?? '', meter: kabellaenge(p, k) }));
     const kabeltypen = new Map<string, number | null>();
     for (const k of kabel) {
       const typ = k.typ || 'Ohne Typ';
@@ -400,6 +400,11 @@ const TemperaturalarmModell = (() => {
     let i = 1;
     while (belegt(praefix + i)) i++;
     return praefix + i;
+  };
+  const kabelName = (kabel: Kabelweg, index: number) => kabel.bezeichnung ?? 'Kabel ' + (index + 1);
+  const neuesKabelKennzeichen = (projekt: Projekt) => {
+    const belegt = new Set(projekt.kabel.map((k, i) => kabelName(k, i).toLowerCase()));
+    return nummer('W', id => belegt.has(id.toLowerCase()));
   };
 
   function einfuegen(projekt: Projekt, code: KatalogId, zuRelais: string | null, punkt: Punkt): Projekt | null {
@@ -1347,6 +1352,7 @@ const TemperaturalarmModell = (() => {
               : m.art === 'durchgang' && typeof m.wert === 'boolean'))))
         && Array.isArray(p.kabel) && p.kabel.every(k => !!k && istGeraet(k.von) && istGeraet(k.nach)
           && Array.isArray(k.punkte) && k.punkte.every(istPunkt)
+          && (k.bezeichnung === undefined || (istText(k.bezeichnung, 24) && !!k.bezeichnung.trim()))
           && (k.typ === undefined || istText(k.typ, 45))
           && (k.adern === undefined || (Array.isArray(k.adern) && k.adern.every(a => /^a[1-9]\d{0,8}$/.test(a)))))
         && Array.isArray(p.adern) && p.adern.every(a => !!a && /^a[0-9]+$/.test(a.id) && istPin(a.von)
@@ -1561,5 +1567,5 @@ const TemperaturalarmModell = (() => {
   };
   const fuerProjekt = (p: Projekt) => p.entwurf ? fuer('eigen', entwurfsvorlage(p)) : modelle[vorlagenCode(p)];
   return { ...modelle.alarm, modelle, codes, aufgabeVon, istAufgabe, istModus, istProjekt, fuerProjekt,
-    katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, amperemeterEinsetzen, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen };
+    katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, kabelName, neuesKabelKennzeichen, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, amperemeterEinsetzen, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen };
 })();

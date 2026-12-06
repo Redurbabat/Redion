@@ -15,6 +15,9 @@ Dieses Dokument hält **ab jetzt jede neue Redion-Version** mit Versionsnummer, 
   aktuellen Einstellungen weiter.
 - Die Bauteilsuche zeigt Symbol und Klemmen. Pfeiltasten verschieben
   Bauteile und Knickpunkte. Rückgängig und Wiederholen nennen die Änderung.
+- Die Verdrahtung ändert Farben und Kennzeichen mehrerer Adern in einem
+  Schritt. Der Installationsplan zeigt die Kabelbezeichnung an beiden
+  Enden und öffnet beim Antippen die zugehörigen Adern.
 - Abnahme und offene Aufgaben stehen in [Elektro-Werkstatt](doku/ELEKTRO-WERKSTATT-ZIEL.md).
 
 **ChatGPT-Live-Steuerung · 18. November 2026 (E791)**
