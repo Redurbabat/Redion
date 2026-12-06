@@ -660,7 +660,26 @@
 .ta-plan .ta-fluegel { fill: var(--ta-dim); stroke: var(--text); stroke-width: 1; }
 .ta-plan .ta-klemmschlitz, .ta-plan .ta-zeitknopf path { fill: none; stroke: var(--text); stroke-width: 2; }
 .ta-zeitknopf[data-aktion] { cursor: pointer; }
-@media (prefers-reduced-motion: reduce) { .ta-plan [data-rotor] { transform: none; } }
+/* Mechanik der Geräteansicht: Taster, Wechsler, Schütz mit Anker, Motor mit Läufer. */
+.ta-plan .ta-front-stoessel { transition: transform 120ms ease; }
+.ta-plan .ta-front-markierung { font-size: 10px; font-weight: 700; fill: var(--ta-dim); }
+.ta-plan .ta-front-markierung.ta-aktiv { fill: var(--text); }
+.ta-plan .ta-anker { fill: var(--text); transition: transform 120ms ease; }
+.ta-plan [data-angezogen="true"] > .ta-anker { transform: translateY(-4px); }
+.ta-plan .ta-kontaktfenster rect { fill: var(--ta-flaeche); stroke: var(--ta-dim); stroke-width: 1; }
+.ta-plan .ta-kontaktfenster text { font-size: 12px; font-weight: 700; fill: var(--text); }
+.ta-plan .ta-laeufer { transform-box: fill-box; transform-origin: center; }
+.ta-plan .ta-laeufer.ta-laeuft { animation: ta-drehen 0.9s linear infinite; }
+.ta-plan .ta-laeufer.ta-auslauf { animation: ta-auslauf 1.4s cubic-bezier(0.2, 0.6, 0.3, 1) forwards; }
+.ta-plan .ta-laeufer[data-drehrichtung="links"].ta-laeuft { animation-direction: reverse; }
+.ta-plan[data-pausiert="true"] .ta-laeufer { animation-play-state: paused; }
+.ta-plan .ta-drehrichtung { font-size: 10px; font-weight: 700; fill: var(--text); }
+@keyframes ta-drehen { to { transform: rotate(360deg); } }
+@keyframes ta-auslauf { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .ta-plan .ta-front-stoessel, .ta-plan .ta-anker { transition: none; }
+  .ta-plan .ta-laeufer { animation: none !important; }
+}
 .ta-zeitdiagramm { width: 100%; max-height: 440px; }
 .ta-zeitdiagramm path { stroke: var(--ta-flow); stroke-width: 2; fill: none; }
 .ta-zeitdiagramm text { fill: var(--text); font-size: 12px; }
