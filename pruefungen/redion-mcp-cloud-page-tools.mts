@@ -228,7 +228,7 @@ test('Cloud MCP: Fachzeichen-Metadaten stimmen mit dem kanonischen App-Register 
     return {id:m[1]!,name:m[2]!,gruppe:m[3]!,kennbuchstabe:m[4]!,
       w:Number(size[1]),h:Number(size[2]),anschluesse};
   });
-  assert.equal(expected.length,131);
+  assert.equal(expected.length,133);
   assert.equal(new Set(expected.map(s=>s.id)).size,expected.length);
   assert.deepEqual(BUILTIN_SYMBOLS,expected);
 });
