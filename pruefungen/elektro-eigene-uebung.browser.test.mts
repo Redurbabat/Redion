@@ -65,6 +65,21 @@ try {
     assert.equal(await plan.locator('.ta-symbol[data-id="M1"]').count(), 0, 'in der Lernkopie fehlt das Gerät');
     assert.equal((await beschriftung(plan, 'G1') ?? '').replace(/\s+$/, ''), 'G1 ·', 'in der Lernkopie ist die Beschriftung leer');
     await labor.locator('.ta-autor').getByRole('button', { name: 'M1 · Motorenklemmenbrett', exact: true }).waitFor();
+    const lernbereich = labor.locator('.ta-autor');
+    await lernbereich.getByRole('heading', { name: 'Geräte beschriften · 0/1' }).waitFor();
+    await click('G1 beschriften');
+    await dialog.getByLabel('Deine Beschriftung').fill('Meine Antwort');
+    await dialog.getByRole('button', { name: 'Antwort speichern' }).click();
+    await dialog.waitFor({ state: 'hidden' });
+    await lernbereich.getByRole('heading', { name: 'Geräte beschriften · 1/1' }).waitFor();
+    assert.match((await beschriftung(plan, 'G1')) ?? '', /Meine Antwort/);
+    await click('Lösung prüfen');
+    await lernbereich.getByText(/Noch nicht richtig/).waitFor();
+    await click('G1 beschriften');
+    await dialog.getByLabel('Deine Beschriftung').fill('');
+    await dialog.getByRole('button', { name: 'Antwort speichern' }).click();
+    await dialog.waitFor({ state: 'hidden' });
+    await lernbereich.getByRole('heading', { name: 'Geräte beschriften · 0/1' }).waitFor();
 
     assert.deepEqual(fehler, []);
     await context.close();
