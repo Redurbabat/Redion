@@ -4553,6 +4553,63 @@ const Planflaeche = (() => {
             relaisZeigen();
         return wurzel;
     };
-    return { zeichne, paletteHtml, favoriten, favoritUmschalten, ortAus, bindeWerkstatt };
+    let werkstattDienste;
+    const WERKSTATT_FEHLT = 'Der Werkstattplan wurde gelöscht oder liegt auf einem anderen Gerät.';
+    const werkstattAnsichtEinfuegen = async (bild) => {
+        const d = werkstattDienste;
+        const seite = d?.aktuelleSeite();
+        if (!d || !seite) {
+            d?.meldung('Erst eine Seite öffnen, dann den Werkstattplan einfügen.');
+            return false;
+        }
+        const datei = await d.ablegen(new File([bild.svg], 'werkstatt-' + bild.ansicht + '.svg', { type: 'image/svg+xml' }));
+        Store.addBlock(seite, 'werkstattansicht', {
+            text: bild.projektTitel + ' · ' + bild.ansichtText,
+            bildId: datei.id,
+            werkstattProjekt: bild.projektId,
+            werkstattAnsicht: bild.ansicht,
+        });
+        d.zeichneSeite();
+        d.meldung('Der Werkstattplan steht jetzt auf der Seite.');
+        return true;
+    };
+    const werkstattAnsichtZeichne = (block) => {
+        const wurzel = document.createElement('figure');
+        wurzel.className = 'wa-block';
+        const kopf = document.createElement('figcaption');
+        kopf.className = 'wa-kopf';
+        kopf.textContent = block.text || 'Werkstattplan';
+        const bild = document.createElement('img');
+        bild.className = 'wa-bild';
+        bild.alt = 'Momentaufnahme aus dem Werkstattplan: ' + (block.text || 'Werkstattplan');
+        bild.decoding = 'async';
+        if (block.bildId && werkstattDienste) {
+            werkstattDienste.adresse(block.bildId)
+                .then((u) => { if (u)
+                bild.src = u;
+            else
+                bild.replaceWith(document.createTextNode('Die Momentaufnahme fehlt.')); })
+                .catch(() => bild.replaceWith(document.createTextNode('Die Momentaufnahme fehlt.')));
+        }
+        const knopf = document.createElement('button');
+        knopf.type = 'button';
+        knopf.className = 'wa-oeffnen';
+        knopf.textContent = 'In der Werkstatt öffnen';
+        knopf.addEventListener('click', e => {
+            e.preventDefault();
+            e.stopPropagation();
+            const offen = werkstattDienste?.oeffneProjekt(String(block.werkstattProjekt ?? ''), String(block.werkstattAnsicht ?? 'stromlauf'));
+            if (!offen)
+                werkstattDienste?.meldung(WERKSTATT_FEHLT);
+        });
+        wurzel.append(kopf, bild, knopf);
+        return wurzel;
+    };
+    const bindeWerkstattAnsicht = (dienste) => {
+        werkstattDienste = dienste;
+        if (typeof Register !== 'undefined')
+            Register.bloecke?.zeichnerMelden?.('werkstattansicht', werkstattAnsichtZeichne);
+    };
+    return { zeichne, paletteHtml, favoriten, favoritUmschalten, ortAus, bindeWerkstatt, bindeWerkstattAnsicht, werkstattAnsichtEinfuegen };
 })();
 window.Planflaeche = Planflaeche;

@@ -3,6 +3,8 @@
 const Temperaturalarm = (() => {
     let dateien;
     const bindeDateien = (dienste) => { dateien = dienste; };
+    let seitenDienst;
+    const bindeSeite = (dienst) => { seitenDienst = dienst; };
     const werkstatt = TemperaturalarmModell;
     const speicher = 'elektro:temperaturalarm:v1';
     const speicherGeraete = 'elektro:eigene-geraete:v1';
@@ -17,6 +19,27 @@ const Temperaturalarm = (() => {
         leser.onload = () => fertig(String(leser.result));
         leser.readAsDataURL(bild);
     });
+    const svgStil = `
+    svg { background: white; font-family: sans-serif; }
+    text { fill: #172534; font-size: 12px; } .ta-symbolname, .ta-ortname { font-size: 10px; }
+    .ta-svg-titel, .ta-raumtitel { font-size: 15px; font-weight: bold; }
+    pattern path { stroke: #e1e6ec; fill: none; stroke-width: .6; }
+    .ta-adertreffer, .ta-fluss, .ta-pintreffer, .ta-symboltreffer, .ta-ausrichtung, .ta-knick, .ta-kabel-offen,
+    .ta-drahtvorschau, .ta-plan-messung, .ta-aderauswahl, .ta-gruppenrahmen, .ta-potentialsaum { display: none; }
+    .ta-aderlinie, .ta-kabel, .ta-wand, .ta-tuer, .ta-masslinie { stroke: #253b51; stroke-width: 1.65; fill: none; }
+    .ta-ader.lose .ta-aderlinie { stroke-dasharray: 4 3; }
+    .ta-wand { stroke-width: 5; } .ta-kabel, .ta-masslinie { stroke: #205a9f; }
+    /* Druck: Adern ohne Farbe schwarz, der Abstand einer Kreuzung weiss. Farbige Adern behalten
+       ihre Aderfarbe (Isolation), die schwarze Seele darüber entfällt. */
+    .ta-aderlinie, .ta-kabel { stroke: #000; } .ta-isolation ~ .ta-aderlinie { stroke: none; }
+    .ta-kreuzungsabstand, .ta-tueroeffnung { fill: none; stroke: white; stroke-width: 7; }
+    .ta-symbol path, .ta-symbol > circle, .ta-symbol .ta-motorbrett { fill: none; stroke: #172534; stroke-width: 1.6; }
+    .ta-klemme, .ta-ort circle, .ta-raum { fill: white; stroke: #253b51; stroke-width: 1.5; }
+    .ta-verbindungspunkt, .ta-loses-ende { fill: #000; } .ta-planhintergrund { opacity: .75; }
+    .ta-aderetiketten rect { fill: white; stroke: #253b51; }
+    .ta-aderetiketten path { fill: none; stroke: #253b51; }
+    .ta-aderetiketten text { font-size: 12px; font-weight: bold; }
+  `;
     const ansichten = {
         stromlauf: { label: 'Stromlaufschema', icon: 'graph' },
         geraete: { label: 'Geräteansicht', icon: 'box' },
@@ -32,22 +55,61 @@ const Temperaturalarm = (() => {
         const liste = Store.getMeta(speicher, []);
         return Array.isArray(liste) ? liste.filter(werkstatt.istProjekt) : [];
     };
-    async function leseProjektDatei(datei) {
+    const speicherNotsicherung = 'elektro:notsicherung:v1';
+    const staendeSchluessel = (projektId) => 'elektro:staende:v1:' + projektId;
+    const STAENDE_MAX = 20;
+    const STAND_NAME_MAX = 60;
+    const gueltigeZeit = (z) => typeof z === 'string' && !Number.isNaN(Date.parse(z));
+    const istStand = (s) => {
+        if (typeof s !== 'object' || !s)
+            return false;
+        const o = s;
+        return typeof o.id === 'string' && o.id.length > 0 && o.id.length <= 80
+            && typeof o.name === 'string' && o.name.trim().length > 0 && o.name.length <= STAND_NAME_MAX
+            && gueltigeZeit(o.zeit) && werkstatt.istProjekt(o.projekt);
+    };
+    const istNotsicherung = (n) => {
+        if (typeof n !== 'object' || !n)
+            return false;
+        const o = n;
+        return typeof o.id === 'string' && gueltigeZeit(o.zeit) && typeof o.uebernommen === 'boolean'
+            && werkstatt.istProjekt(o.projekt) && o.projekt.id === o.id;
+    };
+    function staendeVon(projektId) {
+        const liste = Store.getMeta(staendeSchluessel(projektId), []);
+        return Array.isArray(liste) ? liste.filter(istStand) : [];
+    }
+    function notsicherungLesen() {
+        const roh = Store.getMeta(speicherNotsicherung, null);
+        if (roh == null)
+            return null;
+        return istNotsicherung(roh) ? roh : 'ungueltig';
+    }
+    async function leseProjektDatei(datei, vorhanden) {
         if (datei.size > projektDateiLimit)
             throw new Error('Die Projektdatei ist grösser als 16 MB.');
-        const projekt = werkstatt.importieren(await datei.text(), Ids.long());
-        if (!projekt)
+        const paket = werkstatt.importierePaket(await datei.text(), Ids.long(), vorhanden);
+        if (!paket)
             throw new Error('Die Datei enthält kein gültiges RED-ION-Elektroprojekt der Version 1.');
-        return projekt;
+        return paket;
     }
-    function zeichnen(wrap, ziel, eingang) {
+    const vorhandenesZumImport = () => {
+        const roh = Store.getMeta(speicherGeraete, []);
+        return { geraete: Array.isArray(roh) ? roh.filter(werkstatt.istEigenesGeraet) : [], projektIds: laden().map(p => p.id), neueId: () => Ids.long() };
+    };
+    async function geraeteSichern(neue) {
+        if (neue.length)
+            await Store.metaListeAendern(speicherGeraete, (liste) => liste.filter(werkstatt.istEigenesGeraet).concat(neue));
+    }
+    function zeichnen(wrap, ziel, eingang, eingangsMeldung, gewaehlt) {
         let projekte = laden();
         const letztesProjekt = (code) => projekte.filter(p => werkstatt.aufgabeVon(p) === code).at(-1);
         const zuletzt = ziel ?? Store.getMeta(speicher + ':aufgabe', 'alarm');
         let aufgabe = werkstatt.istModus(zuletzt) ? zuletzt : 'alarm';
         const neuesProjekt = (code) => code === 'eigen' ? werkstatt.leer(Ids.long()) : werkstatt.modelle[code].fabrik(Ids.long(), 'fertig');
-        let projekt = eingang ?? letztesProjekt(aufgabe) ?? neuesProjekt(aufgabe);
-        if (eingang)
+        const gewaehltes = gewaehlt ? projekte.find(p => p.id === gewaehlt.projekt) : undefined;
+        let projekt = eingang ?? gewaehltes ?? letztesProjekt(aufgabe) ?? neuesProjekt(aufgabe);
+        if (eingang || gewaehltes)
             aufgabe = werkstatt.aufgabeVon(projekt);
         let modell = werkstatt.fuerProjekt(projekt);
         let beschriften = true;
@@ -56,7 +118,7 @@ const Temperaturalarm = (() => {
         let letzteVerdrahtung = null;
         let letztesLeiterModell = null;
         let abgeleiteteKennzeichen = new Map();
-        let ansicht = 'stromlauf';
+        let ansicht = gewaehltes && gewaehlt ? gewaehlt.ansicht : 'stromlauf';
         const sichtFokus = new Map();
         const eingepasst = new Set();
         const zoom = new Map();
@@ -324,10 +386,13 @@ const Temperaturalarm = (() => {
               <div class="ta-datei">
                 ${aktion('projekt-kopie', 'Als eigene Übung kopieren')}
                 ${aktion('projekt-name', 'Projekt benennen')}
+                ${aktion('stand-speichern', 'Stand speichern …')}${aktion('staende', 'Gespeicherte Stände')}
                 ${aktion('geraet-erstellen', 'Eigenes Gerät anlegen')}
                 ${aktion('import', 'Projekt importieren')}${aktion('export', 'Projekt exportieren')}
                 ${aktion('aderetiketten-export', 'Aderetiketten als CSV speichern')}
+                ${aktion('listen-export', 'Listen exportieren …')}
                 ${aktion('plan-drucken', 'Plan als PDF speichern')}
+                ${aktion('in-seite', 'In Seite einfügen …')}
                 ${aktion('lehrmittel', 'Lehrmittel-Abgleich')}
                 ${aktion('start-werkstatt', 'Werkstatt beim Start öffnen')}
               </div>
@@ -512,6 +577,96 @@ const Temperaturalarm = (() => {
                     return 'Gib einen Projektnamen ein.';
                 schreiben({ ...e, name });
                 return undefined;
+            });
+        }
+        function standSpeichern() {
+            const vorschlaege = ['Aufgabe', 'Meine Lösung', 'Korrigiert'];
+            const form = dialog('Stand speichern', `<label>Name des Stands <input name="name" maxlength="${STAND_NAME_MAX}" required value="Aufgabe"></label>
+        <div class="ta-reihe" role="group" aria-label="Vorschläge">${vorschlaege.map(v => `<button type="button" data-vorschlag="${esc(v)}">${esc(v)}</button>`).join('')}</div>`, 'Stand speichern', daten => {
+                const name = String(daten.get('name') ?? '').trim();
+                if (!name)
+                    return 'Gib dem Stand einen Namen.';
+                if (name.length > STAND_NAME_MAX)
+                    return `Der Name darf höchstens ${STAND_NAME_MAX} Zeichen lang sein.`;
+                if (staendeVon(projekt.id).length >= STAENDE_MAX) {
+                    return `Es sind schon ${STAENDE_MAX} Stände gespeichert. Lösche zuerst einen unter „Gespeicherte Stände“; es wird nichts still ersetzt.`;
+                }
+                const eintrag = { id: Ids.long(), name, zeit: new Date().toISOString(), projekt: structuredClone(projekt) };
+                void Store.metaListeAendern(staendeSchluessel(projekt.id), (alt) => alt.filter(istStand).concat(eintrag))
+                    .then(() => {
+                    if (!wurzel.isConnected)
+                        return;
+                    hinweis = `Stand «${name}» gespeichert.`;
+                    ui('.ta-meldung').textContent = hinweis;
+                })
+                    .catch(() => {
+                    hinweis = 'Der Stand konnte nicht dauerhaft gespeichert werden.';
+                    if (wurzel.isConnected)
+                        ui('.ta-meldung').textContent = hinweis;
+                });
+                return undefined;
+            });
+            form.querySelectorAll('[data-vorschlag]').forEach(knopf => knopf.addEventListener('click', () => {
+                form.elements.namedItem('name').value = knopf.dataset.vorschlag ?? '';
+            }));
+        }
+        function staendeListe() {
+            const liste = staendeVon(projekt.id).slice().reverse();
+            const zeilen = liste.map(s => `<li class="ta-stand" data-stand="${esc(s.id)}">
+        <span class="ta-stand-name">${esc(s.name)}</span>
+        <time datetime="${esc(s.zeit)}">${esc(new Date(s.zeit).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' }))}</time>
+        <span class="ta-reihe" data-stand-aktionen><button type="button" data-stand-kopie="${esc(s.id)}">Als Kopie öffnen</button>
+        <button type="button" data-stand-loeschen="${esc(s.id)}">Löschen</button></span></li>`).join('');
+            const form = dialog('Gespeicherte Stände', liste.length
+                ? `<ul class="ta-staende">${zeilen}</ul>`
+                : '<p>Noch keine Stände gespeichert. Im Projektmenü unter „Stand speichern …“ anlegen.</p>', 'Schliessen', () => undefined);
+            form.addEventListener('click', e => {
+                const ziel = e.target.closest('button[data-stand-kopie], button[data-stand-loeschen], button[data-stand-loeschen-ja], button[data-stand-loeschen-nein]');
+                if (!ziel)
+                    return;
+                const zeile = ziel.closest('[data-stand]');
+                const aktionen = zeile.querySelector('[data-stand-aktionen]');
+                const id = zeile.dataset.stand;
+                if (ziel.dataset.standKopie !== undefined) {
+                    const stand = staendeVon(projekt.id).find(s => s.id === id);
+                    if (!stand)
+                        return;
+                    const neu = stand.projekt.entwurf
+                        ? { ...structuredClone(stand.projekt), id: Ids.long(), entwurf: { ...structuredClone(stand.projekt.entwurf), name: `${stand.projekt.entwurf.name} · ${stand.name}`.slice(0, 90) } }
+                        : werkstatt.kopie(Ids.long(), stand.projekt, {});
+                    if (!werkstatt.istProjekt(neu)) {
+                        hinweis = 'Dieser Stand lässt sich nicht als Kopie öffnen.';
+                        return;
+                    }
+                    form.closest('dialog')?.close();
+                    eigeneKopie(neu, 'Stand als Kopie geöffnet.');
+                    aktualisieren();
+                    return;
+                }
+                if (ziel.dataset.standLoeschen !== undefined) {
+                    aktionen.innerHTML = `<span>Wirklich löschen?</span> <button type="button" data-stand-loeschen-ja="${esc(id)}">Ja, löschen</button>
+            <button type="button" data-stand-loeschen-nein="${esc(id)}">Nein</button>`;
+                    aktionen.querySelector('[data-stand-loeschen-nein]').focus();
+                    return;
+                }
+                if (ziel.dataset.standLoeschenNein !== undefined) {
+                    aktionen.innerHTML = `<button type="button" data-stand-kopie="${esc(id)}">Als Kopie öffnen</button>
+            <button type="button" data-stand-loeschen="${esc(id)}">Löschen</button>`;
+                    aktionen.querySelector('[data-stand-loeschen]').focus();
+                    return;
+                }
+                void Store.metaListeAendern(staendeSchluessel(projekt.id), (alt) => alt.filter(istStand).filter(s => s.id !== id))
+                    .then(() => {
+                    zeile.remove();
+                    if (!form.querySelector('[data-stand]')) {
+                        const leer = document.createElement('p');
+                        leer.textContent = 'Noch keine Stände gespeichert. Im Projektmenü unter „Stand speichern …“ anlegen.';
+                        form.querySelector('.ta-staende')?.replaceWith(leer);
+                    }
+                })
+                    .catch(() => {
+                    aktionen.insertAdjacentHTML('beforeend', '<span role="alert">Der Stand konnte nicht gelöscht werden.</span>');
+                });
             });
         }
         function kennzeichenDialog(id) {
@@ -1210,6 +1365,25 @@ const Temperaturalarm = (() => {
                 void dateien.speichern(blob, dateiname).catch(() => lauftext('Die Materialliste konnte nicht gespeichert werden.'));
             });
         }
+        function listenDialog() {
+            const haken = (name, text) => `<label class="ta-check"><input type="checkbox" name="${name}" checked> ${text}</label>`;
+            const basis = titel(projekt).replace(/[^a-z0-9äöüéà -]/gi, '-').trim() || 'elektro-uebung';
+            dialog('Listen exportieren', `<fieldset><legend>Welche Listen</legend>
+        ${haken('stueckliste', 'Stückliste')}${haken('klemmen', 'Klemmenliste')}${haken('adern', 'Aderliste')}
+        </fieldset>
+        <p>Jede Liste wird als eigene CSV-Datei gespeichert: Semikolon als Trennzeichen, UTF-8 mit BOM.</p>`, 'CSV speichern', daten => {
+                const gewaehlt = ['stueckliste', 'klemmen', 'adern'].filter(art => daten.get(art) === 'on');
+                if (!gewaehlt.length)
+                    return 'Wähle mindestens eine Liste.';
+                void (async () => {
+                    for (const art of gewaehlt) {
+                        const blob = new Blob([werkstatt.listeCsv(projekt, art)], { type: 'text/csv;charset=utf-8' });
+                        await dateien.speichern(blob, basis + '-' + werkstatt.listenNamen[art] + '.csv');
+                    }
+                })().catch(() => lauftext('Die Listen konnten nicht gespeichert werden.'));
+                return undefined;
+            });
+        }
         function pdfDialog() {
             if (!bearbeitbar())
                 return;
@@ -1327,27 +1501,6 @@ const Temperaturalarm = (() => {
                     throw new Error('Die Druckseite konnte nicht erzeugt werden.');
                 seiten.push({ blob, w: 841.89, h: 595.28 });
             };
-            const svgStil = `
-        svg { background: white; font-family: sans-serif; }
-        text { fill: #172534; font-size: 12px; } .ta-symbolname, .ta-ortname { font-size: 10px; }
-        .ta-svg-titel, .ta-raumtitel { font-size: 15px; font-weight: bold; }
-        pattern path { stroke: #e1e6ec; fill: none; stroke-width: .6; }
-        .ta-adertreffer, .ta-fluss, .ta-pintreffer, .ta-symboltreffer, .ta-ausrichtung, .ta-knick, .ta-kabel-offen,
-        .ta-drahtvorschau, .ta-plan-messung, .ta-aderauswahl, .ta-gruppenrahmen, .ta-potentialsaum { display: none; }
-        .ta-aderlinie, .ta-kabel, .ta-wand, .ta-tuer, .ta-masslinie { stroke: #253b51; stroke-width: 1.65; fill: none; }
-        .ta-ader.lose .ta-aderlinie { stroke-dasharray: 4 3; }
-        .ta-wand { stroke-width: 5; } .ta-kabel, .ta-masslinie { stroke: #205a9f; }
-        /* Druck: Adern ohne Farbe schwarz, der Abstand einer Kreuzung weiss. Farbige Adern behalten
-           ihre Aderfarbe (Isolation), die schwarze Seele darüber entfällt. */
-        .ta-aderlinie, .ta-kabel { stroke: #000; } .ta-isolation ~ .ta-aderlinie { stroke: none; }
-        .ta-kreuzungsabstand, .ta-tueroeffnung { fill: none; stroke: white; stroke-width: 7; }
-        .ta-symbol path, .ta-symbol > circle, .ta-symbol .ta-motorbrett { fill: none; stroke: #172534; stroke-width: 1.6; }
-        .ta-klemme, .ta-ort circle, .ta-raum { fill: white; stroke: #253b51; stroke-width: 1.5; }
-        .ta-verbindungspunkt, .ta-loses-ende { fill: #000; } .ta-planhintergrund { opacity: .75; }
-        .ta-aderetiketten rect { fill: white; stroke: #253b51; }
-        .ta-aderetiketten path { fill: none; stroke: #253b51; }
-        .ta-aderetiketten text { font-size: 12px; font-weight: bold; }
-      `;
             if (einBlatt) {
                 const titel = variante === 'loesung' ? 'Musterlösung' : 'Übungsblatt';
                 const rand = 40, inhalt = breite - 80, unten = hoehe - 50;
@@ -1536,6 +1689,31 @@ const Temperaturalarm = (() => {
             }
             const ende = variante === 'aufgabe' ? '-Aufgabenblatt' : variante === 'loesung' ? '-Musterloesung' : '';
             await dateien.speichern(await PdfOriginal.ausBildern(seiten), dateiname + ende + '.pdf');
+        }
+        function ansichtAlsSvg(sicht) {
+            const grafik = sicht === 'stromlauf' || sicht === 'geraete';
+            const roh = inAnsicht(sicht, () => grafik ? stromBild('ta-raster', true) : grundrissBild());
+            return roh
+                .replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"')
+                .replace(/^(<svg[^>]*>)/, (kopf) => kopf + '<style>' + svgStil + '</style>');
+        }
+        function inSeiteDialog() {
+            const wahlen = ['stromlauf', 'geraete', 'grundriss', 'installation'].map(id => `<label class="ta-check"><input type="radio" name="ansicht" value="${id}"${id === ansicht ? ' checked' : ''}> ${ansichten[id].label}</label>`).join('');
+            dialog('In Seite einfügen', `<fieldset><legend>Welche Ansicht</legend>${wahlen}</fieldset>
+        <small>Die Momentaufnahme landet als Bild auf der zuletzt geöffneten Seite. Der Knopf im Block öffnet diesen Werkstattplan wieder.</small>`, 'Einfügen', daten => {
+                const wahl = String(daten.get('ansicht') ?? '');
+                if (!Object.hasOwn(ansichten, wahl) || wahl === 'verdrahtung')
+                    return 'Bitte eine Ansicht wählen.';
+                if (!seitenDienst)
+                    return 'Das Einfügen ist in dieser Fassung nicht geladen.';
+                const sicht = wahl;
+                const svg = ansichtAlsSvg(sicht);
+                void Promise.resolve(seitenDienst.einfuegen({ svg, projektId: projekt.id, projektTitel: titel(projekt), ansicht: sicht, ansichtText: ansichten[sicht].label }))
+                    .then(ok => { if (ok)
+                    lauftext('Der Werkstattplan steht jetzt auf der Seite.'); })
+                    .catch(() => lauftext('Der Werkstattplan konnte nicht eingefügt werden.'));
+                return undefined;
+            });
         }
         function uebungsblattDialog() {
             const haken = (name, text, an) => `<label class="ta-check"><input type="checkbox" name="${name}"${an ? ' checked' : ''}> ${text}</label>`;
@@ -2681,11 +2859,94 @@ const Temperaturalarm = (() => {
             const kopie = structuredClone(projekt);
             projekte = projekte.filter(p => p.id !== kopie.id).concat(kopie);
             zuletztMerken(kopie);
-            void Store.metaListeAendern(speicher, (liste) => liste.filter(p => !werkstatt.istProjekt(p) || p.id !== kopie.id).concat(kopie)).catch(() => {
+            const kopieJson = JSON.stringify(kopie);
+            void Store.metaListeAendern(speicher, (liste) => liste.filter(p => !werkstatt.istProjekt(p) || p.id !== kopie.id).concat(kopie)).then(() => {
+                gesichertJson = kopieJson;
+                notsicherungMarkieren();
+            }).catch(() => {
                 hinweis = 'Die Änderungen konnten nicht dauerhaft gespeichert werden.';
                 if (wurzel.isConnected)
                     ui('.ta-meldung').textContent = hinweis;
             });
+        }
+        let gesichertJson = '';
+        let notsicherungOffen = false;
+        let notsicherungTimer = 0;
+        function notsicherungPlanen() {
+            if (lernvorschau)
+                return;
+            notsicherungOffen = true;
+            window.clearTimeout(notsicherungTimer);
+            notsicherungTimer = window.setTimeout(notsichernJetzt, 800);
+        }
+        function notsichernJetzt() {
+            window.clearTimeout(notsicherungTimer);
+            if (!notsicherungOffen || lernvorschau)
+                return;
+            try {
+                const aktuell = JSON.stringify(projekt);
+                Store.setMeta(speicherNotsicherung, {
+                    id: projekt.id, zeit: new Date().toISOString(), projekt: structuredClone(projekt),
+                    uebernommen: aktuell === gesichertJson
+                });
+                notsicherungOffen = false;
+            }
+            catch {
+                hinweis = 'Die Notsicherung konnte nicht geschrieben werden.';
+                if (wurzel.isConnected)
+                    ui('.ta-meldung').textContent = hinweis;
+            }
+        }
+        function notsicherungMarkieren() {
+            const n = notsicherungLesen();
+            if (!n || n === 'ungueltig' || n.uebernommen || n.id !== projekt.id)
+                return;
+            const aktuell = JSON.stringify(projekt);
+            if (aktuell !== gesichertJson || JSON.stringify(n.projekt) !== aktuell)
+                return;
+            Store.setMeta(speicherNotsicherung, { ...n, uebernommen: true });
+        }
+        function notsicherungAnbieten() {
+            const n = notsicherungLesen();
+            if (n === null)
+                return;
+            if (n === 'ungueltig') {
+                balkenZeigen('<p>Die Notsicherung ist nicht lesbar. Sie wurde nicht geladen und nicht gelöscht.</p>');
+                return;
+            }
+            if (n.uebernommen || n.id !== projekt.id)
+                return;
+            if (JSON.stringify(n.projekt) === JSON.stringify(projekt))
+                return;
+            const zeit = new Date(n.zeit).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
+            const balken = balkenZeigen(`<p>Ungesicherte Änderungen von ${esc(zeit)} gefunden.</p>
+        <div class="ta-reihe"><button type="button" data-notsicherung="wiederherstellen">Wiederherstellen</button>
+        <button type="button" data-notsicherung="verwerfen">Verwerfen</button></div>`);
+            balken.querySelector('[data-notsicherung=wiederherstellen]').addEventListener('click', () => {
+                balken.remove();
+                setzen(structuredClone(n.projekt), 'Notsicherung wiederhergestellt');
+                aktualisieren();
+            });
+            balken.querySelector('[data-notsicherung=verwerfen]').addEventListener('click', () => {
+                dialog('Notsicherung verwerfen?', `<p>Die ungesicherten Änderungen von ${esc(zeit)} werden gelöscht. Danach gibt es keinen Weg zurück.</p>`, 'Verwerfen', () => {
+                    try {
+                        Store.setMeta(speicherNotsicherung, null);
+                    }
+                    catch {
+                        return 'Die Notsicherung konnte nicht gelöscht werden.';
+                    }
+                    balken.remove();
+                    return undefined;
+                });
+            });
+        }
+        function balkenZeigen(inhalt) {
+            const balken = document.createElement('div');
+            balken.className = 'ta-notsicherung';
+            balken.setAttribute('role', 'status');
+            balken.innerHTML = inhalt;
+            wurzel.prepend(balken);
+            return balken;
         }
         function zuletztMerken(p) {
             if (lernvorschau || !p.entwurf)
@@ -2734,6 +2995,7 @@ const Temperaturalarm = (() => {
                 rueck.shift();
             vor = [];
             standWechseln(naechstes);
+            notsicherungPlanen();
         }
         function verlaufSchritt(zurueck) {
             const alt = (zurueck ? rueck : vor).pop();
@@ -2741,6 +3003,7 @@ const Temperaturalarm = (() => {
                 return false;
             (zurueck ? vor : rueck).push({ stand: projekt, text: alt.text });
             standWechseln(alt.stand);
+            notsicherungPlanen();
             ersterPin = zweiterPin = offen = markiert = null;
             hinweis = (zurueck ? 'Rückgängig: ' : 'Wiederholt: ') + alt.text;
             return true;
@@ -4528,6 +4791,12 @@ const Temperaturalarm = (() => {
                 case 'projekt-name':
                     projektName();
                     return;
+                case 'stand-speichern':
+                    standSpeichern();
+                    return;
+                case 'staende':
+                    staendeListe();
+                    return;
                 case 'start-werkstatt': {
                     const bisher = Store.getMeta('startAnsicht', 'dokument');
                     if (bisher === 'elektro-werkstatt')
@@ -4716,6 +4985,9 @@ const Temperaturalarm = (() => {
                 case 'muster-a4':
                     blattDrucken('loesung', blattWahl);
                     return;
+                case 'in-seite':
+                    inSeiteDialog();
+                    return;
                 case 'plan-drucken':
                 case 'aufgabe-drucken':
                 case 'loesung-drucken': {
@@ -4804,6 +5076,9 @@ const Temperaturalarm = (() => {
                     void dateien.speichern(csv, 'Aderetiketten.csv').catch(() => lauftext('Die Aderetiketten konnten nicht gespeichert werden.'));
                     return;
                 }
+                case 'listen-export':
+                    listenDialog();
+                    return;
                 case 'import':
                     importFeld.click();
                     return;
@@ -5873,10 +6148,11 @@ const Temperaturalarm = (() => {
             if (!datei)
                 return;
             try {
-                const importiert = await leseProjektDatei(datei);
+                const paket = await leseProjektDatei(datei, vorhandenesZumImport());
+                await geraeteSichern(paket.neueGeraete);
                 if (!wurzel.isConnected)
                     return;
-                eigeneKopie(importiert, 'Projekt als neue Kopie importiert.');
+                eigeneKopie(paket.projekt, ['Projekt als neue Kopie importiert.', ...paket.meldungen].join(' '));
                 aktualisieren();
             }
             catch (e) {
@@ -5931,34 +6207,52 @@ const Temperaturalarm = (() => {
             menueereignisse.abort();
             plangroesse?.disconnect();
             window.clearInterval(takt);
+            window.removeEventListener('pagehide', beimVerlassen);
+            document.removeEventListener('visibilitychange', beimVersteckt);
+            notsichernJetzt();
             simulationStoppen();
             audio.schliessen();
         });
+        const beimVerlassen = () => notsichernJetzt();
+        const beimVersteckt = () => { if (document.visibilityState === 'hidden')
+            notsichernJetzt(); };
+        window.addEventListener('pagehide', beimVerlassen);
+        document.addEventListener('visibilitychange', beimVersteckt);
         beobachter.observe(document.body, { childList: true, subtree: true });
         if (eingang) {
             speichern();
             Store.setMeta(speicher + ':aufgabe', aufgabe);
-            hinweis = 'Projekt als neue Kopie importiert.';
+            hinweis = 'Projekt als neue Kopie importiert.' + (eingangsMeldung ? ' ' + eingangsMeldung : '');
         }
         zuletztMerken(projekt);
         aktualisieren(false);
+        gesichertJson = JSON.stringify(projekt);
+        notsicherungAnbieten();
     }
-    function oeffne(aufgabe, importiert) {
+    function oeffne(aufgabe, importiert, importMeldung, gewaehlt) {
         Seitenleiste.reiter('elektro');
         App.zeigeSonder('Elektro-Werkstatt', (wrap) => {
             const eingang = importiert;
             importiert = undefined;
-            zeichnen(wrap, aufgabe, eingang);
+            zeichnen(wrap, aufgabe, eingang, importMeldung, gewaehlt);
         });
     }
+    function oeffneProjekt(id, ansicht) {
+        if (!laden().some(p => p.id === id))
+            return false;
+        const sicht = Object.hasOwn(ansichten, ansicht) ? ansicht : 'stromlauf';
+        oeffne(undefined, undefined, undefined, { projekt: id, ansicht: sicht });
+        return true;
+    }
     async function importDatei(datei) {
-        const projekt = await leseProjektDatei(datei);
-        oeffne(werkstatt.aufgabeVon(projekt), projekt);
+        const paket = await leseProjektDatei(datei, vorhandenesZumImport());
+        await geraeteSichern(paket.neueGeraete);
+        oeffne(werkstatt.aufgabeVon(paket.projekt), paket.projekt, paket.meldungen.join(' ') || undefined);
     }
     function schaltplanUebernehmen(plan, geometrie) {
         oeffne('eigen', werkstatt.ausSchaltplan(Ids.long(), plan, geometrie));
     }
     if (typeof Register !== 'undefined')
         Register.befehle?.melde({ titel: 'Elektro-Werkstatt', gruppe: 'Elektro', tun: () => oeffne() });
-    return { oeffne, importDatei, istProjektDatei, schaltplanUebernehmen, bindeDateien };
+    return { oeffne, oeffneProjekt, importDatei, istProjektDatei, schaltplanUebernehmen, bindeDateien, bindeSeite, staendeVon };
 })();

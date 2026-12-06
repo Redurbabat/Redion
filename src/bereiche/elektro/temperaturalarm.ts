@@ -5768,7 +5768,7 @@ const Temperaturalarm = (() => {
         // Erst die eigenen Geräte sichern, dann das Projekt: scheitert das Sichern, bleibt das Projekt unangetastet.
         await geraeteSichern(paket.neueGeraete);
         if (!wurzel.isConnected) return;
-        eigeneKopie(paket.projekt, paket.meldungen.join(' ') || 'Projekt als neue Kopie importiert.');
+        eigeneKopie(paket.projekt, ['Projekt als neue Kopie importiert.', ...paket.meldungen].join(' '));
         aktualisieren();
       } catch (e) {
         if (wurzel.isConnected) lauftext(e instanceof Error ? e.message : 'Die Projektdatei konnte nicht gelesen werden.');
@@ -5824,7 +5824,7 @@ const Temperaturalarm = (() => {
     if (eingang) {
       speichern();
       Store.setMeta(speicher + ':aufgabe', aufgabe);
-      hinweis = eingangsMeldung || 'Projekt als neue Kopie importiert.';
+      hinweis = 'Projekt als neue Kopie importiert.' + (eingangsMeldung ? ' ' + eingangsMeldung : '');
     }
     zuletztMerken(projekt);
     aktualisieren(false);
