@@ -322,6 +322,7 @@ verb     19  einstellungen.css
 vg       29  bausteine.css
 vor       7  bausteine.css
 vs       11  einstellungen.css
+wa        4  schaltatelier.css
 wahl      6  bausteine.css
 wb       23  werkzeuge.css
 we       14  bausteine.css

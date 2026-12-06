@@ -1119,7 +1119,7 @@ test('Cloud-MCP: Blockkatalog ist lesend, enthält interne Arten und keine Menü
     const list=await f.rpc(token.access_token,'tools/call',{name:'redion_list_block_types',arguments:{}});
     assert.equal(list.status,200);
     const result=JSON.parse(list.data.result.content[0]!.text);
-    assert.equal(result.total,56);
+    assert.equal(result.total,57);
     assert.equal(result.externalExtensionsIncluded,false);
     assert.ok(result.blockTypes.some((x:any)=>x.id==='todo'&&x.insertable===true));
     assert.ok(result.blockTypes.some((x:any)=>x.id==='schaltplan'&&x.gruppe==='Wissen'));
@@ -1550,10 +1550,10 @@ test('Cloud-MCP: Schweizer Fachzeichen sind filterbar und ohne Schreibrechte abr
     };
     const all=await invoke({});
     assert.equal(all.payload.isError,undefined);
-    assert.equal(all.parsed.total,131);
+    assert.equal(all.parsed.total,133);
     assert.equal(all.parsed.raster,10);
     assert.equal(all.parsed.externalExtensionsIncluded,false);
-    assert.equal(all.parsed.symbols.length,131);
+    assert.equal(all.parsed.symbols.length,133);
     const filtered=await invoke({gruppe:'ch-bauplan',suche:'typ 13'});
     assert.ok(filtered.parsed.total>=1);
     assert.ok(filtered.parsed.symbols.some((x:any)=>x.id==='bp-t13'));

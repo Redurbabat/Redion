@@ -341,5 +341,11 @@ export const BUILTIN_BLOCK_TYPES:readonly CloudBlockType[]=[
     "name": "Einfache Tabelle",
     "gruppe": "Intern",
     "insertable": false
+  },
+  {
+    "id": "werkstattansicht",
+    "name": "Werkstattplan",
+    "gruppe": "Intern",
+    "insertable": false
   }
 ] as const;

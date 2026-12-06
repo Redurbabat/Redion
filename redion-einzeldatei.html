@@ -15595,6 +15595,8 @@ body[data-bewegung="ruhig"] .sp-wrap .sp-flaeche .sp-umgelegt .sp-klinge{animati
 }
 .ta-taetigkeit { display: inline-flex; align-items: stretch; flex: none; border: 1px solid var(--ta-line); border-radius: 8px; overflow: hidden; background: var(--bg); }
 .ta-taetigkeit > span { display: flex; align-items: center; padding-inline: 8px 4px; color: var(--ta-dim); font-size: .84rem; }
+/* §37 Nebenweg am Rechner: die Tätigkeitswahl ist mit der Maus kompakt (38 px), damit der Plan Platz behält.
+   Bei grobem Zeiger (Finger) gilt weiter unten 44 px. */
 .ta-labor .ta-werkzeuggruppe .ta-taetigkeit button { min-height: 38px; padding-inline: 11px; border: 0; border-radius: 0; background: transparent; color: var(--text); font-size: .88rem; }
 .ta-labor .ta-werkzeuggruppe .ta-taetigkeit button + button { border-inline-start: 1px solid var(--ta-line); }
 .ta-labor .ta-werkzeuggruppe .ta-taetigkeit button:not([aria-checked="true"]):hover { background: var(--ta-flaeche); }
@@ -16087,7 +16089,7 @@ body[data-bewegung="ruhig"] .sp-wrap .sp-flaeche .sp-umgelegt .sp-klinge{animati
 .ta-abgleich-zaehl { font-weight: 600; }
 .ta-abgleich-gruppe h3 { margin: 14px 0 4px; font-size: 1rem; }
 .ta-abgleich-gruppe ul { list-style: none; margin: 0; padding: 0; }
-.ta-abgleich-zeile { display: grid; grid-template-columns: 96px 1fr; gap: 4px 10px; padding: 8px 0; border-bottom: 1px solid var(--linie, rgba(0, 0, 0, .12)); }
+.ta-abgleich-zeile { display: grid; grid-template-columns: 96px 1fr; gap: 4px 10px; padding: 8px 0; border-bottom: 1px solid var(--ta-line); }
 .ta-abgleich-zeichen { grid-row: span 3; width: 96px; height: 58px; }
 .ta-abgleich-text { display: grid; gap: 2px; }
 .ta-abgleich-text span { font-size: .9rem; opacity: .85; }
@@ -16104,7 +16106,7 @@ body[data-bewegung="ruhig"] .sp-wrap .sp-flaeche .sp-umgelegt .sp-klinge{animati
 .ta-notsicherung {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
   margin: 8px 0; padding: 10px 12px; border-radius: 8px;
-  border: 1px solid var(--ta-dim); background: var(--ta-panel, transparent);
+  border: 1px solid var(--ta-dim); background: transparent;
 }
 .ta-notsicherung p { margin: 0; }
 .ta-notsicherung button,
@@ -16136,6 +16138,7 @@ body[data-bewegung="ruhig"] .sp-wrap .sp-flaeche .sp-umgelegt .sp-klinge{animati
   .ta-labor .ta-kopfaktionen > button, .ta-labor .ta-kopfaktionen summary { min-height: 36px; }
   .ta-ansichtsbereich { padding-block: 2px 4px; }
   /* Die Symbole der Ansichten sind Schmuck; ohne sie passen alle fünf Namen in eine Zeile (aria-label bleibt). */
+  /* §37 Nebenweg: nur mit Maus in kurzen Fenstern (Windows bei 125/150 %), damit der Plan Platz behält. */
   .ta-labor .ta-ansichten button { min-height: 36px; padding-block: 3px; font-size: .875rem; white-space: nowrap; }
   .ta-labor .ta-ansichten button svg { display: none; }
   .ta-ansichten {
@@ -16146,6 +16149,7 @@ body[data-bewegung="ruhig"] .sp-wrap .sp-flaeche .sp-umgelegt .sp-klinge{animati
   .ta-werkzeuggruppe { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
   .ta-werkzeuggruppe > * { flex: none; }
   .ta-werkzeugoptionen { flex: none; margin-inline-start: 0; flex-wrap: nowrap; }
+  /* §37 Nebenweg: nur mit Maus in kurzen Fenstern (Windows bei 125/150 %), damit der Plan Platz behält. */
   .ta-werkzeuge button, .ta-labor .ta-werkzeuggruppe .ta-taetigkeit button { min-height: 36px; }
 }
 
@@ -32855,7 +32859,7 @@ window.artKennt = artKennt;
 /* ===== quell/kern/einstellung/stand.js ===== */
 "use strict";
 /*! ERZEUGT — NICHT VON HAND ÄNDERN. Quelle: src/kern/einstellung/stand.ts (npm run bauen:ts). */
-const Stand = { fassung: 1822, inhalt: 'd616d5e7e5ea9e1d', gebaut: '2026-12-06T06:48:18.256Z' };
+const Stand = { fassung: 1824, inhalt: '6fb39dd11a1bbca3', gebaut: '2026-12-06T07:38:10.510Z' };
 window.Stand = Stand;
 
 </script>
