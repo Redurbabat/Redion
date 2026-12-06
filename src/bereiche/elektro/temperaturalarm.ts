@@ -2641,8 +2641,7 @@ const Temperaturalarm = (() => {
       const sichtbar = new Set(geraete());
       const bedienungen = new Map(real ? modell.bedienung.map(b =>
         [modell.teile.find(t => t.id === b.id)?.bmk, b] as const) : []);
-      const direktBedienbar = real && (planBedienen || (bearbeitbar() && modus === 'verdrahten' && !stromzange))
-        && !anschlussseite && !platzieren && !panoramamodus;
+      const direktBedienbar = real && (planBedienen || bearbeitbar()) && !anschlussseite && !platzieren && !panoramamodus;
       const schienen = real ? '<path class="ta-tragschiene" d="M43 116H780 M43 343H780"/>' : `<text class="ta-svg-titel" x="34" y="30">${modell.spannungen}</text>`;
       return `<svg class="ta-plan${real ? ' ta-geraete' : ''}" viewBox="0 0 820 490" data-drag="${bearbeitbar()}" data-pausiert="${pausiert}" data-adernummern="${zeigenNummern}" role="group" aria-label="${ansichten[ansicht].label}">
         <defs><pattern id="${raster}" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20"/></pattern></defs>

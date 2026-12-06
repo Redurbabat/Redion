@@ -171,6 +171,29 @@ try {
       await wieder.locator('.ta-bild[data-eingepasst="true"] .ta-plan').waitFor();
       await neu.screenshot({ path: path.join(bilder, `Redion-Windows-${prozent}-Prozent.png`) });
     }
+    if (updateSetup) {
+      await app.evaluate(({ BrowserWindow }) => {
+        const fenster = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().startsWith('redion-local://app/'));
+        if (!fenster) throw new Error('Das Redion-Fenster fehlt.');
+        fenster.webContents.setZoomFactor(1);
+      });
+      await werkstattKlick(wieder, 'Beispiel öffnen');
+      const beispiel = neu.getByRole('dialog');
+      await beispiel.getByLabel('Schaltung').selectOption('motorMinuterie');
+      await beispiel.getByRole('button', { name: 'Beispiel als Projekt öffnen' }).click();
+      await beispiel.waitFor({ state: 'hidden' });
+      const plan = wieder.locator('.ta-bild .ta-plan');
+      await wieder.getByRole('radio', { name: 'Bedienen', exact: true }).click();
+      await plan.locator('[data-aktion="bedienen"][data-id="S1"]').click();
+      await wieder.getByText('M1 · Wechselstrommotor in Betrieb', { exact: true }).waitFor();
+      await plan.locator('.ta-symbol[data-id="M1"]').click();
+      await wieder.getByText('Strompfad von M1', { exact: true }).waitFor();
+      assert.ok(await plan.locator('.ta-ader.aktiv:not(.abgeblendet)').count() > 0);
+      assert.ok(await plan.locator('.ta-ader.abgeblendet').count() > 0);
+      const offlineStreifen = neu.locator('#offline-streifen button[data-a="zu"]');
+      if (await offlineStreifen.isVisible()) await offlineStreifen.click();
+      await neu.screenshot({ path: path.join(bilder, 'Redion-Windows-Motor-Strompfad.png') });
+    }
   }
   await app.close();
   app = await starten(datei);
