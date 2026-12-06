@@ -290,6 +290,51 @@ export const BUILTIN_SYMBOLS:readonly CloudSymbol[]=[
     ]
   },
   {
+    "id": "positionsschalter",
+    "name": "Positionsschalter (Schliesser 13–14)",
+    "gruppe": "schalter",
+    "kennbuchstabe": "B",
+    "w": 40,
+    "h": 60,
+    "anschluesse": [
+      {
+        "nr": "13",
+        "x": 20,
+        "y": 0
+      },
+      {
+        "nr": "14",
+        "x": 20,
+        "y": 60
+      }
+    ]
+  },
+  {
+    "id": "wahlschalter",
+    "name": "Wahlschalter (C 1 2)",
+    "gruppe": "schalter",
+    "kennbuchstabe": "S",
+    "w": 60,
+    "h": 60,
+    "anschluesse": [
+      {
+        "nr": "C",
+        "x": 30,
+        "y": 60
+      },
+      {
+        "nr": "1",
+        "x": 10,
+        "y": 0
+      },
+      {
+        "nr": "2",
+        "x": 50,
+        "y": 0
+      }
+    ]
+  },
+  {
     "id": "spule",
     "name": "Relaisspule",
     "gruppe": "relais",
