@@ -1708,6 +1708,26 @@ const TemperaturalarmModell = (() => {
     const durchgang = (projekt: Projekt, ergebnis: Ergebnis, a: string, b: string): boolean =>
       erreichbar(a, [...wirksameAdern(projekt), ...kontakte(ergebnis).filter(k => k.zu)]).has(b);
 
+    // Lernprüfung der PE-Topologie, ausdrücklich keine Niederohmigkeitsmessung.
+    // Schaltkontakte, Verbraucher und Quellen werden nicht als PE-Brücken verwendet.
+    function schutzleiterPruefung(projekt: Projekt, ziel: string, versorgt: boolean) {
+      if (versorgt) return { status: 'versorgung' as const, quellen: [] as string[] };
+      const teil = pinTeile.get(ziel);
+      const fehlend = new Set(fehlendeBauteile(projekt));
+      if (!teil || teil.katalog !== 'motorbrett' || ziel !== teil.id + ':PE' || fehlend.has(teil.bmk))
+        return { status: 'unbekannt' as const, quellen: [] as string[] };
+      const quellen = teile.filter(t => (t.katalog === 'quelle' || t.katalog === 'drehstromquelle') && !fehlend.has(t.bmk));
+      const pe = quellen.filter(t => t.klemmen.includes('PE')).map(t => t.id + ':PE');
+      if (!pe.length) return { status: 'unbekannt' as const, quellen: [] as string[] };
+      const bruecken = teile.filter(t => t.katalog === 'reihenklemme' && !fehlend.has(t.bmk))
+        .map(t => ({ von: t.id + ':1', nach: t.id + ':2' }));
+      const netz = erreichbar(ziel, [...wirksameAdern(projekt), ...bruecken]);
+      const gefunden = pe.filter(pin => netz.has(pin));
+      const fremd = [...quellen, teil].some(t => t.klemmen.some(nr => nr !== 'PE' && netz.has(t.id + ':' + nr)));
+      return { status: fremd ? 'fehlverbindung' as const : gefunden.length === 1 ? 'verbunden' as const
+        : gefunden.length > 1 ? 'mehrdeutig' as const : 'unterbrochen' as const, quellen: gefunden };
+    }
+
     // Fehlerfall (Etappe 6, Punkt 25). Die Topologie fragt nach Verbindungen, nicht nach der Schalterstellung:
     // ein Schutzgerät liegt zwischen Quelle und Verbraucher, wenn der Verbraucher ohne es von der Quelle abgeschnitten ist.
     type FehlerArt = 'kurzschluss' | 'koerper' | 'ueberlast';
@@ -2094,7 +2114,7 @@ const TemperaturalarmModell = (() => {
       const soll = vorlage.adern[Number(ader.id.slice(1)) - 1];
       return soll && soll[0] === ader.von ? soll[1] : null;
     };
-    return { ...vorlage, kreisKarte, kreisVonAder, kreisZeigt, zeitAngaben, zeitLaeuft, takt, fehlerZiele, fehlerStromkreis, anWandRasten, raumFlaeche, signalAn, kontakte, schutzteile, motorwerte, motorBestromt, durchgang, offenerVersorgungskontakt, diagnose, warumOhne, grenze, vorlagenZiel, fabrik, pinTeile, pinNamen, pinKoordinaten, rechnen, schritt, spannung, aderstroeme, adernMitPotential, stromweg, leiterKennzeichen, istProjekt, istPin, istGeraet };
+    return { ...vorlage, kreisKarte, kreisVonAder, kreisZeigt, zeitAngaben, zeitLaeuft, takt, fehlerZiele, fehlerStromkreis, anWandRasten, raumFlaeche, signalAn, kontakte, schutzteile, motorwerte, motorBestromt, durchgang, schutzleiterPruefung, offenerVersorgungskontakt, diagnose, warumOhne, grenze, vorlagenZiel, fabrik, pinTeile, pinNamen, pinKoordinaten, rechnen, schritt, spannung, aderstroeme, adernMitPotential, stromweg, leiterKennzeichen, istProjekt, istPin, istGeraet };
   }
   const bauteilId = (id: unknown) => typeof id === 'string' && /^[A-Z][A-Za-z0-9]{0,20}$/.test(id);
   const istText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
