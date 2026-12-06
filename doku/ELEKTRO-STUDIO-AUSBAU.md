@@ -18,6 +18,13 @@ Stand: 6. Dezember 2026. Basis: PR #288 (e0905ed). Weiterentwicklung der vorhand
 - Stromzange: nur die passenden Werkzeuge anzeigen, Vergleichswerte mit Zeit und Schaltzustand auch bei ausgeschalteter Versorgung erhalten, ungültige Simulationszustände nicht als gültige Messung übernehmen.
 - Browser-Testfälle für Beschriftungsdialog, Fortschritt und getrennte Messwerkzeuge ergänzt. Diese neuen Fälle sind noch nicht als ausgeführt belegt.
 
+## Phase 3 – Messlabor und CI-Korrektur
+
+- TypeScript-Fehler TS7030 im Lernbeschriftungsdialog (CI-Lauf 47688204712) durch expliziten Rückgabepfad behoben; Nachweis der neuen CI ausstehend.
+- Virtuelle PE-Verbindungsprüfung am Drehstrom-Motorenklemmenbrett: prüft die Verdrahtung über Adern, Knoten und Reihenklemmen bei ausgeschalteter Modellversorgung. Erkennt Unterbrechung, Fehlverbindung zu anderen Quell-/Motorklemmen und mehrdeutige Quellenzuordnung. Kein realer PE-Widerstand, keine NIN-Freigabe.
+- Messkurzbefehle für U-, V- und W-Wicklung; Durchgangsanzeige meldet ungültige Rechenzustände.
+- Modell- und Desktop-/Mobil-Browsertests ergänzt, noch nicht als ausgeführt belegt.
+
 ## Weiterer Ausbau (nicht als erledigt zählen)
 
 | Priorität | Arbeitspaket | Abnahme |
