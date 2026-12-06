@@ -513,6 +513,10 @@ const Planflaeche = (() => {
     let spannungsmodus = false;
     let rot = '', schwarz = '';
     let messNetze: ReadonlyMap<string, number> = new Map();
+    // Protokoll der aktuellen Editorsitzung. Keine zweite Netzliste und
+    // keine Veränderung an der Zeichnung durch das Festhalten eines Messwertes.
+    type Messnotiz = { zeit: string; rot: string; schwarz: string; volt: number; art: 'AC' | 'DC'; zustand: string };
+    const messnotizen: Messnotiz[] = [];
     const spannungsPanel = document.createElement('section');
     spannungsPanel.className = 'sp-spannungslabor';
     spannungsPanel.setAttribute('aria-label', 'Virtuelle Spannungsmessung');
@@ -521,16 +525,33 @@ const Planflaeche = (() => {
       '<label class="sp-mess-rot">Rot <select data-messklemme="rot" aria-label="Rote Messspitze"></select></label>' +
       '<label class="sp-mess-schwarz">Schwarz <select data-messklemme="schwarz" aria-label="Schwarze Messspitze"></select></label>' +
       '<button type="button" data-mess-reset aria-label="Messspitzen zurücksetzen">↺ Reset</button>' +
-      '<small>Zwei Klemmen im Plan antippen oder auswählen. Nur Modellwerte; freie Bezugspotentiale sind Modellannahmen.</small>';
+      '<button type="button" data-mess-speichern disabled>Messwert festhalten</button>' +
+      '<small class="sp-mess-hinweis">Zwei Klemmen im Plan antippen oder auswählen. Nur Modellwerte; freie Bezugspotentiale sind Modellannahmen.</small>' +
+      '<details class="sp-messprotokoll"><summary>Messprotokoll <span data-mess-anzahl>(0)</span></summary>' +
+      '<div class="sp-messprotokoll-inhalt"><p>Momentaufnahmen dieser Editorsitzung, nicht automatisch im Projekt gespeichert. Vor dem Schliessen als CSV exportieren.</p>' +
+      '<div class="sp-messprotokoll-aktionen"><button type="button" data-mess-export disabled>CSV exportieren</button></div>' +
+      '<div data-mess-liste class="sp-messprotokoll-liste"></div></div></details>';
     const messRot = spannungsPanel.querySelector<HTMLSelectElement>('[data-messklemme="rot"]')!;
     const messSchwarz = spannungsPanel.querySelector<HTMLSelectElement>('[data-messklemme="schwarz"]')!;
     const messAusgabe = spannungsPanel.querySelector<HTMLOutputElement>('[data-spannungswert]')!;
+    const messSpeichern = spannungsPanel.querySelector<HTMLButtonElement>('[data-mess-speichern]')!;
+    const messExport = spannungsPanel.querySelector<HTMLButtonElement>('[data-mess-export]')!;
+    const messListe = spannungsPanel.querySelector<HTMLElement>('[data-mess-liste]')!;
+    const messprotokollMalen = (): void => {
+      spannungsPanel.querySelector<HTMLElement>('[data-mess-anzahl]')!.textContent = '(' + messnotizen.length + ')';
+      messExport.disabled = !messnotizen.length;
+      messListe.innerHTML = messnotizen.length ? '<table><thead><tr><th>Messpunkte</th><th>Spannung</th><th>Zustand</th><th></th></tr></thead><tbody>' +
+        messnotizen.map((m, i) => `<tr><td>${esc(m.rot)} – ${esc(m.schwarz)}<small>${esc(new Date(m.zeit).toLocaleTimeString('de-CH'))}</small></td><td>${esc(messwertText(m.volt, 'V'))} ${m.art}</td><td>${esc(m.zustand)}</td><td><button type="button" data-mess-entfernen="${i}" aria-label="Messwert ${i + 1} entfernen">×</button></td></tr>`).join('') +
+        '</tbody></table>' : '<p>Noch keine Messwerte festgehalten.</p>';
+    };
     const messAnzeige = (): void => {
       if (!spannungsmodus || !z.simulation) return;
       const wert = Stromfluss.spannungZwischen(messNetze, z.ergebnis, rot, schwarz);
       const text = !rot || !schwarz ? 'Zwei Klemmen wählen' : wert === null ? 'Nicht bestimmbar'
         : messwertText(wert, 'V') + (z.ergebnis?.wechsel ? ' ~ (Effektivwert)' : ' ⎓');
       if (messAusgabe.textContent !== text) messAusgabe.textContent = text;
+      messSpeichern.disabled = wert === null || messnotizen.length >= 100;
+      messSpeichern.title = messnotizen.length >= 100 ? '100 Messwerte erreicht. Exportieren oder einzelne Werte entfernen.' : 'Aktuellen Messwert als Momentaufnahme festhalten';
       messRot.value = rot;
       messSchwarz.value = schwarz;
     };
@@ -576,6 +597,37 @@ const Planflaeche = (() => {
     spannungsPanel.querySelector('[data-mess-reset]')!.addEventListener('click', () => {
       rot = schwarz = ''; messAnzeige(); messMarkierungen();
     });
+    messSpeichern.addEventListener('click', () => {
+      if (!spannungsmodus || !z.simulation || messnotizen.length >= 100) return;
+      const volt = Stromfluss.spannungZwischen(messNetze, z.ergebnis, rot, schwarz);
+      if (volt === null) return;
+      const zustand = (z.plan.teile as { id: string; zeichen: string; bmk: string }[]).flatMap(t => {
+        const { st } = schaltart(t.zeichen);
+        if (st.length < 2) return [];
+        const nr = z.ergebnis?.stellungen?.[t.id] ?? z.stellungen[t.id] ?? 0;
+        return [(t.bmk || t.id) + ': ' + (st[nr]?.name || String(nr))];
+      }).join(' · ') || 'Keine Schaltkontakte';
+      messnotizen.push({ zeit: new Date().toISOString(), rot: messRot.selectedOptions[0]?.textContent || rot,
+        schwarz: messSchwarz.selectedOptions[0]?.textContent || schwarz, volt,
+        art: z.ergebnis?.wechsel ? 'AC' : 'DC', zustand });
+      messprotokollMalen(); messAnzeige();
+    });
+    messListe.addEventListener('click', e => {
+      const b = (e.target as Element).closest<HTMLButtonElement>('[data-mess-entfernen]');
+      if (!b) return;
+      const i = Number(b.dataset.messEntfernen);
+      if (!Number.isInteger(i) || i < 0 || i >= messnotizen.length) return;
+      messnotizen.splice(i, 1); messprotokollMalen(); messAnzeige();
+    });
+    messExport.addEventListener('click', () => {
+      if (!messnotizen.length) return;
+      // Freie BMK/Texte nie als Tabellenkalkulationsformel exportieren.
+      const csvText = (wert: string): string => '"' + (/^[\s]*[=+\-@]|^[\t\r\n]/.test(wert) ? "'" : '') + wert.replace(/"/g, '""') + '"';
+      const zeilen = ['Zeit (UTC);Rot;Schwarz;Spannung (V);Stromart;Schaltzustand',
+        ...messnotizen.map(m => [csvText(m.zeit), csvText(m.rot), csvText(m.schwarz), String(m.volt), m.art, csvText(m.zustand)].join(';'))];
+      pruefHerunterladen('\uFEFF' + zeilen.join('\r\n') + '\r\n', 'Redion-Messprotokoll.csv', 'text/csv;charset=utf-8');
+    });
+    messprotokollMalen();
     let tasterLoslassen: (()=>void) | null = null;
     const batteriePanel = document.createElement('section');
     batteriePanel.className = 'sp-batterie-fach';
