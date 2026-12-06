@@ -11,6 +11,13 @@ Stand: 6. Dezember 2026. Basis: PR #288 (e0905ed). Weiterentwicklung der vorhand
 
 **Abnahme noch offen:** TypeScript, generierte Browserdateien, Einzeldatei, Modell- und Browserläufe, Windows-Paket und reale Bedienung. Keine generierten Dateien von Hand bearbeiten. Der Graphify-Bericht muss nach dem Build aktualisiert werden.
 
+## Phase 2 – im Entwicklungszweig geändert
+
+- Lernkopien: eigene Antworten für ausgeblendete Gerätebeschriftungen erfassen, ändern und löschen. Sollnamen bleiben unverändert. Die Funktionsprüfung bewertet zusätzlich die Beschriftung (Gross-/Kleinschreibung und Leerraum toleriert).
+- Das optionale Feld `lernBeschriftungen` ist auf Lernkopien und erlaubte Gerätekennzeichen begrenzt; alte Projektdateien bleiben ohne dieses Feld gültig. Modelltests für falsche/richtige Antworten, Import/Export, Zurücksetzen und ungültige Daten ergänzt.
+- Stromzange: nur die passenden Werkzeuge anzeigen, Vergleichswerte mit Zeit und Schaltzustand auch bei ausgeschalteter Versorgung erhalten, ungültige Simulationszustände nicht als gültige Messung übernehmen.
+- Browser-Testfälle für Beschriftungsdialog, Fortschritt und getrennte Messwerkzeuge ergänzt. Diese neuen Fälle sind noch nicht als ausgeführt belegt.
+
 ## Weiterer Ausbau (nicht als erledigt zählen)
 
 | Priorität | Arbeitspaket | Abnahme |
@@ -22,7 +29,7 @@ Stand: 6. Dezember 2026. Basis: PR #288 (e0905ed). Weiterentwicklung der vorhand
 | P1 | Motoren | Stern-Dreieck-Anlauf, Verriegelung, Phasenausfall, Anlauf und Drehzahl nur mit dokumentiertem parametrisiertem Modell; keine geschätzten Messwerte als exakt ausgeben |
 | P1 | Schutz und Leitungen | FI/LS und Motorschutz mit dokumentierten Kennlinien, Leitungsimpedanzen, Spannungsfall, Kurzschlussstrom und Modellgrenzen; keine NIN-Konformität behaupten |
 | P1 | Messlabor | Zweipolprüfer, Widerstand, Isolation, PE-Durchgang und FI-Prüfung als Lernsimulation; sichere spannungsfreie Messmodi; Messbereich, Einheiten und Schaltzustand dokumentieren; Oszilloskop erst mit zeitabhängigem Solver |
-| P1 | Lernaufgaben | ausgeblendete Beschriftungen als eigene Antworten erfassen, Sollwerte je Schaltzustand, keine Lösung in Lernkopie verraten; Äquivalenz von Netzen und Funktion testen |
+| P1 | Lernaufgaben | Sollwerte je Schaltzustand, keine Lösung in Lernkopie verraten; Äquivalenz von Netzen und Funktion testen |
 | P2 | Installationswand und Unterverteilung | editierbare T13, Dosen, Schalter, Leitungen, Hutschienen, N/PE-Klemmen, FI/LS; Geräte- und Netzmodell konsistent; Materialliste und Export |
 | P2 | EFZ-Lernpfad | Kapitel anhand tatsächlich bereitgestellter Lehrmittel abgleichen; eigene Aufgaben, Muster, Messprotokoll, Zeitlimit, Noten und Fortschritt; keine nicht geprüfte Vollständigkeit versprechen |
 
