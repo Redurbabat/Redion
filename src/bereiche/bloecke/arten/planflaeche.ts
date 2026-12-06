@@ -1034,7 +1034,7 @@ const Planflaeche = (() => {
             `title="Netz (L1 und N mit Quelle) oder eine fertige Beispielschaltung einfügen — bereit zum Simulieren" ` +
             `aria-label="Netz oder Beispielschaltung einfügen">⚡ Schaltung</button>`
           : '') +
-        (z.simulation ? '<button type="button" class="sp-netz sp-spannung-knopf" data-a="sim-spannung" aria-label="Virtuelle Spannungsmessung umschalten" aria-keyshortcuts="M" aria-pressed="' + spannungsmodus + '">Spannung messen</button>' : '') +
+        (z.simulation ? '<button type="button" class="sp-spannung-knopf" data-a="sim-spannung" aria-label="Virtuelle Spannungsmessung umschalten" aria-keyshortcuts="M" aria-pressed="' + spannungsmodus + '">Spannung messen</button>' : '') +
         `<span class="sp-desktop-modus">${z.simulation ? (spannungsmodus ? 'Messen' : 'Simulation') : relaisOffen ? 'Relais' : batterieOffen ? 'Batterie' : 'Zeichnen'}</span>`;
       kopfRechts.innerHTML =
         /* Die Planart: ein ruhiger Chip. Sie wird einmal gewählt und selten
@@ -1397,7 +1397,7 @@ const Planflaeche = (() => {
       const opt: any = {
         raster: z.zeigeRaster,
         anschluesse: z.simulation ? spannungsmodus : z.zeigeAnschluesse,
-        nummern: z.zeigeNummern,
+        nummern: spannungsmodus || z.zeigeNummern,
         auswahl: z.simulation ? new Set<string>([...z.auswahl].filter(id => inkVon(id))) : z.auswahl
       };
       /* `strom` wird nur GESETZT, wenn gerechnet wurde — nicht auf undefined.
