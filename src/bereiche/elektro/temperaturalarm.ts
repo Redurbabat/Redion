@@ -347,6 +347,7 @@ const Temperaturalarm = (() => {
         const z = motorZustand(id);
         const motor = modell.teile.find(t => t.id === id && t.katalog === 'motorbrett');
         if (motor) {
+          if (werkstatt.fehlerAktiv(projekt)) return ' · ' + (z === 'laeuft' ? 'läuft' : 'still');
           const richtung = modell.motorwerte(projekt, ergebnis, motor).phasefolge;
           return ' · ' + (richtung === 'rechts' ? 'Rechtslauf' : richtung === 'links' ? 'Linkslauf' : 'Drehfeld nicht bestimmt');
         }
@@ -3913,13 +3914,17 @@ const Temperaturalarm = (() => {
           <rect class="ta-koerper" x="-13" y="-34" width="33" height="68" rx="4"/>
           <text class="ta-geraet-id" y="5" text-anchor="middle">${id}</text></g>`;
       const aktiv = geraetAktiv(id);
-      if (teile.some(t => t.katalog === 'motorbrett')) return `
+      const motorbrett = teile.find(t => t.katalog === 'motorbrett');
+      if (motorbrett) {
+        const richtung = werkstatt.fehlerAktiv(projekt) ? null : modell.motorwerte(projekt, ergebnis, motorbrett).phasefolge;
+        return `
         <g class="ta-gehaeuse${abgeblendet} ta-motor-front${auswahl === id ? ' markiert' : ''}${aktiv ? ' aktiv' : ''}" transform="translate(${x} ${y})"
           ${attrs('geraet', id, id + ' · Motorenklemmenbrett' + zustandsText(id), auswahl === id)}>
           <rect class="ta-koerper" x="-17" y="-33" width="171" height="110" rx="7"/>
           <text x="-3" y="-15" class="ta-geraet-id">${id} · 3~</text>
-          <text x="-3" y="56" class="ta-drehrichtung">${werkstatt.fehlerAktiv(projekt) ? '' : modell.motorwerte(projekt, ergebnis, teile.find(t => t.katalog === 'motorbrett')!).phasefolge === 'rechts' ? 'Rechtslauf' : modell.motorwerte(projekt, ergebnis, teile.find(t => t.katalog === 'motorbrett')!).phasefolge === 'links' ? 'Linkslauf' : 'Drehfeld: —'}</text>
+          <text x="-3" y="56" class="ta-drehrichtung">${werkstatt.fehlerAktiv(projekt) ? '' : richtung === 'rechts' ? 'Rechtslauf' : richtung === 'links' ? 'Linkslauf' : 'Drehfeld: —'}</text>
         </g>`;
+      }
       const minuterie = teile.find(t => t.katalog === 'treppenautomat');
       const dauer = minuterie?.werte?.dauer ?? 30;
       const eigen = teile[0]?.eigen;
