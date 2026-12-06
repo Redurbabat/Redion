@@ -866,6 +866,7 @@ test('Etappe 6, Punkt 17: ein altes Projekt ohne Kreisfeld lädt und ordnet glei
   const kaputt = structuredClone(alt);
   kaputt.entwurf.teile[0].kreis = 'links';
   assert.equal(m.istProjekt(kaputt), false, 'ein ungültiger Wert wird abgelehnt');
+});
 
 /* ---- Etappe 6: Raum, Leitungsweg und Fehlerfall (optionale Felder) ---- */
 test('alte Projekte ohne Leitungswege und Raumfelder laden unverändert', () => {

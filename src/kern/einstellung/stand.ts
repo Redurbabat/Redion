@@ -7,6 +7,6 @@
  * dem sich der Inhalt zuletzt geändert hat. Die App zeigt es unter
  * „Über diese App", zusammen mit dem Weg, über den sie gerade läuft.
  * ==========================================================================*/
-const Stand = { fassung: 1816, inhalt: '4104f33f34ba52b6', gebaut: '2026-12-06T03:56:41.877Z' } as const;
+const Stand = { fassung: 1817, inhalt: 'ec6d9eca30e6f761', gebaut: '2026-12-06T04:38:35.155Z' } as const;
 
 (window as any).Stand = Stand;

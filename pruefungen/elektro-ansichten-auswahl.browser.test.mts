@@ -42,7 +42,6 @@ try {
     await context.setOffline(true);
     const labor = page.locator('.ta-labor');
     const plan = labor.locator('.ta-plan');
-    const bild = labor.locator('.ta-bild');
     const meldung = labor.locator('.ta-meldung');
     const klick = (name: string) => werkstattKlick(labor, name, mobil);
 
