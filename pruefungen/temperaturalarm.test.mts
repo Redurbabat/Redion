@@ -1314,3 +1314,35 @@ test('Drehstrom-Motorschutz trennt bei Überstrom alle drei Phasen und bleibt bi
   assert.equal(modell.takt(normal, 20, {}, {}, {}, 0, true, aus.schutz).schutz.Q1?.art, 'Überstrom');
   assert.equal(modell.takt(normal, 20, {}, {}, {}).schutz.Q1, undefined);
 });
+
+
+test('Drehfeld: alle sechs Phasenfolgen im Stern und Dreieck, ohne Versorgung unbekannt', () => {
+  const faelle = [
+    [['U1', 'V1', 'W1'], 'rechts'], [['V1', 'W1', 'U1'], 'rechts'], [['W1', 'U1', 'V1'], 'rechts'],
+    [['U1', 'W1', 'V1'], 'links'], [['V1', 'U1', 'W1'], 'links'], [['W1', 'V1', 'U1'], 'links']
+  ] as const;
+  for (const art of ['stern', 'dreieck'] as const) {
+    for (const [klemmen, richtung] of faelle) {
+      const p = m.beispiel('phase-' + art, art);
+      for (let i = 0; i < 3; i++) {
+        const ader = p.adern.find((a: { von: string }) => a.von === 'G1:L' + (i + 1));
+        ader.nach = ader.ziel = 'M1:' + klemmen[i];
+      }
+      assert.equal(m.istProjekt(p), true);
+      const modell = m.fuerProjekt(p);
+      const motor = modell.teile.find((t: { id: string }) => t.id === 'M1');
+      const an = modell.takt(p, 20, {}, {}, {}).ergebnis;
+      assert.equal(an.ok, true, an.fehler);
+      assert.equal(modell.motorwerte(p, an, motor).phasefolge, richtung);
+      assert.equal(modell.motorBestromt(p, an, motor), true);
+      const aus = modell.takt(p, 20, {}, {}, {}, 0, false).ergebnis;
+      assert.equal(modell.motorwerte(p, aus, motor).phasefolge, null);
+      assert.equal(modell.motorBestromt(p, aus, motor), false);
+      const unterbrochen = structuredClone(p);
+      unterbrochen.adern.find((a: { von: string }) => a.von === 'G1:L2').nach = null;
+      const mo = m.fuerProjekt(unterbrochen);
+      const offen = mo.takt(unterbrochen, 20, {}, {}, {}).ergebnis;
+      assert.equal(mo.motorwerte(unterbrochen, offen, mo.teile.find((t: { id: string }) => t.id === 'M1')).phasefolge, null);
+    }
+  }
+});
