@@ -2071,7 +2071,20 @@ const TemperaturalarmModell = (() => {
   }
 
   const dateiArt = 'redion-elektro-uebung';
-  const exportieren = (p: Projekt): string => JSON.stringify({ format: dateiArt, version: 1, projekt: p }, null, 2);
+  // Etappe 8, Punkt 44: Die Projektdatei trägt Zeichnung, Verdrahtung, Werte, Messungen und Übungsdaten.
+  // Die eigenen Geräte, die das Projekt nutzt, stehen zusätzlich als `eigeneGeraete` darin. Das Feld ist
+  // optional: Version 1 bleibt, und alte Dateien ohne das Feld laden unverändert.
+  function eigeneGeraeteVon(p: Projekt): EigenesGeraet[] {
+    const gefunden = new Map<string, EigenesGeraet>();
+    for (const t of p.entwurf?.teile ?? []) if (t.eigen && !gefunden.has(t.eigen.id)) gefunden.set(t.eigen.id, structuredClone(t.eigen));
+    return [...gefunden.values()];
+  }
+  // Grosse Anhänge: der Grundriss ist als Bild im Projekt (plan.hintergrund, höchstens 1,5 MB, Prüfung in istProjekt);
+  // die Datei selbst ist durch die 16-MB-Grenze der Oberfläche begrenzt. Keine neue Anhangsform.
+  const exportieren = (p: Projekt): string => {
+    const geraete = eigeneGeraeteVon(p);
+    return JSON.stringify({ format: dateiArt, version: 1, projekt: p, ...(geraete.length ? { eigeneGeraete: geraete } : {}) }, null, 2);
+  };
   function importieren(text: string, id: string): Projekt | null {
     try {
       const datei: unknown = JSON.parse(text);
@@ -2080,6 +2093,103 @@ const TemperaturalarmModell = (() => {
     } catch {
       return null;
     }
+  }
+  // Schlüssel sortiert, damit zwei gleiche Geräte auch dann gleich aussehen, wenn ihre Felder in anderer Reihenfolge stehen.
+  const kanonisch = (wert: unknown): string => JSON.stringify(wert, (_schluessel, v: unknown) => v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v);
+  type PaketVorhanden = { geraete: EigenesGeraet[]; projektIds: string[]; neueId: () => string };
+  type Paket = { projekt: Projekt; neueGeraete: EigenesGeraet[]; meldungen: string[] };
+  // Liest eine Projektdatei ein. Vorhandene Geräte werden nie überschrieben: ein Gerät mit gleicher Kennung und
+  // anderem Inhalt wird unter neuer Kennung angelegt und im Projekt umgebogen. Eine belegte Projektkennung wird
+  // nie ersetzt: das Projekt kommt unter `id` als Kopie an (mit Meldung), die bestehende Kennung bleibt.
+  function importierePaket(text: string, id: string, vorhanden: PaketVorhanden): Paket | null {
+    try {
+      const datei: unknown = JSON.parse(text);
+      if (!struktur(datei) || datei.format !== dateiArt || datei.version !== 1 || !istProjekt(datei.projekt)) return null;
+      if (datei.eigeneGeraete !== undefined && (!Array.isArray(datei.eigeneGeraete) || !datei.eigeneGeraete.every(istEigenesGeraet))) return null;
+      if (vorhanden.projektIds.includes(id)) return null;
+      const meldungen: string[] = [];
+      const projekt: Projekt = { ...datei.projekt, id };
+      if (vorhanden.projektIds.includes(datei.projekt.id))
+        meldungen.push('Die Kennung des Projekts ist schon vergeben. Es wurde als Kopie mit neuer Kennung importiert.');
+      const belegt = new Set([...vorhanden.geraete.map(g => g.id), ...eigeneGeraeteVon(projekt).map(g => g.id)]);
+      const neueGeraete: EigenesGeraet[] = [];
+      const umbiegen = new Map<string, string>();
+      for (const g of eigeneGeraeteVon(projekt)) {
+        const bisher = vorhanden.geraete.find(v => v.id === g.id);
+        if (bisher && kanonisch(bisher) === kanonisch(g)) continue;
+        if (!bisher) { neueGeraete.push(g); continue; }
+        let neu = vorhanden.neueId();
+        while (belegt.has(neu)) neu = vorhanden.neueId();
+        belegt.add(neu);
+        umbiegen.set(g.id, neu);
+        neueGeraete.push({ ...g, id: neu });
+        meldungen.push(`Das eigene Gerät «${g.name}» gibt es schon mit anderem Inhalt. Es wurde als neues Gerät angelegt.`);
+      }
+      if (umbiegen.size && projekt.entwurf) {
+        projekt.entwurf = { ...projekt.entwurf, teile: projekt.entwurf.teile.map(t =>
+          t.eigen && umbiegen.has(t.eigen.id) ? { ...t, eigen: { ...t.eigen, id: umbiegen.get(t.eigen.id)! } } : t) };
+      }
+      return { projekt, neueGeraete, meldungen };
+    } catch {
+      return null;
+    }
+  }
+
+  // Etappe 8, Punkt 45: Stückliste, Klemmenliste und Aderliste als reine Funktionen. CSV: Semikolon, UTF-8 mit BOM.
+  // Ein Wert, der mit = + - @ (oder Leerraum davor) beginnt, bekommt ein Hochkomma davor (CSV-Einschleusung).
+  type Listenart = 'stueckliste' | 'klemmen' | 'adern';
+  const listenNamen: Record<Listenart, string> = { stueckliste: 'Stueckliste', klemmen: 'Klemmenliste', adern: 'Aderliste' };
+  const csvFeld = (wert: string | number | null | undefined): string => {
+    const text = wert === null || wert === undefined ? '' : String(wert);
+    return '"' + (/^\s*[=+@\-]/.test(text) ? "'" : '') + text.replaceAll('"', '""') + '"';
+  };
+  function listeZeilen(p: Projekt, art: Listenart): { kopf: string[]; zeilen: (string | number)[][] } {
+    const modell = fuerProjekt(p);
+    if (art === 'stueckliste') {
+      const gruppen = new Map<string, { name: string; katalog: string; anzahl: number; kennzeichen: string[] }>();
+      for (const t of modell.teile) {
+        const id = benutzbar(t);
+        const name = t.eigen?.name ?? (id ? katalog[id].name : t.zeichen);
+        const katalogText = t.eigen ? 'Eigenes Gerät' : (id ?? '');
+        const schluessel = name + '|' + katalogText;
+        const g = gruppen.get(schluessel) ?? { name, katalog: katalogText, anzahl: 0, kennzeichen: [] };
+        g.anzahl += 1;
+        if (!g.kennzeichen.includes(t.bmk)) g.kennzeichen.push(t.bmk);
+        gruppen.set(schluessel, g);
+      }
+      return { kopf: ['Menge', 'Bezeichnung', 'Kennzeichen', 'Katalog'],
+        zeilen: [...gruppen.values()].map(g => [g.anzahl, g.name, g.kennzeichen.join(', '), g.katalog]) };
+    }
+    if (art === 'klemmen') {
+      const anAnschluss = (pin: string) => p.adern.filter(a => !a.bruecke && (a.von === pin || a.nach === pin))
+        .map(a => 'Ader ' + a.id.slice(1) + ' zu ' + (a.von === pin ? (a.nach ? modell.pinNamen(a.nach) : 'Offen') : modell.pinNamen(a.von)))
+        .join(' | ');
+      const zeilen: (string | number)[][] = [];
+      for (const leiste of klemmenLeisten(p)) {
+        for (const t of leiste.klemmen) {
+          const br = p.adern.find(a => a.bruecke && (a.von === t.id + ':1' || a.nach === t.id + ':1'));
+          const partnerId = br ? (br.von === t.id + ':1' ? br.nach : br.von)?.split(':')[0] : undefined;
+          const partner = (p.entwurf?.teile ?? []).find(k => k.id === partnerId);
+          const partnerText = partner ? (partner.klemmennummer === undefined ? partner.id : 'Klemme ' + partner.klemmennummer) : '';
+          zeilen.push([leiste.name, t.id, t.klemmennummer ?? '', anAnschluss(t.id + ':1'), anAnschluss(t.id + ':2'), partnerText]);
+        }
+      }
+      return { kopf: ['Leiste', 'Klemme', 'Nummer', 'Ader(n) von', 'Ader(n) nach', 'Brücke'], zeilen };
+    }
+    const abgeleitet = modell.leiterKennzeichen(p);
+    return { kopf: ['Ader', 'Von', 'Nach', 'Farbe', 'Kennzeichen', 'Kabel', 'Querschnitt'],
+      zeilen: p.adern.map(a => {
+        const k = p.kabel.find(kab => kab.adern?.includes(a.id));
+        const kabel = k ? ([k.name, k.typ].filter(Boolean).join(' · ') || k.von + ' – ' + k.nach) : '';
+        const querschnitt = k?.typ?.match(/\d+(?:[.,]\d+)?\s*mm²/)?.[0] ?? '';
+        const kennzeichen = a.kennzeichen !== undefined ? (a.kennzeichen ?? '') : (abgeleitet.get(a.id) ?? '');
+        return [a.id.slice(1), modell.pinNamen(a.von), a.nach ? modell.pinNamen(a.nach) : 'Offen', a.farbe ?? '', kennzeichen, kabel, querschnitt];
+      }) };
+  }
+  function listeCsv(p: Projekt, art: Listenart): string {
+    const { kopf, zeilen } = listeZeilen(p, art);
+    return '﻿' + [kopf, ...zeilen].map(z => z.map(csvFeld).join(';')).join('\r\n');
   }
 
   function lernkopie(id: string, projekt: Projekt): Projekt | null {
@@ -2221,5 +2331,5 @@ const TemperaturalarmModell = (() => {
   };
   const fuerProjekt = (p: Projekt) => p.entwurf ? fuer('eigen', entwurfsvorlage(p)) : modelle[vorlagenCode(p)];
   return { ...modelle.alarm, modelle, codes, aufgabeVon, istAufgabe, istModus, istProjekt, fuerProjekt, klemmenLeisten, klemmenNummerieren, klemmeVerschieben, klemmeLeisteSetzen, klemmeBruecke,
-    katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, uebungsreihe, amperemeterEinsetzen, fehlerarten, fehlerStellen, kontaktPins, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen, austauschErsatz, austauschPlan, austauschen };
+    katalog, istKatalog, benutzbar, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, uebungsreihe, amperemeterEinsetzen, fehlerarten, fehlerStellen, kontaktPins, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, importierePaket, eigeneGeraeteVon, listenNamen, listeZeilen, listeCsv, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen, austauschErsatz, austauschPlan, austauschen };
 })();
