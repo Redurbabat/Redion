@@ -35,6 +35,16 @@ Entscheidung nach Redurs Rückmeldung: Der bisherige Schaltplaneditor (Planflaec
 
 **Migration (offen):** Schaltplan bleibt kanonische Geometrie und Netzliste. Weitere Werkstattansichten und Messgeräte als Projektsichten/Adapter daran binden. Zusätzliche Daten für Gerätepositionen, Grundriss, Übungen und Messprotokolle ohne doppelte elektrische Topologie speichern. Bestehende Werkstattprojekte vollständig und reversibel migrieren, auch eigene Geräte und Lernkopien; Unterschiede der Symbolregister und Klemmenzuordnung prüfen. Erst nach verifizierter Migration und Funktionsparität die zweite Oberfläche und ihren separaten Einstieg entfernen. Bis dahin keine Bestandsdaten löschen. Ein neues Etikett oder ein Wechselknopf allein ist keine Zusammenführung.
 
+## Phase 5 – gemeinsame Ansichten im CAD
+
+- Eine Ansichtsnavigation für Schaltplan, Geräteliste, Verdrahtung und Prüfen auf derselben Planfläche. Geräte- und Netzlisten kommen aus dem bestehenden Prüfzentrum und werden aus dem aktuellen Plan berechnet.
+- Verdrahtungsansicht markiert das gewählte Netz in der Zeichnung auch bei laufender Simulation; Kennzeichen und Klemmennummern werden angezeigt. Die Ansicht zeigt Netzzugehörigkeiten, keine physisch verlegten Adern oder erfundenen Leitungslängen.
+- Prüffach unterhalb des Plans statt als verdeckendes Overlay in den neuen Ansichten.
+- TypeScript-Indexfehler im Test korrigiert. Der frühere Prüflauf 47694464661 scheiterte zudem an der nicht nachgezogenen generierten Einzeldatei.
+- Browser-Test mit Screenshot-Aufnahme für Schaltplan, Geräteliste, Verdrahtung und Spannungsmessung auf Desktop und Handy. Workspace-Editor-CI baut die Einzeldatei und sammelt die PNGs als Artefakte. Aktuelle Screenshots und bestandene Prüfungen noch nicht nachgewiesen.
+
+Physische Geräteansicht, Grundriss, vollständige Übernahme der Werkstatt-Mess- und Lernfunktionen sowie Migration alter Projekte bleiben offen.
+
 ## Weiterer Ausbau (nicht als erledigt zählen)
 
 | Priorität | Arbeitspaket | Abnahme |
