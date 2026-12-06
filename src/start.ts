@@ -30,6 +30,21 @@ window.addEventListener('DOMContentLoaded', () => {
   if (typeof Ereignisse !== 'undefined') Ereignisse.melde(ARTEN.appStartet);
 
   Temperaturalarm.bindeDateien({ speichern: Austausch.laden, pdfOeffnen: PdfLeser.oeffne });
+  /* Die Werkstatt und die Seiten-Blöcke reden nur über diese Verbindung (§5 Regel 1):
+     der Start kennt beide und reicht Dienste hinein. */
+  Planflaeche.bindeWerkstattAnsicht({
+    ablegen: datei => Dateien.ablegen(datei, null),
+    adresse: id => Dateien.adresse(id),
+    /* Die offene Seite, oder — während die Werkstatt offen ist — die zuletzt geöffnete (`letzte`). */
+    aktuelleSeite: () => {
+      const id = App.aktuelleSeite() || Store.getMeta('letzte', null);
+      return typeof id === 'string' && Store.getBlock(id) ? id : null;
+    },
+    zeichneSeite: () => App.zeichneSeite(),
+    meldung: text => UI.toast(text),
+    oeffneProjekt: (id, ansicht) => Temperaturalarm.oeffneProjekt(id, ansicht),
+  });
+  Temperaturalarm.bindeSeite({ einfuegen: paket => Planflaeche.werkstattAnsichtEinfuegen(paket) });
   Planflaeche.bindeWerkstatt(plan => {
     if (plan) Temperaturalarm.schaltplanUebernehmen(plan, Schaltplan);
     else Temperaturalarm.oeffne();
