@@ -154,8 +154,10 @@ const Temperaturalarm = (() => {
     let messprotokollOffen = false;
     let platzieren = false;
     let weg: { von: Geraet | null; punkte: Punkt[] } | null = null;
-    let rueck: Projekt[] = [];
-    let vor: Projekt[] = [];
+    // Verlauf: jeder Eintrag hält den Stand davor und eine kurze Beschreibung (nur im Speicher).
+    type Verlaufsschritt = { stand: Projekt; text: string };
+    let rueck: Verlaufsschritt[] = [];
+    let vor: Verlaufsschritt[] = [];
     let hinweis = '';
     let pruefbericht: ReturnType<typeof werkstatt.pruefen> | null = null;
     let ton = false;
@@ -430,8 +432,8 @@ const Temperaturalarm = (() => {
       ui('.ta-meldung').textContent = nachricht;
     };
 
-    function schreiben(entwurf: Entwurf) {
-      setzen({ ...projekt, entwurf });
+    function schreiben(entwurf: Entwurf, text = 'Änderung') {
+      setzen({ ...projekt, entwurf }, text);
     }
 
     function dialog(titel: string, inhalt: string, tastentext: string,
@@ -485,7 +487,7 @@ const Temperaturalarm = (() => {
         const bmk = String(daten.get('bmk') ?? '').trim();
         const neu = werkstatt.kennzeichenAendern(projekt, id, bmk);
         if (!neu) return 'Wähle ein freies Kennzeichen mit einem Grossbuchstaben am Anfang.';
-        if (neu !== projekt) { setzen(neu); geraetKlick(bmk); hinweis = 'Kennzeichen geändert.'; }
+        if (neu !== projekt) { setzen(neu, 'Kennzeichen geändert'); geraetKlick(bmk); hinweis = 'Kennzeichen geändert.'; }
         return undefined;
       }).querySelector('input')?.select();
     }
@@ -536,7 +538,7 @@ const Temperaturalarm = (() => {
         const { kennzeichen: _bisher, ...basis } = a;
         const neu: Ader = art === 'auto' ? basis : { ...basis, kennzeichen: art === 'leer' ? null : art };
         if (neu.kennzeichen !== a.kennzeichen) {
-          setzen({ ...projekt, adern: projekt.adern.map(w => w.id === id ? neu : w) });
+          setzen({ ...projekt, adern: projekt.adern.map(w => w.id === id ? neu : w) }, 'Aderkennzeichen geändert');
           if (leiterFilter && leiterVon(neu) !== leiterFilter) leiterFilter = null;
           hinweis = 'Aderkennzeichen gespeichert.';
         }
@@ -1229,7 +1231,7 @@ const Temperaturalarm = (() => {
       const punkte = [...(a.wegpunkte ?? [])];
       if (index === null) punkte.push(punkt);
       else if (index < punkte.length) punkte[index] = punkt;
-      setzen({ ...projekt, adern: projekt.adern.map(k => k.id === a.id ? { ...k, wegpunkte: punkte } : k) });
+      setzen({ ...projekt, adern: projekt.adern.map(k => k.id === a.id ? { ...k, wegpunkte: punkte } : k) }, 'Knickpunkt gesetzt');
       knickEinfuegen = false;
     }
 
@@ -1263,19 +1265,38 @@ const Temperaturalarm = (() => {
 
     function gruppenAktion(art: string) {
       if (!bearbeitbar() || ansicht !== 'stromlauf' || !gruppe.size) return;
+      const anzahl = gruppe.size;
+      const teilWort = anzahl === 1 ? 'Teil' : 'Teile';
       if (art === 'kopieren') {
         const neu = werkstatt.gruppeKopieren(projekt, gruppe);
-        if (neu) { setzen(neu.projekt); gruppe = neu.auswahl; hinweis = 'Bauteile und interne Adern kopiert.'; }
+        if (neu) { setzen(neu.projekt, `Duplizieren (${anzahl} ${teilWort})`); gruppe = neu.auswahl; hinweis = 'Bauteile und interne Adern kopiert.'; }
         return;
       }
       const anker = new Map<string, Punkt>();
       for (const t of modell.teile) if (gruppe.has(t.bmk) && !anker.has(t.bmk)) anker.set(t.bmk, t.punkt);
-      const erstes = anker.values().next().value;
-      if (!erstes) return;
+      const liste = [...anker.entries()];
+      const erstes = liste[0]?.[1];
+      if (!erstes || ((art === 'waagrecht' || art === 'senkrecht') && liste.length < 3)) return;
+      // Achse 0 = x (links, rechts, waagrecht), Achse 1 = y (oben, unten, senkrecht)
+      const achse = art === 'oben' || art === 'unten' || art === 'senkrecht' ? 1 : 0;
+      const werte = liste.map(([, p]) => p[achse]);
+      const ziele = new Map<string, number>();
+      if (art === 'links' || art === 'oben') for (const [id] of liste) ziele.set(id, erstes[achse]);
+      else if (art === 'rechts' || art === 'unten') for (const [id] of liste) ziele.set(id, Math.max(...werte));
+      else {
+        // Verteilen: Anfang und Ende bleiben, die Teile dazwischen rücken gleichmässig nach.
+        const sortiert = [...liste].sort((a, b) => a[1][achse] - b[1][achse]);
+        const von = sortiert[0]![1][achse], bis = sortiert[sortiert.length - 1]![1][achse];
+        sortiert.forEach(([id], i) => ziele.set(id, Math.round(von + (bis - von) * i / (sortiert.length - 1))));
+      }
+      const verb: Record<string, string> = { links: 'links ausgerichtet', oben: 'oben ausgerichtet',
+        rechts: 'rechts ausgerichtet', unten: 'unten ausgerichtet', waagrecht: 'waagrecht verteilt', senkrecht: 'senkrecht verteilt' };
       setzen(gruppenLage(projekt, (p, id) => {
-        const start = anker.get(id)!;
-        return werkstatt.punktVerschieben(p, art === 'links' ? [erstes[0] - start[0], 0] : [0, erstes[1] - start[1]]);
-      }));
+        const start = anker.get(id);
+        if (!start) return p;
+        const d = (ziele.get(id) ?? start[achse]) - start[achse];
+        return werkstatt.punktVerschieben(p, achse === 0 ? [d, 0] : [0, d]);
+      }), `Gruppe ${verb[art] ?? 'verschoben'} (${anzahl} ${teilWort})`);
     }
 
     function gruppenZeiger(event: PointerEvent) {
@@ -1323,7 +1344,7 @@ const Temperaturalarm = (() => {
         const neu = projekt;
         projekt = z.basis;
         modell = werkstatt.fuerProjekt(projekt);
-        if (event.type === 'pointerup') setzen(neu);
+        if (event.type === 'pointerup') setzen(neu, `Gruppe verschoben (${gruppe.size} ${gruppe.size === 1 ? 'Teil' : 'Teile'})`);
       } else if (event.type === 'pointerup') {
         gruppe = new Set(modell.teile.filter(t => t.punkt[0] >= Math.min(x, a) && t.punkt[0] <= Math.max(x, a)
           && t.punkt[1] >= Math.min(y, b) && t.punkt[1] <= Math.max(y, b)).map(t => t.bmk));
@@ -1598,7 +1619,7 @@ const Temperaturalarm = (() => {
       modell = werkstatt.fuerProjekt(projekt);
       ausrichtung = {};
       if (event.type !== 'pointercancel') {
-        setzen(neu);
+        setzen(neu, z.teil ? 'Bauteil verschoben' : z.knick !== null ? 'Knickpunkt verschoben' : 'Ader verschoben');
         if (z.knick === null) {
           if (z.teil) gruppeZeigen(z.id);
           else geraetKlick(z.id);
@@ -1636,7 +1657,7 @@ const Temperaturalarm = (() => {
     function abzweigSetzen(punkt: Punkt, ader: string | null) {
       const ergebnis = werkstatt.abzweigen(projekt, punkt, ader);
       if (!ergebnis) return;
-      setzen(ergebnis.projekt);
+      setzen(ergebnis.projekt, 'Abzweig eingefügt');
       knotenEin = false;
       markiert = offen = null;
       ersterPin = ergebnis.id;
@@ -2066,12 +2087,23 @@ const Temperaturalarm = (() => {
       speichern();
     }
 
-    function setzen(naechstes: Projekt) {
+    function setzen(naechstes: Projekt, text = 'Änderung') {
       if (!werkstatt.istProjekt(naechstes)) { hinweis = 'Diese Änderung enthält ungültige Bauteildaten.'; return; }
-      rueck.push(projekt);
+      rueck.push({ stand: projekt, text });
       if (rueck.length > 60) rueck.shift();
       vor = [];
       standWechseln(naechstes);
+    }
+
+    // Ein Schritt zurück (Rückgängig) oder vor (Wiederholen). Sagt, was zurückgenommen wurde.
+    function verlaufSchritt(zurueck: boolean): boolean {
+      const alt = (zurueck ? rueck : vor).pop();
+      if (!alt) return false;
+      (zurueck ? vor : rueck).push({ stand: projekt, text: alt.text });
+      standWechseln(alt.stand);
+      ersterPin = zweiterPin = offen = markiert = null;
+      hinweis = (zurueck ? 'Rückgängig: ' : 'Wiederholt: ') + alt.text;
+      return true;
     }
 
     function tonAktualisieren() {
@@ -2287,7 +2319,7 @@ const Temperaturalarm = (() => {
       if (werkstatt.fehlerAktiv(projekt)) return;
       const lose = offen ? gespeicherteAder() : undefined;
       if (lose && !lose.nach && lose.von !== pin) {
-        setzen({ ...projekt, adern: projekt.adern.map(a => a === lose ? { ...a, nach: pin, abgezogen: false } : a) });
+        setzen({ ...projekt, adern: projekt.adern.map(a => a === lose ? { ...a, nach: pin, abgezogen: false } : a) }, 'Ader ' + lose.id + ' angeschlossen');
         ersterPin = offen = null;
         return;
       }
@@ -2301,7 +2333,7 @@ const Temperaturalarm = (() => {
       const doppelt = projekt.adern.find(a => (a.von === ersterPin && a.nach === pin) || (a.nach === ersterPin && a.von === pin));
       if (doppelt) { markiert = doppelt.id; ersterPin = null; return; }
       if (alt) {
-        setzen({ ...projekt, adern: projekt.adern.map(a => a === alt ? { ...a, nach: pin, abgezogen: false } : a) });
+        setzen({ ...projekt, adern: projekt.adern.map(a => a === alt ? { ...a, nach: pin, abgezogen: false } : a) }, 'Ader ' + alt.id + ' umgesteckt');
         markiert = alt.id;
       } else {
         const id = werkstatt.naechsteAder(projekt);
@@ -3037,8 +3069,10 @@ const Temperaturalarm = (() => {
     }
 
     function werkzeuge() {
-      const undo = aktion('undo', symbol('undo', 16), '', `aria-label="Rückgängig" title="Rückgängig" ${rueck.length ? '' : 'disabled'}`)
-        + (projekt.entwurf ? aktion('redo', symbol('redo', 16), '', `aria-label="Wiederholen" title="Wiederholen" ${vor.length ? '' : 'disabled'}`) : '');
+      const rueckText = rueck.length ? 'Rückgängig: ' + rueck[rueck.length - 1]!.text : 'Rückgängig';
+      const vorText = vor.length ? 'Wiederholen: ' + vor[vor.length - 1]!.text : 'Wiederholen';
+      const undo = aktion('undo', symbol('undo', 16), '', `aria-label="Rückgängig" title="${esc(rueckText)}" aria-description="${esc(rueckText)}" ${rueck.length ? '' : 'disabled'}`)
+        + (projekt.entwurf ? aktion('redo', symbol('redo', 16), '', `aria-label="Wiederholen" title="${esc(vorText)}" aria-description="${esc(vorText)}" ${vor.length ? '' : 'disabled'}`) : '');
       const passt = eingepasst.has(ansicht);
       const formatLabel = passt ? 'Ganze Zeichenfläche' : 'Plan einpassen';
       const format = ansicht !== 'verdrahtung' ? aktion('einpassen',
@@ -3105,8 +3139,9 @@ const Temperaturalarm = (() => {
         ? aktion('gruppe', 'Mehrfachauswahl', '', `aria-pressed="${gruppenmodus}"`) : '';
       const gruppenLeiste = gruppenmodus && gruppe.size ? `<div class="ta-gruppenwerkzeuge" role="group" aria-label="Ausgewählte Bauteile">
         <span>${gruppe.size} ausgewählt</span>
-        ${aktion('gruppenaktion', 'Gruppe kopieren', 'kopieren')}
-        ${aktion('gruppenaktion', 'Links ausrichten', 'links')}${aktion('gruppenaktion', 'Oben ausrichten', 'oben')}
+        ${aktion('gruppenaktion', 'Gruppe kopieren', 'kopieren', 'title="Duplizieren (Strg+D)"')}
+        ${aktion('gruppenaktion', 'Links ausrichten', 'links')}${aktion('gruppenaktion', 'Oben ausrichten', 'oben')}${aktion('gruppenaktion', 'Rechts ausrichten', 'rechts')}${aktion('gruppenaktion', 'Unten ausrichten', 'unten')}
+        ${gruppe.size >= 3 ? aktion('gruppenaktion', 'Waagrecht verteilen', 'waagrecht') + aktion('gruppenaktion', 'Senkrecht verteilen', 'senkrecht') : ''}
       </div>` : '';
       const fokus = aktion('planfokus', symbol('panelL', 17) + '<span>Planfokus</span>', '',
         `class="ta-fokusknopf" aria-label="Planfokus" aria-pressed="${planfokus}" title="Mehr Platz für den Plan (Esc zum Beenden)"`);
@@ -3911,7 +3946,7 @@ const Temperaturalarm = (() => {
           const e = projekt.entwurf;
           const t = teilGewahlt();
           if (!e || !t || !bearbeitbar()) return;
-          schreiben({ ...e, teile: e.teile.map(k => k.id === t.id ? { ...k, drehung: ((k.drehung ?? 0) + 90) % 360 } : k) });
+          schreiben({ ...e, teile: e.teile.map(k => k.id === t.id ? { ...k, drehung: ((k.drehung ?? 0) + 90) % 360 } : k) }, 'Bauteil gedreht');
           break;
         }
         case 'teil-loeschen':
@@ -3960,7 +3995,7 @@ const Temperaturalarm = (() => {
         }
         case 'ader-loeschen': {
           if (!projekt.entwurf || !markiert || werkstatt.fehlerAktiv(projekt)) return;
-          setzen({ ...projekt, adern: projekt.adern.filter(a => a.id !== markiert) });
+          setzen({ ...projekt, adern: projekt.adern.filter(a => a.id !== markiert) }, 'Ader ' + String(markiert) + ' gelöscht');
           markiert = offen = ersterPin = zweiterPin = null;
           break;
         }
@@ -4107,7 +4142,7 @@ const Temperaturalarm = (() => {
           if (werkstatt.fehlerAktiv(projekt)) return;
           const a = gespeicherteAder();
           if (!a?.nach) return;
-          setzen({ ...projekt, adern: projekt.adern.map(k => k === a ? { ...k, ziel: modell.vorlagenZiel(a) ?? a.nach!, nach: null, abgezogen: true } : k) });
+          setzen({ ...projekt, adern: projekt.adern.map(k => k === a ? { ...k, ziel: modell.vorlagenZiel(a) ?? a.nach!, nach: null, abgezogen: true } : k) }, 'Ader ' + a.id + ' gezogen');
           offen = a.ziel;
           ersterPin = null;
           break;
@@ -4134,15 +4169,9 @@ const Temperaturalarm = (() => {
           return;
         }
         case 'undo':
-        case 'redo': {
-          const zurueck = ziel?.dataset.aktion === 'undo';
-          const alt = (zurueck ? rueck : vor).pop();
-          if (!alt) return;
-          (zurueck ? vor : rueck).push(projekt);
-          standWechseln(alt);
-          ersterPin = zweiterPin = offen = markiert = null;
+        case 'redo':
+          if (!verlaufSchritt(ziel?.dataset.aktion === 'undo')) return;
           break;
-        }
         case 'schutz-reset':
           if (Object.hasOwn(schutz, id)) delete schutz[id];
           break;
@@ -4199,7 +4228,7 @@ const Temperaturalarm = (() => {
           if (messwert === null) { hinweis = 'Der Messwert ist nicht bestimmbar.'; break; }
           const messung: Messung = { art: modus, von: ersterPin, nach: zweiterPin, wert: messwert,
             zustand: schaltzustand(), zeit: new Date().toISOString() };
-          setzen({ ...projekt, messungen: [...(projekt.messungen ?? []).slice(-49), messung] });
+          setzen({ ...projekt, messungen: [...(projekt.messungen ?? []).slice(-49), messung] }, 'Messwert übernommen');
           messprotokollOffen = true;
           hinweis = 'Messwert übernommen.';
           break;
@@ -4507,6 +4536,23 @@ const Temperaturalarm = (() => {
     zeichenflaeche.addEventListener('pointerup', ziehBeenden);
     zeichenflaeche.addEventListener('pointercancel', ziehBeenden);
     wurzel.addEventListener('keydown', e => {
+      // Strg+Z gehört dieser Fläche (E682): die Taste wirkt hier und nicht im Verlauf der Seite.
+      const strg = (e.ctrlKey || e.metaKey) && !e.altKey;
+      const inFeld = e.target instanceof Element && !!e.target.closest('input, textarea, select, [contenteditable], dialog');
+      if (strg && !inFeld) {
+        const taste = e.key.toLowerCase();
+        if (taste === 'z' || taste === 'y') {
+          e.preventDefault();
+          if (verlaufSchritt(taste === 'z' && !e.shiftKey)) aktualisieren(false);
+          return;
+        }
+        if (taste === 'd' && !e.shiftKey && gruppenmodus && gruppe.size) {
+          e.preventDefault();
+          gruppenAktion('kopieren');
+          aktualisieren(false);
+          return;
+        }
+      }
       const seitenTaste = e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey
         && (e.code === 'Digit1' || e.code === 'Digit2');
       if (seitenTaste && !(e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable], dialog'))) {

@@ -599,7 +599,12 @@ const TemperaturalarmModell = (() => {
     const belegt = new Set(e.teile.flatMap(t => [t.id, t.bmk]));
     const neu = new Map<string, string>();
     const pins = new Map<string, string>();
-    const versatz: Punkt = [35, 35];
+    // Zwei Rasterfelder (das Raster des Schaltplans ist 20 Einheiten).
+    const versatz: Punkt = [40, 40];
+    // Klemmen einer Leiste zählen beim Kopieren weiter, damit keine Nummer doppelt steht.
+    const klemmeNr = new Map<string, number>();
+    for (const t of e.teile) if (t.leiste !== undefined && t.klemmennummer !== undefined)
+      klemmeNr.set(t.leiste, Math.max(klemmeNr.get(t.leiste) ?? 0, t.klemmennummer));
     const teile = e.teile.filter(t => auswahl.has(t.bmk)).map(t => {
       let bmk = neu.get(t.bmk);
       if (!bmk) {
@@ -610,7 +615,14 @@ const TemperaturalarmModell = (() => {
       const id = t.id === t.bmk ? bmk : nummer(bmk + 'k', n => belegt.has(n));
       belegt.add(id);
       for (const pin of t.klemmen) pins.set(t.id + ':' + pin, id + ':' + pin);
-      return { ...t, id, bmk, punkt: punktVerschieben(t.punkt, versatz) };
+      let klemme: { klemmennummer?: number } = {};
+      if (t.leiste !== undefined && t.klemmennummer !== undefined) {
+        const nr = (klemmeNr.get(t.leiste) ?? 0) + 1;
+        klemmeNr.set(t.leiste, nr);
+        if (nr <= 999) klemme = { klemmennummer: nr };
+      }
+      const { klemmennummer: _alt, ...basis } = t;
+      return { ...basis, ...klemme, id, bmk, punkt: punktVerschieben(t.punkt, versatz) };
     });
     if (!teile.length) return null;
     const knoten = { ...e.knoten };
@@ -652,9 +664,9 @@ const TemperaturalarmModell = (() => {
     }
     const namen = { ...e.namen }, front = { ...e.front }, orte = { ...projekt.orte };
     for (const [alt, bmk] of neu) {
-      namen[bmk] = e.namen[alt]!;
-      front[bmk] = punktVerschieben(e.front[alt]!, versatz);
-      orte[bmk] = punktVerschieben(projekt.orte[alt]!, versatz);
+      namen[bmk] = e.namen[alt] ?? bmk;
+      front[bmk] = e.front[alt] ? punktVerschieben(e.front[alt], versatz) : (teile.find(t => t.bmk === bmk)?.punkt ?? [40, 40]);
+      if (projekt.orte[alt]) orte[bmk] = punktVerschieben(projekt.orte[alt], versatz);
     }
     return { projekt: { ...projekt, adern, orte, entwurf: { ...e, namen, front, knoten, teile: e.teile.concat(teile) } },
       auswahl: new Set(neu.values()) };
