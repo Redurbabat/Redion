@@ -10,6 +10,7 @@ declare const Store: {
   flush(): Promise<void>;
 };
 declare const App: { zeichneBaum(): void; oeffne(id: string): void };
+declare const Stromfluss: { spannungZwischen(n: ReadonlyMap<string, number>, e: unknown, rot: string, schwarz: string): number };
 
 const html = await readFile(new URL('../redion-einzeldatei.html', import.meta.url), 'utf8');
 const url = 'https://elektro-schaltplanuebernahme.test/';
@@ -41,6 +42,41 @@ try {
     const editor = page.locator('.sp-wrap');
     await editor.getByRole('group', { name: 'Leerer Schaltplan' }).getByRole('button', { name: 'Beispielschaltung' }).click();
     await page.getByRole('button', { name: 'Wechselschaltung — Treppenhaus' }).click();
+
+    // Messen direkt im CAD: dieselbe Zeichenfläche, kein Werkstattwechsel.
+    const vorherPlan = await editor.locator('svg.sp-flaeche').count();
+    assert.equal(vorherPlan, 1);
+    await editor.locator('.sp-start').click();
+    await editor.getByRole('button', { name: 'Virtuelle Spannungsmessung umschalten', exact: true }).click();
+    const spannung = editor.getByRole('region', { name: 'Virtuelle Spannungsmessung', exact: true });
+    await spannung.waitFor();
+    await spannung.getByLabel('Rote Messspitze').selectOption({ label: 'G1:L' });
+    await spannung.getByLabel('Schwarze Messspitze').selectOption({ label: 'G1:N' });
+    await spannung.locator('output').getByText('230 V ~ (Effektivwert)', { exact: true }).waitFor();
+    assert.equal(await editor.locator('svg.sp-flaeche .sp-messpunkt-rot').count(), 1);
+    assert.equal(await editor.locator('svg.sp-flaeche .sp-messpunkt-schwarz').count(), 1);
+    await spannung.getByRole('button', { name: 'Messspitzen zurücksetzen' }).click();
+    await spannung.locator('output').getByText('Zwei Klemmen wählen', { exact: true }).waitFor();
+    assert.equal(await page.locator('.ta-labor').count(), 0);
+    await editor.locator('.sp-start').click();
+    await spannung.waitFor({ state: 'hidden' });
+    assert.equal(await editor.locator('svg.sp-flaeche').count(), vorherPlan);
+    // Zeigerdifferenz statt Differenz der Beträge; Gleichstrom mit Vorzeichen.
+    const messwerte = await page.evaluate(() => {
+      const n = new Map([['L1', 0], ['L2', 1], ['N', 2]]);
+      const ac = { ok: true, konvergiert: true, wechsel: true, spannung: [230, 230, 0], spannungWinkel: [0, -120, 0] };
+      const dc = { ...ac, wechsel: false, spannung: [24, 12, 0] };
+      return [
+        Stromfluss.spannungZwischen(n, ac, 'L1', 'L2'),
+        Stromfluss.spannungZwischen(n, ac, 'L1', 'N'),
+        Stromfluss.spannungZwischen(n, dc, 'L2', 'L1'),
+        Stromfluss.spannungZwischen(n, { ...ac, konvergiert: false }, 'L1', 'L2'),
+        Stromfluss.spannungZwischen(n, ac, 'unbekannt', 'N'),
+        Stromfluss.spannungZwischen(n, ac, 'L1', 'L1'),
+      ];
+    });
+    assert.ok(Math.abs(messwerte[0] - 230 * Math.sqrt(3)) < 1e-9);
+    assert.deepEqual(messwerte.slice(1), [230, -12, null, null, null]);
     if (mobil) {
       await editor.getByRole('button', { name: 'Bereiche' }).click();
       await page.locator('[data-bereich="elektro-werkstatt"]').click();
