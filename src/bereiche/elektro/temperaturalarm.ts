@@ -104,7 +104,7 @@ const Temperaturalarm = (() => {
     const tastTimer = new Map<string, number>();
     let uhren: Record<string, number> = {};
     let schutz: Schutzstand = {};
-    const rotoren = new Map<string, { tempo: number; winkel: number }>();
+    const rotoren = new Map<string, { an: boolean; stopp: number }>();
     let letzterTakt = performance.now();
     let pausiert = false;
     let zeitBasis = performance.now(), zeitVersatz = 0;
@@ -208,6 +208,27 @@ const Temperaturalarm = (() => {
       const fuehler = modell.teile.find(t => t.bmk === id && t.zeichen === 'temperaturfuehler');
       if (fuehler) return temperatur >= (fuehler.werte?.T ?? modell.grenze);
       return (versorgt && (physisch === 'T1' || physisch === 'G1')) || istAn(signal?.id ?? physisch);
+    };
+    // Motor: laeuft, auslauf (1,4 s nach dem Abschalten) oder still. Der Auslauf ist nur Anzeige.
+    const motorZustand = (id: string): 'laeuft' | 'auslauf' | 'still' => {
+      if (istAn(id)) return 'laeuft';
+      const stopp = rotoren.get(id)?.stopp ?? 0;
+      return stopp && performance.now() - stopp < 1400 ? 'auslauf' : 'still';
+    };
+    // Verzögerung der CSS-Animation: Läufer laufen im selben Takt, auch nach einem Neuaufbau der Ansicht.
+    const motorVerzoegerung = (id: string) => {
+      const stopp = rotoren.get(id)?.stopp ?? 0;
+      return motorZustand(id) === 'auslauf' && stopp ? Math.round(performance.now() - stopp) : Math.round(performance.now() % 900);
+    };
+    // Zustand für den Titel des Geräts, z.B. „ · angezogen" oder „ · läuft · Rechtslauf".
+    const zustandsText = (id: string) => {
+      const signal = modell.signale.find(a => a.id === id);
+      if (signal?.art === 'motor') {
+        const z = motorZustand(id);
+        return ' · ' + (z === 'laeuft' ? 'läuft · Rechtslauf' : z === 'auslauf' ? 'läuft aus · Rechtslauf' : 'still');
+      }
+      if (signal?.art === 'relais') return relay(id) ? ' · angezogen' : ' · abgefallen';
+      return '';
     };
     const istGrafik = () => ansicht === 'stromlauf' || ansicht === 'geraete';
     const attrs = (befehl: string, id: string, label: string, pressed?: boolean) =>
@@ -2482,17 +2503,21 @@ const Temperaturalarm = (() => {
 
     function frontBedienung(b: Bedienung, x: number, y: number) {
       const an = !!stellungen[b.id];
+      // Stellung als Wort für Taster und Schalter, als Ziffer für den Wechsler; die Zahl steht im data-stellung.
+      const stellung = b.art === 'taster' ? (an ? 'gedrückt' : 'losgelassen') : b.art === 'schalter' ? (an ? 'I' : '0') : (an ? '2' : '1');
+      const zustand = b.art === 'taster' ? stellung : `Stellung ${stellung}`;
       const bild = b.art === 'schalter'
         ? `<rect class="ta-front-schalter" x="4" y="2" width="47" height="26" rx="7"/>
           <rect class="ta-front-wippe" x="${an ? 27 : 7}" y="5" width="21" height="20" rx="4"/>
-          <text x="${an ? 37.5 : 17.5}" y="19" text-anchor="middle">${an ? 'I' : 'O'}</text>`
+          <text class="ta-front-markierung${an ? '' : ' ta-aktiv'}" x="17.5" y="19" text-anchor="middle">0</text>
+          <text class="ta-front-markierung${an ? ' ta-aktiv' : ''}" x="37.5" y="19" text-anchor="middle">I</text>`
         : b.art === 'wahl'
           ? `<circle class="ta-front-wahler" cx="20" cy="15" r="14"/>
-            <path d="M20 15L${an ? 27 : 13} 8"/><text x="3" y="9" text-anchor="end">1</text><text x="37" y="9">2</text>`
-          : '<circle class="ta-front-taster" cx="20" cy="15" r="14"/><circle class="ta-front-taster-rand" cx="20" cy="15" r="9"/>';
+            <path d="M20 15L${an ? 27 : 13} 8"/><text class="ta-front-markierung${an ? '' : ' ta-aktiv'}" x="3" y="9" text-anchor="end">1</text><text class="ta-front-markierung${an ? ' ta-aktiv' : ''}" x="37" y="9">2</text>`
+          : `<g class="ta-front-stoessel" transform="translate(0 ${an ? 3 : 0})"><circle class="ta-front-taster" cx="20" cy="15" r="14"/><circle class="ta-front-taster-rand" cx="20" cy="15" r="9"/></g>`;
       const name = b.name + ' bedienen';
-      return `<g class="ta-frontbedienung" transform="translate(${x} ${y})" ${attrs('bedienen', b.id, name, an)}>
-        <title>${esc(name)}</title>
+      return `<g class="ta-frontbedienung ta-stellung-${b.art}" transform="translate(${x} ${y})" data-stellung="${stellung}" ${attrs('bedienen', b.id, name, an)}>
+        <title>${esc(b.id + ' · ' + zustand)}</title>
         <rect class="ta-fronttreffer" x="-5" y="-8" width="62" height="46" rx="7"/>
         ${bild}</g>`;
     }
@@ -2531,13 +2556,17 @@ const Temperaturalarm = (() => {
       const element = bedienung && direktBedienbar && !eigen?.bild ? '' : eigen?.bild
         ? `<image x="1" y="-4" width="${breite - 36}" height="43" href="${eigen.bild}" preserveAspectRatio="xMinYMid meet"/>`
         : signal?.art === 'motor' ? `<g transform="translate(24 15)"><circle class="ta-einsatz" r="18"/>
-            <g data-rotor="${id}" transform="rotate(${rotoren.get(id)?.winkel ?? 0})">
+            <g class="ta-laeufer${motorZustand(id) === 'laeuft' ? ' ta-laeuft' : motorZustand(id) === 'auslauf' ? ' ta-auslauf' : ''}" data-rotor="${id}" data-drehrichtung="rechts" style="animation-delay:-${motorVerzoegerung(id)}ms">
+              <circle r="14" fill="none"/>
               <path class="ta-fluegel" d="M-2 -2Q-12 -16 1 -15L4 -3Q20 -3 13 7L2 4Q-6 19 -12 9Z"/></g></g>
-            <text x="50" y="18" data-motorstand="${id}">${aktiv ? 'Läuft' : (rotoren.get(id)?.tempo ?? 0) > 0 ? 'Auslauf' : 'Still'}</text>`
-        : teile.some(t => t.katalog === 'schuetz') ? `<g class="ta-schuetzfenster">
+            <text x="50" y="18" data-motorstand="${id}">${motorZustand(id) === 'laeuft' ? 'Läuft' : motorZustand(id) === 'auslauf' ? 'Auslauf' : 'Still'}</text>
+            <text class="ta-drehrichtung" x="46" y="31" aria-hidden="true">↻</text><text class="ta-drehrichtung" x="56" y="31">Rechtslauf</text>`
+        : teile.some(t => t.katalog === 'schuetz') ? `<g class="ta-schuetzfenster" data-angezogen="${aktiv}">
           <rect class="ta-einsatz" x="4" y="1" width="40" height="23" rx="4"/>
-          <path d="M10 5v4m12-4v4m12-4v4 M10 ${aktiv ? 10 : 17}h24" fill="none" stroke="currentColor" stroke-width="3"/>
-          <text x="52" y="18">${aktiv ? 'Angezogen' : 'Abgefallen'}</text></g>`
+          <path d="M10 5v4m12-4v4m12-4v4" fill="none" stroke="currentColor" stroke-width="3"/>
+          <rect class="ta-anker" x="8" y="15" width="32" height="5" rx="1"/>
+          <g class="ta-kontaktfenster" aria-hidden="true"><rect x="46" y="1" width="18" height="23" rx="3"/><text x="55" y="17" text-anchor="middle">${aktiv ? 'I' : '0'}</text></g>
+          <text x="70" y="17">${aktiv ? 'Angezogen' : 'Abgefallen'}</text></g>`
         : minuterie ? `<g class="ta-zeitknopf" ${bearbeitbar() ? attrs('zeitrad', minuterie.id, 'Nachlaufzeit einstellen') : ''}>
             <circle class="ta-einsatz" cx="20" cy="15" r="15"/><path d="M20 15v-11" transform="rotate(${Math.log10(dauer) * 70 - 120} 20 15)"/>
             <text x="42" y="19">${dauer} s</text></g>`
@@ -2550,7 +2579,7 @@ const Temperaturalarm = (() => {
         ${bedienung && !bearbeitbar() ? attrs('bedienen', bedienung.id, bedienung.name + ' bedienen') : attrs('geraet', id, id + ' · ' + modell.geraete[id], auswahl === id)}>
         <rect class="ta-koerper" x="-18" y="-31" width="${breite}" height="112" rx="9"/>
         <path class="ta-lueftung" d="M-11 49H${breite - 25} M-11 55H${breite - 25}"/>
-        <title>${esc(id + ' · ' + (modell.geraete[id] ?? id))}</title>
+        <title data-zustand="${id}">${esc(id + ' · ' + (modell.geraete[id] ?? id))}${zustandsText(id)}</title>
         <text x="-4" y="-11" class="ta-geraet-id">${id}</text><text x="-4" y="43" class="ta-geraet-name">${esc((modell.geraete[id] ?? id).slice(0, Math.floor(breite / 6)))}</text>
         ${element}</g>`;
     }
@@ -4222,13 +4251,16 @@ const Temperaturalarm = (() => {
         for (const { id, art } of modell.signale) {
           if (art !== 'motor') continue;
           const an = istAn(id);
-          const r = rotoren.get(id) ?? { tempo: 0, winkel: 0 };
-          if (!an && !r.tempo) continue;
-          r.tempo = Math.max(0, Math.min(1, r.tempo + delta * (an ? 2 : -1 / 1.35)));
-          r.winkel = (r.winkel + r.tempo * delta * 260) % 360;
-          rotoren.set(id, r);
-          for (const rotor of wurzel.querySelectorAll(`[data-rotor="${id}"]`)) rotor.setAttribute('transform', `rotate(${r.winkel})`);
-          for (const text of wurzel.querySelectorAll(`[data-motorstand="${id}"]`)) text.textContent = an ? 'Läuft' : r.tempo ? 'Auslauf' : 'Still';
+          const r = rotoren.get(id) ?? { an: false, stopp: 0 };
+          if (an !== r.an) { r.an = an; r.stopp = an ? 0 : performance.now(); rotoren.set(id, r); }
+          // Das Drehen macht CSS; hier nur der Zustand der Klassen, der Beschriftung und des Titels.
+          const zustand = motorZustand(id);
+          for (const rotor of wurzel.querySelectorAll(`[data-rotor="${id}"]`)) {
+            rotor.classList.toggle('ta-laeuft', zustand === 'laeuft');
+            rotor.classList.toggle('ta-auslauf', zustand === 'auslauf');
+          }
+          for (const text of wurzel.querySelectorAll(`[data-motorstand="${id}"]`)) text.textContent = zustand === 'laeuft' ? 'Läuft' : zustand === 'auslauf' ? 'Auslauf' : 'Still';
+          for (const title of wurzel.querySelectorAll(`[data-zustand="${id}"]`)) title.textContent = `${id} · ${modell.geraete[id] ?? id}${zustandsText(id)}`;
         }
       }
       if (pausiert || zieh?.bewegt || !modell.zeitAngaben.some(([id]) => modell.zeitLaeuft(id, ergebnis, uhren))) return;
