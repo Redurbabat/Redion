@@ -6354,19 +6354,8 @@ const Temperaturalarm = (() => {
     await staendeSichern(paket.projekt.id, paket.staende);
     oeffne(werkstatt.aufgabeVon(paket.projekt), paket.projekt, paket.meldungen.join(' ') || undefined);
   }
-  // Konvertiert einmal und speichert zuerst dauerhaft. Der Seitenblock kann
-  // danach dieselbe Projekt-ID referenzieren; kein zweiter editierbarer Plan.
-  async function schaltplanUebernehmen(plan: WerkstattQuellplan, geometrie: WerkstattQuellplanGeometrie): Promise<string> {
-    if (!plan.art.startsWith('stromlauf')) throw new Error('Diese Planart bleibt als Fachzeichnung erhalten.');
-    if (plan.batterieUebung || plan.relaisLegacy) throw new Error('Spezielle Batterie- und Relaispläne bleiben im bisherigen Editor erhalten.');
-    if (plan.teile.some(t => t.gespiegelt))
-      throw new Error('Gespiegelte Fachzeichen können noch nicht verlustfrei übernommen werden.');
-    if (!plan.teile.length && plan.leitungen.length)
-      throw new Error('Ein reines Leitungsnetz ohne Bauteile kann noch nicht übernommen werden.');
-    const p = plan.teile.length ? werkstatt.ausSchaltplan(Ids.long(), plan, geometrie) : werkstatt.leer(Ids.long());
-    if (!werkstatt.istProjekt(p)) throw new Error('Der übernommene Plan ist ungültig.');
-    await Store.metaListeAendern(speicher, (liste: unknown[]) => liste.concat(structuredClone(p)));
-    return p.id;
+  function schaltplanUebernehmen(plan: WerkstattQuellplan, geometrie: WerkstattQuellplanGeometrie) {
+    oeffne('eigen', werkstatt.ausSchaltplan(Ids.long(), plan, geometrie));
   }
   if (typeof Register !== 'undefined')
     Register.befehle?.melde({ titel: 'Elektro-Werkstatt', gruppe: 'Elektro', tun: () => oeffne() });
