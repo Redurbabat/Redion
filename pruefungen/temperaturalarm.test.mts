@@ -531,23 +531,23 @@ test('Kabelweg: Name und Adernzuordnung sind optional, überstehen Export und Im
 });
 
 // Werte aus dem vm-Kontext haben einen anderen Array-Prototyp; der Vergleich läuft über die JSON-Form.
-const same = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
+const same = (a: any, b: any) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 test('Klemmenleisten: Nummern, Reihenfolge und Brücke bleiben über die Projektdatei erhalten', () => {
   let p = m.leer('klemmenleiste-test');
   for (const _ of [1, 2, 3]) p = m.einfuegen(p, 'reihenklemme', null, [300 + _ * 60, 200]);
   for (const id of ['X1', 'X2', 'X3']) p = m.klemmeLeisteSetzen(p, id, 'X1');
   assert.ok(m.istProjekt(p));
-  same(m.klemmenLeisten(p).map(g => [g.name, g.klemmen.map(t => t.id)]), [['X1', ['X1', 'X2', 'X3']]]);
+  same(m.klemmenLeisten(p).map((g: any) => [g.name, g.klemmen.map((t: any) => t.id)]), [['X1', ['X1', 'X2', 'X3']]]);
 
   p = m.klemmenNummerieren(p, 'X1');
-  same(m.klemmenLeisten(p)[0].klemmen.map(t => t.klemmennummer), [1, 2, 3]);
+  same(m.klemmenLeisten(p)[0].klemmen.map((t: any) => t.klemmennummer), [1, 2, 3]);
   p = m.klemmeVerschieben(p, 'X1', 1);
-  same(m.klemmenLeisten(p)[0].klemmen.map(t => t.id), ['X2', 'X1', 'X3']);
-  same(m.klemmenLeisten(p)[0].klemmen.map(t => t.klemmennummer), [1, 2, 3]);
+  same(m.klemmenLeisten(p)[0].klemmen.map((t: any) => t.id), ['X2', 'X1', 'X3']);
+  same(m.klemmenLeisten(p)[0].klemmen.map((t: any) => t.klemmennummer), [1, 2, 3]);
   assert.equal(m.klemmeVerschieben(p, 'X2', -1), null);
 
   p = m.klemmeBruecke(p, 'X2');
-  const br = p.adern.find(a => a.bruecke);
+  const br = p.adern.find((a: any) => a.bruecke);
   same([br.von, br.nach, br.bruecke], ['X2:1', 'X1:1', true]);
   assert.ok(m.istProjekt(p));
   assert.equal(m.klemmeBruecke(p, 'X2').adern.length, p.adern.length - 1, 'zweiter Aufruf löst die Brücke');
@@ -555,23 +555,23 @@ test('Klemmenleisten: Nummern, Reihenfolge und Brücke bleiben über die Projekt
 
   const zurueck = m.importieren(m.exportieren(p), p.id);
   assert.ok(zurueck, 'Export und Import lehnen das Projekt nicht ab');
-  same(zurueck.entwurf.teile.map(t => [t.id, t.leiste, t.klemmennummer]),
-    p.entwurf.teile.map(t => [t.id, t.leiste, t.klemmennummer]));
-  assert.equal(zurueck.adern.find(a => a.bruecke).nach, 'X1:1');
+  same(zurueck.entwurf.teile.map((t: any) => [t.id, t.leiste, t.klemmennummer]),
+    p.entwurf.teile.map((t: any) => [t.id, t.leiste, t.klemmennummer]));
+  assert.equal(zurueck.adern.find((a: any) => a.bruecke).nach, 'X1:1');
 });
 
 test('Klemmenleisten: ungültige Werte werden abgelehnt, alte Projekte laden unverändert', () => {
   const alt = m.beispiel('klemmen', 'motor');
   assert.ok(m.istProjekt(alt));
-  assert.equal(alt.entwurf.teile.some(t => 'leiste' in t || 'klemmennummer' in t), false);
+  assert.equal(alt.entwurf.teile.some((t: any) => 'leiste' in t || 'klemmennummer' in t), false);
   let p = m.einfuegen(alt, 'reihenklemme', null, [500, 300]);
   const x = () => structuredClone(p);
-  const zu = (aender) => { const k = x(); aender(k); return m.istProjekt(k); };
-  assert.equal(zu(k => { k.entwurf.teile.at(-1).leiste = 'Eine zu lange Leiste'; }), false);
-  assert.equal(zu(k => { k.entwurf.teile.at(-1).leiste = '   '; }), false);
-  assert.equal(zu(k => { k.entwurf.teile.at(-1).klemmennummer = 0; }), false);
-  assert.equal(zu(k => { k.entwurf.teile.at(-1).klemmennummer = 1.5; }), false);
-  assert.equal(zu(k => { k.adern.push({ id: m.naechsteAder(k), von: 'X1:1', nach: 'X1:2', ziel: 'X1:2', bruecke: 'ja' }); }), false);
-  assert.equal(zu(k => { k.adern.push({ id: m.naechsteAder(k), von: 'X1:1', nach: null, ziel: 'X1:2', bruecke: true }); }), false);
-  assert.equal(zu(k => { k.entwurf.teile.at(-1).leiste = 'X1'; k.entwurf.teile.at(-1).klemmennummer = 1; }), true);
+  const zu = (aender: any) => { const k = x(); aender(k); return m.istProjekt(k); };
+  assert.equal(zu((k: any) => { k.entwurf.teile.at(-1).leiste = 'Eine zu lange Leiste'; }), false);
+  assert.equal(zu((k: any) => { k.entwurf.teile.at(-1).leiste = '   '; }), false);
+  assert.equal(zu((k: any) => { k.entwurf.teile.at(-1).klemmennummer = 0; }), false);
+  assert.equal(zu((k: any) => { k.entwurf.teile.at(-1).klemmennummer = 1.5; }), false);
+  assert.equal(zu((k: any) => { k.adern.push({ id: m.naechsteAder(k), von: 'X1:1', nach: 'X1:2', ziel: 'X1:2', bruecke: 'ja' }); }), false);
+  assert.equal(zu((k: any) => { k.adern.push({ id: m.naechsteAder(k), von: 'X1:1', nach: null, ziel: 'X1:2', bruecke: true }); }), false);
+  assert.equal(zu((k: any) => { k.entwurf.teile.at(-1).leiste = 'X1'; k.entwurf.teile.at(-1).klemmennummer = 1; }), true);
 });

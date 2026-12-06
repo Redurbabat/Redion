@@ -667,10 +667,10 @@
 .ta-startbild svg { width: 100%; height: auto; }
 .ta-startbild .ta-fluss, .ta-startbild .ta-aderauswahl { display: none; }
 
-/* Druck (Schwarzweiss): Adern und Verbindungspunkte schwarz, der Abstand einer Kreuzung weiss.
-   Die Aderfarben entfallen; der Graustufen-Filter macht auch farbige Hinweise im Plan grau. */
+/* Druck: Adern ohne Farbe schwarz, der Abstand einer Kreuzung weiss, Verbindungspunkte und Schrift schwarz.
+   Farbige Adern behalten ihre Aderfarbe (kein Graustufen-Filter); nur Zustandsdarstellungen entfallen. */
 @media print {
-  .ta-plan { filter: grayscale(1); background: #fff; }
+  .ta-plan { background: #fff; }
   .ta-plan .ta-raster, .ta-plan .ta-fluss, .ta-plan .ta-fluss-kontur, .ta-plan .ta-aderauswahl,
   .ta-plan .ta-ausrichtung, .ta-plan .ta-drahtvorschau, .ta-plan .ta-knick, .ta-plan .ta-potentialsaum { display: none; }
   .ta-plan text { fill: #000; }
@@ -682,14 +682,16 @@
   .ta-plan .ta-ader .ta-aderlinie, .ta-plan .ta-ader.aktiv .ta-aderlinie, .ta-plan .ta-ader.fehler .ta-aderlinie,
   .ta-plan .ta-kreuzung .ta-aderlinie, .ta-plan .ta-kreuzung.aktiv .ta-aderlinie {
     stroke: #000; stroke-width: 1.65; }
-  .ta-isolation { display: none; }
   .ta-verbindungspunkt, .ta-loses-ende { fill: #000; }
   .ta-aderetiketten rect, .ta-kabeletikett rect { fill: #fff; stroke: #000; }
   .ta-aderetiketten path, .ta-kabeletikett path { stroke: #000; }
   .ta-aderetiketten text, .ta-kabeletikett text { fill: #000; }
+  .ta-plan .ta-ader.ta-bruecke .ta-aderlinie { stroke: #000; }
+  /* Farbige Ader: die Isolation zeigt die Farbe, die schwarze Seele darüber entfällt. */
+  .ta-plan .ta-ader .ta-isolation ~ .ta-aderlinie, .ta-plan .ta-kreuzung .ta-isolation ~ .ta-aderlinie { stroke: none; }
 }
 /* Klemmenplan (Verdrahtung): Leisten-Tabellen und Brücken in der Geräteansicht. */
 .ta-klemmenleisten { margin-top: 16px; }
 .ta-klemmenleisten h3 { margin: 14px 0 6px; font-size: 1rem; }
 @media (pointer: coarse) { .ta-klemmenleisten button { min-height: var(--touch-min, 44px); } }
-.ta-ader.ta-bruecke .ta-aderlinie { stroke: #2b2f36; stroke-width: 6; stroke-linecap: round; }
+.ta-ader.ta-bruecke .ta-aderlinie { stroke: var(--text); stroke-width: 6; stroke-linecap: round; }

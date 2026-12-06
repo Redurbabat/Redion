@@ -906,13 +906,13 @@ const Temperaturalarm = (() => {
         .ta-svg-titel, .ta-raumtitel { font-size: 15px; font-weight: bold; }
         pattern path { stroke: #e1e6ec; fill: none; stroke-width: .6; }
         .ta-adertreffer, .ta-fluss, .ta-pintreffer, .ta-symboltreffer, .ta-ausrichtung, .ta-knick, .ta-kabel-offen,
-        .ta-drahtvorschau, .ta-plan-messung, .ta-aderauswahl, .ta-gruppenrahmen { display: none; }
+        .ta-drahtvorschau, .ta-plan-messung, .ta-aderauswahl, .ta-gruppenrahmen, .ta-potentialsaum { display: none; }
         .ta-aderlinie, .ta-kabel, .ta-wand, .ta-tuer, .ta-masslinie { stroke: #253b51; stroke-width: 1.65; fill: none; }
         .ta-ader.lose .ta-aderlinie { stroke-dasharray: 4 3; }
         .ta-wand { stroke-width: 5; } .ta-kabel, .ta-masslinie { stroke: #205a9f; }
-        /* Schwarzweiss-Druck: Adern und Verbindungspunkte schwarz, der Abstand einer Kreuzung weiss.
-           Die Aderfarben (Isolation) entfallen, damit der Druck ohne Farbe lesbar bleibt. */
-        .ta-aderlinie, .ta-kabel { stroke: #000; } .ta-isolation { display: none; }
+        /* Druck: Adern ohne Farbe schwarz, der Abstand einer Kreuzung weiss. Farbige Adern behalten
+           ihre Aderfarbe (Isolation), die schwarze Seele darüber entfällt. */
+        .ta-aderlinie, .ta-kabel { stroke: #000; } .ta-isolation ~ .ta-aderlinie { stroke: none; }
         .ta-kreuzungsabstand, .ta-tueroeffnung { fill: none; stroke: white; stroke-width: 7; }
         .ta-symbol path, .ta-symbol > circle, .ta-symbol .ta-motorbrett { fill: none; stroke: #172534; stroke-width: 1.6; }
         .ta-klemme, .ta-ort circle, .ta-raum { fill: white; stroke: #253b51; stroke-width: 1.5; }

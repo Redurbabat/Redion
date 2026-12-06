@@ -1,4 +1,4 @@
-import { werkstattKlick, werkstattMenue } from './elektro-bedienung.mts';
+import { werkstattKlick } from './elektro-bedienung.mts';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';

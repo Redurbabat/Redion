@@ -63,23 +63,35 @@ try {
     assert.equal(punkte.aufKreuzung, 0, modus + ': Eine reine Kreuzung hat einen Verbindungspunkt.');
     assert.ok(punkte.abzweige.includes('J1'), modus + ': Der Abzweig J1 hat keinen Verbindungspunkt.');
 
-    // (a) Druck: Abstand weiss, Adern und Punkte schwarz, Aderfarben entfallen.
+    // (a) Druck: Abstand weiss, Adern ohne Farbe schwarz, Punkte schwarz; eine farbige Ader behält ihre Farbe.
+    await klick('Verdrahtung');
+    await klick('Ader 2');
+    await klick('Ader 2 umfärben');
+    await dialog.getByRole('radio', { name: 'Rot' }).check();
+    await dialog.getByRole('button', { name: 'Farbe übernehmen' }).click();
+    await dialog.waitFor({ state: 'hidden' });
+    await klick('Stromlaufschema');
     await page.emulateMedia({ media: 'print', colorScheme: 'light' });
     const druck = await plan().evaluate(svg => {
-      const stil = (sel: string) => getComputedStyle(svg.querySelector(sel)!);
+      const stil = (el: Element | null) => getComputedStyle(el!);
+      const ohneFarbe = svg.querySelector('.ta-ader:not(:has(.ta-isolation)) .ta-aderlinie');
+      const kreuzungOhneFarbe = svg.querySelector('.ta-kreuzung:not(:has(.ta-isolation)) .ta-aderlinie');
+      const farbig = svg.querySelector('.ta-ader[data-id="a2"] .ta-isolation path[stroke="#e65b57"]');
       return {
-        abstand: stil('.ta-kreuzungsabstand').stroke,
-        ader: stil('.ta-ader .ta-aderlinie').stroke,
-        kreuzungsAder: stil('.ta-kreuzung .ta-aderlinie').stroke,
-        punkt: stil('.ta-verbindungspunkt').fill,
-        isolation: svg.querySelector('.ta-isolation') ? stil('.ta-isolation').display : 'none'
+        abstand: stil(svg.querySelector('.ta-kreuzungsabstand')).stroke,
+        ader: stil(ohneFarbe).stroke,
+        kreuzungsAder: kreuzungOhneFarbe ? stil(kreuzungOhneFarbe).stroke : 'rgb(0, 0, 0)',
+        punkt: stil(svg.querySelector('.ta-verbindungspunkt')).fill,
+        farbeSichtbar: !!farbig && stil(farbig).display !== 'none' ? stil(farbig).stroke : 'fehlt',
+        farbeSeele: stil(svg.querySelector('.ta-ader[data-id="a2"] .ta-aderlinie')).stroke
       };
     });
     assert.equal(druck.abstand, 'rgb(255, 255, 255)', modus + ': Der Abstand ist im Druck nicht weiss.');
-    assert.equal(druck.ader, 'rgb(0, 0, 0)', modus + ': Adern sind im Druck nicht schwarz.');
-    assert.equal(druck.kreuzungsAder, 'rgb(0, 0, 0)', modus + ': Kreuzende Adern sind im Druck nicht schwarz.');
+    assert.equal(druck.ader, 'rgb(0, 0, 0)', modus + ': Adern ohne Farbe sind im Druck nicht schwarz.');
+    assert.equal(druck.kreuzungsAder, 'rgb(0, 0, 0)', modus + ': Kreuzende Adern ohne Farbe sind im Druck nicht schwarz.');
     assert.equal(druck.punkt, 'rgb(0, 0, 0)', modus + ': Verbindungspunkte sind im Druck nicht schwarz.');
-    assert.equal(druck.isolation, 'none', modus + ': Aderfarben bleiben im Druck sichtbar.');
+    assert.equal(druck.farbeSichtbar, 'rgb(230, 91, 87)', modus + ': Die Aderfarbe bleibt im Druck nicht erhalten.');
+    assert.equal(druck.farbeSeele, 'none', modus + ': Die schwarze Seele liegt im Druck über der farbigen Ader.');
     if (bilder) await plan().screenshot({ path: join(bilder, 'Redion-Kreuzung-Druck-' + (handy ? '390' : '1366') + '.png'), animations: 'disabled' });
     await page.emulateMedia({ media: 'screen' });
 
