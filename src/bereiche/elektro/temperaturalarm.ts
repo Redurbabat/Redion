@@ -1993,22 +1993,26 @@ const Temperaturalarm = (() => {
     }
 
     // Taster (Zeichen taster-schliesser) klingen beim Druck und Loslassen verschieden; Wippe
-    // (ausschalter) und Wahl (ch-schema3) haben je eigene Klänge.
-    function schalterKlang(art: 'taster' | 'schalter' | 'wahl', an: boolean) {
+    // (ausschalter) und Wechsler (ch-schema3, Art 'wahl' ohne Stufen) klingen wie eine Wippe.
+    // Nur der Wahlschalter mit Stufen (rasten übergeben) klingt als Wahl, je Raste ein Klick.
+    function schalterKlang(art: 'taster' | 'schalter' | 'wahl', an: boolean, rasten?: number) {
       if (stumm) return;
-      const typ = art === 'taster' ? 'taster' : art === 'schalter' ? 'wippe' : 'wahl';
+      const wahlschalter = art === 'wahl' && rasten !== undefined;
+      const typ = art === 'taster' ? 'taster' : wahlschalter ? 'wahl' : 'wippe';
       const phase = art === 'taster' ? (an ? 'druck' : 'los') : (an ? 'an' : 'aus');
-      if (ton) audio.impuls(typ, phase);
+      if (ton) audio.impuls(typ, phase, rasten);
       else void tonStarten().then(bereit => {
-        if (bereit && ton && wurzel.isConnected) audio.impuls(typ, phase);
+        if (bereit && ton && wurzel.isConnected) audio.impuls(typ, phase, rasten);
       });
     }
 
     function bedienen(id: string) {
       const bedienung = modell.bedienung.find(b => b.id === id);
       if (!bedienung || (bedienung.art === 'taster' && tastTimer.has(id))) return;
-      stellungen[id] = bedienung.stufen ? ((stellungen[id] ?? 0) + 1) % bedienung.stufen : stellungen[id] ? 0 : 1;
-      schalterKlang(bedienung.art, !!stellungen[id]);
+      const alt = stellungen[id] ?? 0;
+      stellungen[id] = bedienung.stufen ? (alt + 1) % bedienung.stufen : alt ? 0 : 1;
+      // Wahlschalter mit Stufen: je Raste ein Klick, also so viele, wie der Drehknopf überstreicht (2 → 0 sind zwei).
+      schalterKlang(bedienung.art, !!stellungen[id], bedienung.stufen ? Math.abs(stellungen[id] - alt) : undefined);
       aktualisieren();
       if (bedienung.art !== 'taster') return;
       tastTimer.set(id, window.setTimeout(() => {

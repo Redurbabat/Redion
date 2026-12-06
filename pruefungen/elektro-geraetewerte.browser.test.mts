@@ -96,8 +96,29 @@ try {
     await motorschutz.getByRole('button', { name: 'Abbrechen' }).click();
     await motorschutz.waitFor({ state: 'detached' });
 
+    // Wahlschalter mit drei Stellungen in der Geräteansicht: dreimal bedienen läuft 0 → 1 → 2 → 0,
+    // und Titel sowie zugänglicher Name nennen die Stellung.
+    await klick('Geräteansicht');
+    if (mobil) await klick('Plan einpassen');
+    const wahl = plan.locator('.ta-frontbedienung[data-id="S1"]');
+    await wahl.scrollIntoViewIfNeeded();
+    const stellung = () => wahl.getAttribute('data-stellung');
+    assert.equal(await stellung(), '0', 'Wahlschalter beginnt in Stellung 0');
+    const folge: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const vorher = await stellung();
+      if (mobil) await wahl.tap();
+      else await wahl.click();
+      await page.waitForFunction(alt => document.querySelector('.ta-frontbedienung[data-id="S1"]')?.getAttribute('data-stellung') !== alt, vorher);
+      const jetzt = await stellung() ?? '';
+      folge.push(jetzt);
+      assert.match(await wahl.locator('title').textContent() ?? '', new RegExp('S1 · Stellung ' + jetzt + '$'));
+      assert.match(await wahl.getAttribute('aria-label') ?? '', new RegExp('Wahlschalter bedienen, Stellung ' + jetzt + '$'));
+    }
+    assert.deepEqual(folge, ['1', '2', '0'], 'Wahlschalter läuft 0 → 1 → 2 → 0');
+
     assert.deepEqual(fehler, []);
-    console.log((mobil ? 'Handy 390 px' : 'Desktop 1366 px') + ': Palettensuche, Motorschutz, Endschalter, Wahlschalter, Leistung in Watt und Inspektor-Werte geprüft.');
+    console.log((mobil ? 'Handy 390 px' : 'Desktop 1366 px') + ': Palettensuche, Motorschutz, Endschalter, Wahlschalter, Leistung in Watt, Inspektor-Werte und Wahlschalter in der Geräteansicht (0 → 1 → 2 → 0) geprüft.');
     await context.close();
   }
 } finally {

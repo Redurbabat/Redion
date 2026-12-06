@@ -89,15 +89,17 @@ try {
     assert.ok(taster.includes('taster los'), 'Taster los');
     assert.equal(taster.indexOf('taster druck') < taster.indexOf('taster los'), true);
 
-    // 3. Wahlschalter (Wechselschalter in der Rufschaltung) klingt als Wahl.
+    // 3. Wechselschalter (Wippschalter, Katalog 'wechsler') in der Rufschaltung klingt wie eine Wippe.
+    // Die Bedienungsart bleibt 'wahl' (Prüfungen lesen sie); nur der Klang folgt dem Bauteil, denn
+    // der Wahlschalter mit drei Stellungen (stufen) hat seinen eigenen Klang mit Rasten.
     await leeren();
     await werkstattProjektwahl(labor, labor.locator('[data-feld=aufgabe]'), 'ruf');
     await schalten('S2');
     await warteAuf(1);
     await schalten('S2');
     await warteAuf(2);
-    const wahl = await protokoll();
-    assert.deepEqual(wahl.slice(0, 2), ['wahl an', 'wahl aus']);
+    const wippe = await protokoll();
+    assert.deepEqual(wippe.slice(0, 2), ['wippe an', 'wippe aus']);
 
     // 4. Lautstärken-Dialog zeigt alle sechs Kanäle.
     await click('Lautstärken');
