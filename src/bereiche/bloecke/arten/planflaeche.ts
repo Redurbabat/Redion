@@ -23,12 +23,10 @@
 const Planflaeche = (() => {
 
   const esc = Schaltplan.esc;
-  let werkstattZeigen: ((plan?: ReturnType<typeof Schaltplan.lesen>, blockId?: string) => Promise<void>) | undefined;
-  let studioProjektOeffnen: ((id: string, ansicht: string) => boolean) | undefined;
+  let werkstattZeigen: ((plan?: ReturnType<typeof Schaltplan.lesen>) => void) | undefined;
 
-  const bindeWerkstatt = (oeffne: NonNullable<typeof werkstattZeigen>, projektOeffnen?: typeof studioProjektOeffnen) => {
+  const bindeWerkstatt = (oeffne: NonNullable<typeof werkstattZeigen>) => {
     werkstattZeigen = oeffne;
-    studioProjektOeffnen = projektOeffnen;
   };
 
   /* --- Zwei kleine Rechenhelfer aus Redurs ZIP (E770) --------------------
@@ -365,38 +363,6 @@ const Planflaeche = (() => {
   const zeichne = (block: any): HTMLElement => {
     const wurzel = document.createElement('div');
     wurzel.className = 'sp-wrap';
-    // Nach der Übernahme existiert genau ein bearbeitbarer Projektstand.
-    // block.plan bleibt als unveränderte Originalzeichnung in der Ablage.
-    const studioId = typeof block?.werkstattProjekt === 'string' ? block.werkstattProjekt : '';
-    if (studioId) {
-      const karte = document.createElement('div');
-      karte.className = 'sp-studio-verknuepft';
-      const titel = document.createElement('strong');
-      titel.textContent = 'Elektro Studio · gemeinsames Projekt';
-      const info = document.createElement('p');
-      info.textContent = 'Zeichnen, simulieren, Geräte, Verdrahtung und Grundriss verwenden denselben Projektstand.';
-      const knopf = document.createElement('button');
-      knopf.type = 'button';
-      knopf.className = 'prim';
-      knopf.textContent = 'Schaltplan im Elektro Studio öffnen';
-      knopf.addEventListener('click', () => {
-        if (!studioProjektOeffnen?.(studioId, 'stromlauf'))
-          UI.toast('Das verknüpfte Projekt fehlt. Die Originalzeichnung ist weiterhin gespeichert.');
-      });
-      const original = document.createElement('button');
-      original.type = 'button';
-      original.textContent = 'Originalzeichnung ansehen';
-      original.addEventListener('click', () => {
-        const vorschau = document.createElement('div');
-        vorschau.className = 'sp-studio-original';
-        const kopie = Schaltplan.lesen(block);
-        vorschau.innerHTML = Schaltplan.alsSvg(kopie);
-        original.replaceWith(vorschau);
-      }, { once: true });
-      karte.append(titel, info, knopf, original);
-      wurzel.append(karte);
-      return wurzel;
-    }
 
     let batterieOffen = !!(block && block.plan && block.plan.batterieUebung);
 
@@ -3826,18 +3792,16 @@ const Planflaeche = (() => {
       if (wurzel.isConnected) wurzel.focus({ preventScroll: true });
     };
 
-    let studioOeffnet = false;
     const werkstattOeffnen = (): void => {
-      if (!werkstattZeigen || studioOeffnet) return;
+      if (!werkstattZeigen) return;
       if (z.voll) vollAus();
-      if (!z.plan.art.startsWith('stromlauf')) {
-        UI.toast('Diese Planart bleibt im Fachzeichnen erhalten.');
-        return;
+      try {
+        if (z.plan.art.startsWith('stromlauf') && z.plan.teile.length) werkstattZeigen(z.plan);
+        else werkstattZeigen();
+      } catch (fehler) {
+        werkstattZeigen();
+        UI.toast(fehler instanceof Error ? fehler.message : 'Der Schaltplan konnte nicht übernommen werden.');
       }
-      studioOeffnet = true;
-      void werkstattZeigen(structuredClone(z.plan), typeof block?.id === 'string' ? block.id : undefined)
-        .catch(fehler => UI.toast(fehler instanceof Error ? fehler.message : 'Der Schaltplan konnte nicht übernommen werden.'))
-        .finally(() => { studioOeffnet = false; });
     };
 
     /* KEIN dblclick-Horcher mehr: das Doppeltippen erkennt der
