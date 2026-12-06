@@ -89,6 +89,8 @@ try {
     await plan.locator('.ta-stromzange').waitFor();
     assert.match(await anzeige.innerText(), /L1:\s*\d+(?:[.,]\d+)?\s*A/);
     assert.equal(await anzeige.locator('table.ta-zangen tbody tr').count(), 1);
+    await anzeige.locator('.ta-anzeige-wert').getByText(/\(live\)/).waitFor();
+    await anzeige.getByRole('caption').getByText('Vergleich · Werte zum Messzeitpunkt').waitFor();
 
     // Drei Leiter nebeneinander, sofern die Schaltung sie führt (max. 5 Einträge).
     const leiter = await plan.locator('.ta-ader').evaluateAll(els => els
