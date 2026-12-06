@@ -103,6 +103,8 @@ const Temperaturalarm = (() => {
     // Verbraucher, für den „Warum läuft … nicht?" den Befund zeigt.
     let warumAuswahl: string | null = null;
     let sichtWiederherstellen: Punkt | null = null;
+    // Etappe 6, Punkt 16: Was nach einem Ansichtswechsel ins Bild geholt wird (Gerät oder Ader).
+    let sichtZiel: string | null = null;
     let temperatur = 20;
     let stellungen: Record<string, number> = {};
     const tastTimer = new Map<string, number>();
@@ -1543,7 +1545,13 @@ const Temperaturalarm = (() => {
     function beschriftungAnpassen() {
       for (const plan of wurzel.querySelectorAll<SVGSVGElement>('.ta-bild .ta-plan, .ta-vergleichsbild .ta-plan')) {
         const matrix = plan.getScreenCTM();
-        if (matrix) plan.dataset.kompakt = String(Math.hypot(matrix.a, matrix.b) * 12 < 10);
+        if (!matrix) continue;
+        const bildschirmFaktor = Math.hypot(matrix.a, matrix.b);
+        plan.dataset.kompakt = String(bildschirmFaktor * 12 < 10);
+        // Etappe 6, Punkt 18: Klemmenbezeichnungen der Geräteansicht bleiben ~10 px auf dem Bildschirm lesbar.
+        // Bei sehr kleinem Zoom verschwinden sie, statt unlesbar zu werden.
+        plan.style.setProperty('--ta-klemmenschrift', (10 / bildschirmFaktor).toFixed(2) + 'px');
+        plan.dataset.klemmenAus = String(bildschirmFaktor < 0.4);
       }
     }
 
@@ -2284,6 +2292,28 @@ const Temperaturalarm = (() => {
       audio.melderStoppen();
     }
 
+    // Etappe 6, Punkt 16: Die Auswahl wandert mit dem Ansichtswechsel. Ist das Gerät oder die Ader in der neuen
+    // Ansicht zu sehen, wird sie ins Bild geholt; sonst sagt die Statuszeile, dass sie dort fehlt. Gespeichert bleibt
+    // die Auswahl in jedem Fall, damit die Rückkehr sie wieder zeigt.
+    function geraetSichtbarIn(sicht: Ansicht, id: Geraet): boolean {
+      if (sicht === 'verdrahtung') return projekt.adern.some(a => [a.von, a.nach ?? a.ziel].some(p => modell.pinTeile.get(p)?.bmk === id));
+      return geraete().includes(id);
+    }
+    function aderSichtbarIn(sicht: Ansicht, id: string): boolean {
+      if (!projekt.adern.some(a => a.id === id) || sicht === 'grundriss') return false;
+      if (sicht === 'installation') return projekt.kabel.some(k => kabelAdern(k).some(a => a.id === id));
+      return true;
+    }
+    function auswahlNachAnsichtswechsel() {
+      const geraetDa = !auswahl || geraetSichtbarIn(ansicht, auswahl);
+      const aderDa = !markiert || aderSichtbarIn(ansicht, markiert);
+      if (!geraetDa && auswahl) hinweis = `${auswahl} ist in dieser Ansicht nicht dargestellt.`;
+      else if (!aderDa && markiert) hinweis = `Ader ${markiert.slice(1)} ist in dieser Ansicht nicht dargestellt.`;
+      sichtZiel = auswahl && geraetDa && ansicht !== 'verdrahtung' ? `[data-aktion="geraet"][data-id="${auswahl}"]`
+        : markiert && aderDa ? (ansicht === 'verdrahtung' ? `tr[data-ader="${markiert}"]` : `[data-aktion="ader"][data-id="${markiert}"]`)
+        : null;
+    }
+
     function perspektive(next: Ansicht) {
       if (next !== ansicht) {
         const bild = ui('.ta-bild');
@@ -2438,6 +2468,23 @@ const Temperaturalarm = (() => {
     function geraetPins(id: Geraet): string[] {
       return modell.teile.filter(t => t.bmk === id).flatMap(t => t.klemmen.map(n => t.id + ':' + n));
     }
+    // Etappe 6, Punkt 18: Schütz-Klemmen nach der Norm. Oben A1, 1, 3, 5, 13 · unten A2, 2, 4, 6, 14.
+    // Was in keiner Reihe steht (etwa Hilfskontakte 21/22), folgt oben.
+    const SCHUETZ_OBEN = ['A1', '1', '3', '5', '13', '21', '31'];
+    const SCHUETZ_UNTEN = ['A2', '2', '4', '6', '14', '22', '32'];
+    const klemmenNr = (pin: string) => pin.split(':').at(-1) ?? pin;
+    function istSchuetz(id: string): boolean {
+      return modell.teile.some(t => t.bmk === id && t.katalog === 'schuetz');
+    }
+    function schuetzReihen(id: Geraet): { oben: string[]; unten: string[] } {
+      const pins = geraetPins(id);
+      const oben = pins.filter(p => SCHUETZ_OBEN.includes(klemmenNr(p)))
+        .sort((a, b) => SCHUETZ_OBEN.indexOf(klemmenNr(a)) - SCHUETZ_OBEN.indexOf(klemmenNr(b)));
+      const unten = pins.filter(p => SCHUETZ_UNTEN.includes(klemmenNr(p)))
+        .sort((a, b) => SCHUETZ_UNTEN.indexOf(klemmenNr(a)) - SCHUETZ_UNTEN.indexOf(klemmenNr(b)));
+      const rest = pins.filter(p => !oben.includes(p) && !unten.includes(p));
+      return { oben: [...oben, ...rest], unten };
+    }
 
     function koordinaten(pin: string): Punkt {
       const teil = modell.pinTeile.get(pin);
@@ -2449,6 +2496,12 @@ const Temperaturalarm = (() => {
       const [x, y] = geraetePosition(teil.bmk);
       const pins = geraetPins(teil.bmk);
       if (anschlussseite) {
+        // Etappe 6, Punkt 18: ein Schütz hat zwei Klemmenreihen (oben A1, 1, 3, 5, 13 · unten A2, 2, 4, 6, 14).
+        if (istSchuetz(teil.bmk)) {
+          const reihen = schuetzReihen(teil.bmk);
+          const oben = reihen.oben.indexOf(pin);
+          return oben >= 0 ? [x + oben * 26, y + 6] : [x + reihen.unten.indexOf(pin) * 26, y + 40];
+        }
         const i = pins.indexOf(pin);
         return [x + (i % 6) * 26, y + Math.floor(i / 6) * 28 + 6];
       }
@@ -2844,9 +2897,44 @@ const Temperaturalarm = (() => {
       const [x, y] = geraetePosition(id);
       const pins = geraetPins(id);
       if (anschlussseite) {
+        const markiert = auswahl === id ? ' markiert' : '';
+        const aktivAnschluss = geraetAktiv(id) ? ' aktiv' : '';
+        const teileDort = modell.teile.filter(t => t.bmk === id);
+        const melder = modell.signale.find(a => a.id === id);
+        // Etappe 6, Punkt 18: Schütz als Hutschienengerät mit zwei Klemmenreihen, Schalter als Unterputz-Einsatz mit
+        // Wippe, Motor mit Lüfterhaube und Klemmenkasten. Andere Geräte bleiben beim Grundgehäuse.
+        if (istSchuetz(id)) {
+          const reihen = schuetzReihen(id);
+          const breiteSchuetz = Math.max(100, Math.max(reihen.oben.length, reihen.unten.length) * 26 + 9);
+          return `<g class="ta-gehaeuse ta-anschlussseite ta-schuetz${markiert}${aktivAnschluss}" transform="translate(${x} ${y})"
+          ${attrs('geraet', id, id + ' · Schütz · Anschlussseite', auswahl === id)}>
+          <rect class="ta-koerper" x="-14" y="-26" width="${breiteSchuetz}" height="100" rx="4"/>
+          <path class="ta-lueftung" d="M-14 33H${breiteSchuetz - 14} M-14 70H${breiteSchuetz - 14}"/>
+          <text class="ta-geraet-id" y="-11">${id} · Schütz</text>
+        </g>`;
+        }
         const breite = Math.max(100, Math.min(6, pins.length) * 26 + 9);
         const hoehe = Math.max(67, Math.ceil(pins.length / 6) * 28 + 40);
-        return `<g class="ta-gehaeuse ta-anschlussseite${auswahl === id ? ' markiert' : ''}" transform="translate(${x} ${y})"
+        if (teileDort.some(t => t.katalog === 'schalter' || t.katalog === 'wechsler') || bedienung?.art === 'schalter') {
+          return `<g class="ta-gehaeuse ta-anschlussseite ta-unterputz${markiert}${aktivAnschluss}" transform="translate(${x} ${y})"
+          ${attrs('geraet', id, id + ' · Schalter · Anschlussseite', auswahl === id)}>
+          <rect class="ta-koerper" x="-14" y="-26" width="${breite}" height="${hoehe}" rx="7"/>
+          <rect class="ta-einsatz" x="${breite - 50}" y="-16" width="30" height="${hoehe - 22}" rx="4"/>
+          <path class="ta-wippe" d="M${breite - 45} ${geraetAktiv(id) ? -8 : 8} L${breite - 25} ${geraetAktiv(id) ? -8 : 8}" transform="rotate(${geraetAktiv(id) ? -12 : 12} ${breite - 35} ${geraetAktiv(id) ? -8 : 8})"/>
+          <text class="ta-geraet-id" y="-11">${id}</text>
+        </g>`;
+        }
+        if (melder?.art === 'motor' || teileDort.some(t => t.katalog === 'motorbrett')) {
+          const breiteMotor = Math.max(breite, 140);
+          return `<g class="ta-gehaeuse ta-anschlussseite ta-motor-anschluss${markiert}${aktivAnschluss}" transform="translate(${x} ${y})"
+          ${attrs('geraet', id, id + ' · Motor · Anschlussseite', auswahl === id)}>
+          <rect class="ta-koerper" x="-14" y="-26" width="${breiteMotor}" height="${hoehe}" rx="7"/>
+          <rect class="ta-einsatz" x="-9" y="-2" width="${Math.min(6, pins.length) * 26 - 8}" height="${Math.ceil(pins.length / 6) * 28 + 4}" rx="3"/>
+          <path class="ta-lueftung" d="M${breiteMotor - 44} -20H${breiteMotor - 16} M${breiteMotor - 44} -14H${breiteMotor - 16} M${breiteMotor - 44} -8H${breiteMotor - 16}"/>
+          <text class="ta-geraet-id" y="-11">${id} · 3~</text>
+        </g>`;
+        }
+        return `<g class="ta-gehaeuse ta-anschlussseite${markiert}" transform="translate(${x} ${y})"
           ${attrs('geraet', id, id + ' · Anschlussseite', auswahl === id)}>
           <rect class="ta-koerper" x="-14" y="-26" width="${breite}" height="${hoehe}" rx="7"/>
           <path class="ta-lueftung" d="M-13 -11 H${breite - 15}"/>
@@ -3639,6 +3727,11 @@ const Temperaturalarm = (() => {
       anschlussVorschau(zielPin);
       scroll.scrollLeft = scrollLinks;
       scroll.scrollTop = scrollOben;
+      // Etappe 6, Punkt 16: die mitgenommene Auswahl ins Sichtfeld holen (ohne Hervorhebung, ohne Fokuswechsel).
+      if (sichtZiel) {
+        wurzel.querySelector(sichtZiel)?.scrollIntoView({ block: 'center', inline: 'center' });
+        sichtZiel = null;
+      }
       const legende = ui('.ta-legende');
       const anweisung = anleitung();
       const muster = (inhalt: string) => `<svg class="ta-legende-muster" viewBox="0 0 30 12" aria-hidden="true" focusable="false">${inhalt}</svg>`;
@@ -4063,7 +4156,9 @@ const Temperaturalarm = (() => {
           speichern();
           break;
         }
-        case 'ansicht': if (Object.hasOwn(ansichten, id)) perspektive(id as Ansicht); break;
+        case 'ansicht':
+          if (Object.hasOwn(ansichten, id)) { perspektive(id as Ansicht); auswahlNachAnsichtswechsel(); }
+          break;
         case 'plan-auswahl-leeren': planAuswahlLeeren(); return;
         case 'planfokus':
           planfokus = !planfokus;

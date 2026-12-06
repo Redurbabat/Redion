@@ -374,6 +374,11 @@
 }
 .ta-gruppenrahmen { pointer-events: none; }
 .ta-anschlussseite .ta-koerper { fill: var(--ta-flaeche); stroke-width: 2px; }
+/* Etappe 6, Punkt 18: Klemmenbezeichnungen der Geräteansicht in fester Bildschirmgrösse (Skript setzt --ta-klemmenschrift). */
+.ta-plan.ta-geraete .ta-pin > text { font-size: var(--ta-klemmenschrift, 12px); }
+.ta-plan.ta-geraete[data-klemmen-aus="true"] .ta-pin > text { opacity: 0; }
+.ta-wippe { fill: none; stroke: var(--ta-line); stroke-width: 9; stroke-linecap: round; }
+.ta-gehaeuse.aktiv .ta-wippe { stroke: #65c3a4; }
 .ta-plan { display: block; width: 100%; min-width: 595px; background: var(--bg); }
 .ta-bild[data-eingepasst="true"] .ta-plan { min-width: 0; }
 .ta-bild:not([data-gezoomt="true"]) .ta-plan[data-schaltausschnitt="true"] { max-height: max(280px, calc(100dvh - 335px)); }
@@ -382,7 +387,7 @@
 .ta-plan text { fill: var(--text); font-family: inherit; font-size: 12px; pointer-events: none; paint-order: stroke; }
 .ta-svg-titel { font-weight: 650; }
 .ta-plan pattern path { fill: none; stroke: var(--ta-inaktiv); stroke-width: .65; opacity: .26; }
-.ta-plan[data-kompakt="true"] .ta-pin:not(.markiert, .ta-aderende, .fehler, .ta-anschlussziel, :focus, :hover) > text,
+.ta-plan[data-kompakt="true"]:not(.ta-geraete) .ta-pin:not(.markiert, .ta-aderende, .fehler, .ta-anschlussziel, :focus, :hover) > text,
 .ta-plan[data-kompakt="true"] .ta-symbol:not(.markiert, :focus, :hover) .ta-symbolname,
 .ta-plan[data-kompakt="true"]:not([data-adernummern="true"]) .ta-aderetiketten > :not(.markiert) { opacity: 0; }
 .ta-ader, .ta-pin, .ta-symbol, .ta-gehaeuse, .ta-ort { cursor: pointer; }
