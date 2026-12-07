@@ -203,6 +203,8 @@ const TemperaturalarmModell = (() => {
     auftrag?: Arbeitsauftrag;
     lernkopie?: boolean;
     eingesetzt?: string[];
+    // Lernantworten bleiben von den Namen der Musterlösung getrennt.
+    lernBeschriftungen?: Record<string, string>;
     diagnoseStand?: DiagnoseStand;
   };
   type PlanMarke = {
@@ -1332,13 +1334,29 @@ const TemperaturalarmModell = (() => {
         ...(auftrag ? { auftrag } : {}) } };
   }
 
+  function lernBeschriftungSetzen(p: Projekt, id: string, antwort: string): Projekt | null {
+    const e = p.entwurf;
+    if (!e?.lernkopie || e.diagnoseStand || !e.auftrag?.ohneBeschriftung?.includes(id)
+      || typeof antwort !== 'string' || antwort.length > 45) return null;
+    const werte = { ...(e.lernBeschriftungen ?? {}) };
+    const text = antwort.trim();
+    if (text) werte[id] = text;
+    else delete werte[id];
+    return { ...p, entwurf: { ...e, lernBeschriftungen: werte } };
+  }
+
+  function sichtbarerName(e: Entwurf, bmk: string): string {
+    return e.lernkopie && e.auftrag?.ohneBeschriftung?.includes(bmk)
+      ? e.lernBeschriftungen?.[bmk] ?? '' : e.namen[bmk] ?? bmk;
+  }
+
   function entwurfsvorlage(projekt: Projekt): Vorlage {
     const e = projekt.entwurf!;
     const bedienung: Bedienung[] = [];
     const signale: Signal[] = [];
     const zeitRelais: Record<string, number> = {};
     for (const t of e.teile) {
-      const name = e.namen[t.bmk] ?? t.bmk;
+      const name = sichtbarerName(e, t.bmk);
       if (t.zeichen === 'taster-schliesser' || t.zeichen === 'taster-oeffner') bedienung.push(aus(t.id, t.bmk + ' · ' + name));
       if (t.zeichen === 'ausschalter' || t.zeichen === 'positionsschalter') bedienung.push(aus(t.id, t.bmk + ' · ' + name, 'schalter'));
       if (t.zeichen === 'ch-schema3') bedienung.push(aus(t.id, t.bmk + ' · ' + name, 'wahl'));
@@ -1354,9 +1372,8 @@ const TemperaturalarmModell = (() => {
       titel: e.name, kapitel: e.lernkopie ? 'Lernkopie' : 'Eigene Übung',
       beschreibung: e.lernkopie ? e.auftrag?.text ?? '' : '',
       spannungen: e.teile.some(t => t.katalog === 'drehstromquelle') ? 'Drehstrom · 3 × 400/230 V' : 'Schaltung · Wechselspannung', temperatur: e.teile.some(t => t.zeichen === 'temperaturfuehler'), zeitRelais,
-      // Etappe 7, Punkt 37: in der Lernkopie ist die Beschriftung der markierten Geräte leer.
-      geraete: Object.fromEntries(Object.entries(e.namen).map(([bmk, name]) =>
-        [bmk, e.lernkopie && e.auftrag?.ohneBeschriftung?.includes(bmk) ? '' : name])),
+      // Nur die Lernantwort, nie den verborgenen Sollnamen in die Ansicht geben.
+      geraete: Object.fromEntries(Object.keys(e.namen).map(bmk => [bmk, sichtbarerName(e, bmk)])),
       teile: e.teile, knoten: e.knoten, orte: projekt.orte, kabel: projekt.kabel,
       adern: [], muster: e.lernkopie ? e.auftrag?.muster ?? [] : [],
       raeume: e.raeume, bedienung, signale, fehler: ''
@@ -1588,9 +1605,16 @@ const TemperaturalarmModell = (() => {
       const pin = (nr: string) => t.id + ':' + nr;
       const klemmenNetze = new Map(['U1', 'V1', 'W1'].map(nr => [nr, erreichbar(pin(nr), kanten)]));
       const quellen = teile.filter(q => q.katalog === 'drehstromquelle');
-      const einspeisung = ['L1', 'L2', 'L3'].map(phase => ({
-        phase, nr: [...klemmenNetze].find(([, netz]) => quellen.some(q => netz.has(q.id + ':' + phase)))?.[0]
-      }));
+      // A phase must be traceable to exactly one terminal and one source.
+      // Merely detecting current in three windings is insufficient to infer direction.
+      const phasen = ['L1', 'L2', 'L3'];
+      const treffer = quellen.flatMap(q => phasen.flatMap(phase =>
+        [...klemmenNetze].filter(([, netz]) => netz.has(q.id + ':' + phase))
+          .map(([nr]) => ({ quelle: q.id, phase, nr }))));
+      const einspeisung = phasen.map(phase => {
+        const passend = treffer.filter(v => v.phase === phase);
+        return { phase, nr: passend.length === 1 ? passend[0]!.nr : undefined };
+      });
       const wicklungen = ['U', 'V', 'W'].map(nr => {
         const w = e.teilwerte[t.id]?.[nr + '1–' + nr + '2'];
         return { nr, volt: w?.Ubetrag, ampere: w?.Ibetrag };
@@ -1598,7 +1622,16 @@ const TemperaturalarmModell = (() => {
       const verbunden = (a: string, b: string) => erreichbar(pin(a), kanten).has(pin(b));
       const art = verbunden('W2','U2') && verbunden('U2','V2') ? 'Stern'
         : verbunden('U1','W2') && verbunden('V1','U2') && verbunden('W1','V2') ? 'Dreieck' : 'Offene oder andere Brücken';
-      return { art, einspeisung, wicklungen, fehlt: einspeisung.find(ein => !ein.nr) };
+      const ordnung = einspeisung.map(v => v.nr);
+      const eindeutig = treffer.length === 3 && new Set(treffer.map(v => v.quelle)).size === 1
+        && ordnung.every(Boolean) && new Set(ordnung).size === 3;
+      const bestromt = e.ok && e.konvergiert !== false && wicklungen.every(w => (w.ampere ?? 0) > schwelle);
+      // Cyclic permutations preserve direction; an odd permutation reverses it.
+      // This is an instructional phase-sequence model, not a mechanical motor model.
+      const phasefolge: 'rechts' | 'links' | null = eindeutig && bestromt
+        ? (['U1,V1,W1', 'V1,W1,U1', 'W1,U1,V1'].includes(ordnung.join(',')) ? 'rechts' : 'links')
+        : null;
+      return { art, einspeisung, wicklungen, fehlt: einspeisung.find(ein => !ein.nr), phasefolge };
     }
 
     const signalAn = (signal: Signal, ergebnis: Ergebnis, uhren: Record<string, number>) =>
@@ -1607,7 +1640,7 @@ const TemperaturalarmModell = (() => {
           ? !!ausgaenge(uhren)[signal.id] : !!ergebnis.spulen[signal.id];
     function motorBestromt(p: Projekt, e: Ergebnis, t: Teil): boolean {
       const m = motorwerte(p, e, t);
-      return !m.fehlt && m.wicklungen.every(w => (w.ampere ?? 0) > schwelle);
+      return m.phasefolge !== null;
     }
 
     function schritt(projekt: Projekt, temperatur: number, stellungen: Record<string, number>,
@@ -1674,6 +1707,26 @@ const TemperaturalarmModell = (() => {
 
     const durchgang = (projekt: Projekt, ergebnis: Ergebnis, a: string, b: string): boolean =>
       erreichbar(a, [...wirksameAdern(projekt), ...kontakte(ergebnis).filter(k => k.zu)]).has(b);
+
+    // Lernprüfung der PE-Topologie, ausdrücklich keine Niederohmigkeitsmessung.
+    // Schaltkontakte, Verbraucher und Quellen werden nicht als PE-Brücken verwendet.
+    function schutzleiterPruefung(projekt: Projekt, ziel: string, versorgt: boolean) {
+      if (versorgt) return { status: 'versorgung' as const, quellen: [] as string[] };
+      const teil = pinTeile.get(ziel);
+      const fehlend = new Set(fehlendeBauteile(projekt));
+      if (!teil || teil.katalog !== 'motorbrett' || ziel !== teil.id + ':PE' || fehlend.has(teil.bmk))
+        return { status: 'unbekannt' as const, quellen: [] as string[] };
+      const quellen = teile.filter(t => (t.katalog === 'quelle' || t.katalog === 'drehstromquelle') && !fehlend.has(t.bmk));
+      const pe = quellen.filter(t => t.klemmen.includes('PE')).map(t => t.id + ':PE');
+      if (!pe.length) return { status: 'unbekannt' as const, quellen: [] as string[] };
+      const bruecken = teile.filter(t => t.katalog === 'reihenklemme' && !fehlend.has(t.bmk))
+        .map(t => ({ von: t.id + ':1', nach: t.id + ':2' }));
+      const netz = erreichbar(ziel, [...wirksameAdern(projekt), ...bruecken]);
+      const gefunden = pe.filter(pin => netz.has(pin));
+      const fremd = [...quellen, teil].some(t => t.klemmen.some(nr => nr !== 'PE' && netz.has(t.id + ':' + nr)));
+      return { status: fremd ? 'fehlverbindung' as const : gefunden.length === 1 ? 'verbunden' as const
+        : gefunden.length > 1 ? 'mehrdeutig' as const : 'unterbrochen' as const, quellen: gefunden };
+    }
 
     // Fehlerfall (Etappe 6, Punkt 25). Die Topologie fragt nach Verbindungen, nicht nach der Schalterstellung:
     // ein Schutzgerät liegt zwischen Quelle und Verbraucher, wenn der Verbraucher ohne es von der Quelle abgeschnitten ist.
@@ -2061,7 +2114,7 @@ const TemperaturalarmModell = (() => {
       const soll = vorlage.adern[Number(ader.id.slice(1)) - 1];
       return soll && soll[0] === ader.von ? soll[1] : null;
     };
-    return { ...vorlage, kreisKarte, kreisVonAder, kreisZeigt, zeitAngaben, zeitLaeuft, takt, fehlerZiele, fehlerStromkreis, anWandRasten, raumFlaeche, signalAn, kontakte, schutzteile, motorwerte, motorBestromt, durchgang, offenerVersorgungskontakt, diagnose, warumOhne, grenze, vorlagenZiel, fabrik, pinTeile, pinNamen, pinKoordinaten, rechnen, schritt, spannung, aderstroeme, adernMitPotential, stromweg, leiterKennzeichen, istProjekt, istPin, istGeraet };
+    return { ...vorlage, kreisKarte, kreisVonAder, kreisZeigt, zeitAngaben, zeitLaeuft, takt, fehlerZiele, fehlerStromkreis, anWandRasten, raumFlaeche, signalAn, kontakte, schutzteile, motorwerte, motorBestromt, durchgang, schutzleiterPruefung, offenerVersorgungskontakt, diagnose, warumOhne, grenze, vorlagenZiel, fabrik, pinTeile, pinNamen, pinKoordinaten, rechnen, schritt, spannung, aderstroeme, adernMitPotential, stromweg, leiterKennzeichen, istProjekt, istPin, istGeraet };
   }
   const bauteilId = (id: unknown) => typeof id === 'string' && /^[A-Z][A-Za-z0-9]{0,20}$/.test(id);
   const istText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
@@ -2131,7 +2184,7 @@ const TemperaturalarmModell = (() => {
         || linienlaenge([k.von, k.nach]) < 1 || !Number.isFinite(k.meter) || k.meter <= 0 || k.meter > 100000)) return false;
     }
     const auftrag = e.auftrag;
-    if (!auftrag) return e.lernkopie !== true && e.diagnoseStand === undefined && e.eingesetzt === undefined;
+    if (!auftrag) return e.lernkopie !== true && e.diagnoseStand === undefined && e.eingesetzt === undefined && e.lernBeschriftungen === undefined;
     if (!istText(auftrag.text, 3000) || (auftrag.muster !== undefined && !adernGueltig(auftrag.muster))
       || (auftrag.start !== undefined && !adernGueltig(auftrag.start))) return false;
     if (auftrag.freieBauteile !== undefined && (!Array.isArray(auftrag.freieBauteile)
@@ -2141,6 +2194,10 @@ const TemperaturalarmModell = (() => {
       || auftrag.ohneBeschriftung.length > 40
       || new Set(auftrag.ohneBeschriftung).size !== auftrag.ohneBeschriftung.length
       || !auftrag.ohneBeschriftung.every(id => gruppen.has(id)))) return false;
+    if (e.lernBeschriftungen !== undefined && (!e.lernkopie || e.diagnoseStand !== undefined
+      || !struktur(e.lernBeschriftungen)
+      || Object.entries(e.lernBeschriftungen).some(([id, text]) =>
+        !auftrag.ohneBeschriftung?.includes(id) || !istText(text, 45) || !text.trim()))) return false;
     if (e.eingesetzt !== undefined && (!e.lernkopie || !Array.isArray(e.eingesetzt) ||
       new Set(e.eingesetzt).size !== e.eingesetzt.length ||
       !e.eingesetzt.every(id => auftrag.freieBauteile?.includes(id)))) return false;
@@ -2471,12 +2528,22 @@ const TemperaturalarmModell = (() => {
         ...(hinweisPin ? { hinweisPin } : {}) };
     });
     const anzahl = ergebnisse.filter(f => f.bestanden).length;
-    const bestanden = !!faelle.length && anzahl === faelle.length && !verbindungen.length;
-    return { bestanden, ergebnisse, verbindungen,
+    const e = projekt.entwurf;
+    const normalisieren = (text: string) => text.trim().normalize('NFC').replace(/\s+/g, ' ').toLocaleLowerCase('de-CH');
+    const beschriftungen = e?.lernkopie && !e.diagnoseStand
+      ? (e.auftrag?.ohneBeschriftung ?? []).map(id => {
+        const antwort = e.lernBeschriftungen?.[id] ?? '';
+        const bestanden = !!antwort.trim() && normalisieren(antwort) === normalisieren(e.namen[id] ?? '');
+        return { id, bestanden, meldung: bestanden ? 'Richtig' : antwort.trim() ? 'Noch nicht richtig' : 'Beschriftung fehlt' };
+      }) : [];
+    const offen = beschriftungen.filter(b => !b.bestanden).length;
+    const bestanden = !!faelle.length && anzahl === faelle.length && !verbindungen.length && offen === 0;
+    return { bestanden, ergebnisse, verbindungen, beschriftungen,
       meldung: !faelle.length ? 'Lege zuerst einen Soll-Zustand fest.'
         : ergebnisse.length === 1 && !ergebnisse[0]!.bestanden ? ergebnisse[0]!.meldung
         : anzahl !== faelle.length ? anzahl + ' von ' + faelle.length + ' Prüffällen erfüllt.'
         : verbindungen.length ? verbindungen.length + ' Verbindung' + (verbindungen.length === 1 ? ' weicht' : 'en weichen') + ' von der Musterlösung ab.'
+        : offen ? offen + ' von ' + beschriftungen.length + ' Beschriftungen sind noch offen.'
         : ergebnisse.length === 1 ? ergebnisse[0]!.meldung : anzahl + ' von ' + faelle.length + ' Prüffällen erfüllt.' };
   }
 
@@ -2492,5 +2559,5 @@ const TemperaturalarmModell = (() => {
   };
   const fuerProjekt = (p: Projekt) => p.entwurf ? fuer('eigen', entwurfsvorlage(p)) : modelle[vorlagenCode(p)];
   return { ...modelle.alarm, modelle, codes, aufgabeVon, istAufgabe, istModus, istProjekt, fuerProjekt, klemmenLeisten, klemmenNummerieren, klemmeVerschieben, klemmeLeisteSetzen, klemmeBruecke,
-    katalog, istKatalog, benutzbar, istDrehstromMotorschutz, bauteiltausch, bauteilErsetzen, kabelName, neuesKabelKennzeichen, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, uebungsreihe, amperemeterEinsetzen, fehlerarten, fehlerStellen, kontaktPins, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, importierePaket, eigeneGeraeteVon, STAENDE_MAX, STAND_NAME_MAX, istStand, listenNamen, listeZeilen, listeCsv, lernkopie, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen, austauschErsatz, austauschPlan, austauschen };
+    katalog, istKatalog, benutzbar, istDrehstromMotorschutz, bauteiltausch, bauteilErsetzen, kabelName, neuesKabelKennzeichen, eigenBasis, istEigenesGeraet, eigenesGeraetEinsetzen, meterProEinheit, kabellaenge, materialliste, fehlerAktiv, fehlendeBauteile, diagnoseKopie, diagnoseMessung, beispiele, istBeispiel, beispiel, uebungsreihe, amperemeterEinsetzen, fehlerarten, fehlerStellen, kontaktPins, orthogonal, leitungsKnicke, kreuzungen, leer, kopie, einfuegen, ausSchaltplan, kennzeichenAendern, gruppeKopieren, punktVerschieben, aderHochstand, naechsteAder, abzweigen, entfernen, exportieren, importieren, importierePaket, eigeneGeraeteVon, STAENDE_MAX, STAND_NAME_MAX, istStand, listenNamen, listeZeilen, listeCsv, lernkopie, lernBeschriftungSetzen, faelleVon, pruefen, leiter, aderfarben, istAderfarbe, istKennzeichen, austauschErsatz, austauschPlan, austauschen };
 })();

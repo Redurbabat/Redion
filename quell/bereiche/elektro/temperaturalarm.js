@@ -122,7 +122,9 @@ const Temperaturalarm = (() => {
         let vergleich = null;
         let anschlussseite = false;
         let inspektorOffen = false;
-        let planfokus = false;
+        let schnellzeichnen = Store.getMeta('elektro:schnellzeichnen:v1', false) === true;
+        let planfokus = schnellzeichnen && !!projekt.entwurf && !projekt.entwurf.lernkopie && ansicht === 'stromlauf';
+        const schnellZuletzt = [];
         let panoramamodus = false;
         let gruppe = new Set();
         let gruppenmodus = false;
@@ -305,7 +307,14 @@ const Temperaturalarm = (() => {
             const signal = modell.signale.find(a => a.id === id);
             if (signal?.art === 'motor') {
                 const z = motorZustand(id);
-                return ' · ' + (z === 'laeuft' ? 'läuft · Rechtslauf' : z === 'auslauf' ? 'läuft aus · Rechtslauf' : 'still');
+                const motor = modell.teile.find(t => t.id === id && t.katalog === 'motorbrett');
+                if (motor) {
+                    if (werkstatt.fehlerAktiv(projekt))
+                        return ' · ' + (z === 'laeuft' ? 'läuft' : 'still');
+                    const richtung = modell.motorwerte(projekt, ergebnis, motor).phasefolge;
+                    return ' · ' + (richtung === 'rechts' ? 'Rechtslauf' : richtung === 'links' ? 'Linkslauf' : 'Drehfeld nicht bestimmt');
+                }
+                return ' · ' + (z === 'laeuft' ? 'läuft · Rechtslauf (Modell)' : z === 'auslauf' ? 'läuft aus · Rechtslauf (Modell)' : 'still');
             }
             if (signal?.art === 'relais')
                 return relay(id) ? ' · angezogen' : ' · abgefallen';
@@ -424,6 +433,10 @@ const Temperaturalarm = (() => {
               <div class="ta-verlauf"></div>
             </div>
             <div class="ta-gruppenleiste"></div>
+          </div>
+          <div class="ta-schnellwahl" role="group" aria-label="Schnellzeichen-Bauteile" hidden>
+            <input type="search" class="ta-schnellsuche" aria-label="Schnell Bauteile suchen" placeholder="Bauteile (B)" autocomplete="off">
+            <div class="ta-schnelltreffer"></div>
           </div>
           <div class="ta-messgeraet" role="group" aria-label="Virtuelles Multimeter" hidden></div>
           <div class="ta-messanzeige" aria-live="polite" hidden></div>
@@ -859,6 +872,7 @@ const Temperaturalarm = (() => {
             const roh = Store.getMeta(speicherGeraete, []);
             return Array.isArray(roh) ? roh.filter(werkstatt.istEigenesGeraet) : [];
         }
+        const schnellAktiv = () => schnellzeichnen && bearbeitbar() && ansicht === 'stromlauf';
         function katalogEinsetzen(art, bezug, punkt) {
             if (!bearbeitbar())
                 return 'In dieser Übung können keine Bauteile ergänzt werden.';
@@ -869,6 +883,11 @@ const Temperaturalarm = (() => {
                 return !bezug ? 'Wähle die Relais- oder Zeitrelaisspule für diesen Kontakt.'
                     : 'Dieses Relais hat schon einen Kontakt mit diesen Klemmen.';
             setzen(neu, 'Bauteil einsetzen');
+            const alt = schnellZuletzt.indexOf(art);
+            if (alt >= 0)
+                schnellZuletzt.splice(alt, 1);
+            schnellZuletzt.unshift(art);
+            schnellZuletzt.splice(6);
             perspektive('stromlauf');
             gruppeZeigen(neu.entwurf.teile.at(-1).id);
             hinweis = 'Bauteil eingesetzt. Klemmen antippen, um es zu verdrahten.';
@@ -927,6 +946,40 @@ const Temperaturalarm = (() => {
             const html = gewaehlt ? katalogVorschau(gewaehlt) : '';
             if (kasten.innerHTML !== html)
                 kasten.innerHTML = html;
+        }
+        const schnellStandard = ['quelle', 'schalter', 'wechsler', 'taster', 'lampe', 'reihenklemme',
+            'schuetz', 'leitungsschutz', 'fi', 'drehstromquelle', 'motorbrett'];
+        function schnellwahlMalen() {
+            const leiste = ui('.ta-schnellwahl');
+            leiste.hidden = !schnellAktiv();
+            if (leiste.hidden)
+                return;
+            const frage = ui('.ta-schnellsuche').value.trim();
+            const teile = katalogEintraege(eigeneGeraete());
+            const reihenfolge = [...new Set([...schnellZuletzt, ...schnellStandard])];
+            const treffer = frage ? teile.filter(t => suchTrifft(t.suchtext, frage))
+                : reihenfolge.flatMap(id => teile.filter(t => t.id === id));
+            const liste = ui('.ta-schnelltreffer');
+            const html = treffer.map(t => aktion('schnell-teil', '<b>' + esc(t.kuerzel) + '</b> ' + esc(t.name), esc(t.id), `aria-label="Schnell platzieren: ${esc(t.name)}" title="${esc(t.name)} – danach im Plan platzieren" aria-pressed="${palettenTeil === t.id}"`)).join('')
+                || '<small>Keine passenden Bauteile.</small>';
+            if (liste.innerHTML !== html)
+                liste.innerHTML = html;
+        }
+        function platzierungWaehlen(id) {
+            if (!bearbeitbar() || ansicht !== 'stromlauf')
+                return;
+            if (!werkstatt.istKatalog(id) && !eigeneGeraete().some(g => 'eigen:' + g.id === id))
+                return;
+            palettenTeil = palettenTeil === id ? null : id;
+            modus = 'verdrahten';
+            planBedienen = stromzange = false;
+            gruppenmodus = panoramamodus = false;
+            gruppe.clear();
+            zeichenwerkzeug = linienStart = null;
+            platzieren = knotenEin = knickEinfuegen = false;
+            ersterPin = zweiterPin = offen = zielPin = null;
+            ecken = [];
+            messspitze = null;
         }
         function paletteMalen() {
             const palette = ui('.ta-katalog');
@@ -1002,12 +1055,12 @@ const Temperaturalarm = (() => {
         function platzierePalettenTeil(art, punkt) {
             if (werkstatt.istKatalog(art) && 'kontakt' in werkstatt.katalog[art]) {
                 katalogDialog(art, punkt);
+                return false;
             }
-            else {
-                const fehler = katalogEinsetzen(art, null, punkt);
-                if (fehler)
-                    hinweis = fehler;
-            }
+            const fehler = katalogEinsetzen(art, null, punkt);
+            if (fehler)
+                hinweis = fehler;
+            return !fehler;
         }
         function katalogDialog(vorwahl, planPunkt) {
             if (!bearbeitbar())
@@ -2343,7 +2396,7 @@ const Temperaturalarm = (() => {
                 if (abstand + zeile.offsetHeight > tabelle.clientHeight)
                     tabelle.scrollTop = abstand - tabelle.clientHeight / 2;
             }
-            const bearbeitetFlaeche = paletteOffen || lernBauteil || platzieren || knotenEin || knickEinfuegen || gruppenmodus;
+            const bearbeitetFlaeche = schnellAktiv() || paletteOffen || palettenTeil || lernBauteil || platzieren || knotenEin || knickEinfuegen || gruppenmodus;
             if (ansicht === 'stromlauf' && eingepasst.has(ansicht) && !bearbeitetFlaeche) {
                 ausschnittEinpassen(bild.querySelector('.ta-plan'));
             }
@@ -2686,6 +2739,20 @@ const Temperaturalarm = (() => {
             behalten?.addEventListener('change', prueffallAnzeigen);
             prueffallAnzeigen();
         }
+        function lernBeschriftungDialog(id) {
+            const e = projekt.entwurf;
+            if (!e?.lernkopie || e.diagnoseStand || !e.auftrag?.ohneBeschriftung?.includes(id))
+                return;
+            dialog(id + ' beschriften', `<label>Deine Beschriftung <input name="name" maxlength="45" value="${esc(e.lernBeschriftungen?.[id] ?? '')}"></label>
+        <small>Lasse das Feld leer, um deine Antwort zurückzusetzen.</small>`, 'Antwort speichern', daten => {
+                const neu = werkstatt.lernBeschriftungSetzen(projekt, id, String(daten.get('name') ?? ''));
+                if (!neu)
+                    return 'Diese Beschriftung kann nicht gespeichert werden.';
+                setzen(neu, 'Lernbeschriftung ' + id);
+                hinweis = 'Beschriftung gespeichert. Prüfe die Lösung, wenn du fertig bist.';
+                return undefined;
+            });
+        }
         function lernTeilEinsetzen(id, punkt) {
             const e = projekt.entwurf;
             if (!e || !werkstatt.fehlendeBauteile(projekt).includes(id))
@@ -2945,9 +3012,18 @@ const Temperaturalarm = (() => {
           ${'hinweisPin' in f && f.hinweisPin ? aktion('lern-hinweis', 'Klemme zeigen', f.hinweisPin) : ''}</li>`).join('')}</ul>` : '';
             if (e.lernkopie) {
                 const fehlend = werkstatt.fehlendeBauteile(projekt);
+                const zuBeschriften = e.auftrag?.ohneBeschriftung ?? [];
+                const antworten = zuBeschriften.map(id => {
+                    const antwort = e.lernBeschriftungen?.[id] ?? '';
+                    const bewertung = pruefbericht?.beschriftungen.find(b => b.id === id);
+                    return `<li><b>${esc(id)}</b> · ${esc(antwort || 'Noch keine Antwort')}
+            ${bewertung ? ' · ' + esc(bewertung.meldung) : ''}
+            ${aktion('lern-beschriftung', 'Beschriftung eingeben', id, `aria-label="${esc(id + ' beschriften')}"`)}</li>`;
+                }).join('');
                 return `<div class="ta-reihe">${aktion('loesung-pruefen', 'Lösung prüfen')}
           ${lernvorschau ? aktion('lern-zurueck', 'Vorschau beenden') : ''}</div>
           ${fehlend.length ? `<h2>Bauteile einsetzen</h2><div class="ta-reihe">${fehlend.map(id => aktion('lern-teil', esc(id + ' · ' + modell.geraete[id]), id, `aria-pressed="${lernBauteil === id}"`)).join('')}</div>` : ''}
+          ${zuBeschriften.length ? `<h2>Geräte beschriften · ${zuBeschriften.filter(id => !!e.lernBeschriftungen?.[id]).length}/${zuBeschriften.length}</h2><ul class="ta-kabelliste">${antworten}</ul>` : ''}
           ${bericht}`;
             }
             const a = e.auftrag;
@@ -4012,13 +4088,17 @@ const Temperaturalarm = (() => {
           <rect class="ta-koerper" x="-13" y="-34" width="33" height="68" rx="4"/>
           <text class="ta-geraet-id" y="5" text-anchor="middle">${id}</text></g>`;
             const aktiv = geraetAktiv(id);
-            if (teile.some(t => t.katalog === 'motorbrett'))
+            const motorbrett = teile.find(t => t.katalog === 'motorbrett');
+            if (motorbrett) {
+                const richtung = werkstatt.fehlerAktiv(projekt) ? null : modell.motorwerte(projekt, ergebnis, motorbrett).phasefolge;
                 return `
         <g class="ta-gehaeuse${abgeblendet} ta-motor-front${auswahl === id ? ' markiert' : ''}${aktiv ? ' aktiv' : ''}" transform="translate(${x} ${y})"
-          ${attrs('geraet', id, id + ' · Motorenklemmenbrett', auswahl === id)}>
+          ${attrs('geraet', id, id + ' · Motorenklemmenbrett' + zustandsText(id), auswahl === id)}>
           <rect class="ta-koerper" x="-17" y="-33" width="171" height="110" rx="7"/>
           <text x="-3" y="-15" class="ta-geraet-id">${id} · 3~</text>
+          <text x="-3" y="56" class="ta-drehrichtung">${werkstatt.fehlerAktiv(projekt) ? '' : richtung === 'rechts' ? 'Rechtslauf' : richtung === 'links' ? 'Linkslauf' : 'Drehfeld: —'}</text>
         </g>`;
+            }
             const minuterie = teile.find(t => t.katalog === 'treppenautomat');
             const dauer = minuterie?.werte?.dauer ?? 30;
             const eigen = teile[0]?.eigen;
@@ -4375,7 +4455,8 @@ const Temperaturalarm = (() => {
       </div>` : '';
             const fokus = aktion('planfokus', symbol('panelL', 17) + '<span>Planfokus</span>', '', `class="ta-fokusknopf" aria-label="Planfokus" aria-pressed="${planfokus}" title="Mehr Platz für den Plan (Esc zum Beenden)"`);
             return {
-                '.ta-werkzeuggruppe': segment + (bauteilDirekt ? neu : '') + direkt + (ansicht === 'geraete'
+                '.ta-werkzeuggruppe': segment + (bauteilDirekt ? neu : '') + (bearbeitbar() && ansicht === 'stromlauf'
+                    ? aktion('schnellzeichnen', 'Schnell zeichnen', '', `aria-pressed="${schnellzeichnen}" title="Direkte Bauteilsuche und stabile Zeichenfläche"`) : '') + direkt + (ansicht === 'geraete'
                     ? aktion('anschlussseite', anschlussseite ? 'Gerätefront' : 'Anschlussseite', '', `aria-pressed="${anschlussseite}"`) : ''),
                 '.ta-weitere-werkzeuge': `<div class="ta-menuegruppe">${bauteilDirekt ? '' : neu}${fach}${mehr}
             ${ansicht === 'stromlauf' && bearbeitbar() && zeichnenAktiv ? aktion('palette', 'Bauteilpalette', '', `aria-pressed="${paletteOffen}" aria-controls="ta-bauteilpalette" title="Bauteilpalette (Alt+1)" aria-keyshortcuts="Alt+1"`) : ''}
@@ -4384,20 +4465,23 @@ const Temperaturalarm = (() => {
             ${aktion('leiter-sichtbar', 'Aderkennzeichen', '', `aria-pressed="${beschriften}"`)}
             ${aktion('adernummern', 'Adernummern', '', `aria-pressed="${adernummern}"`)}
           </div>` : ''}
-          <div class="ta-menuegruppe">${zoomLeiste}${undo}
+          <div class="ta-menuegruppe">${zoomLeiste}${schnellAktiv() ? '' : undo}
             ${ansicht === 'stromlauf' ? aktion('schema-anschluss', 'Schema und Anschlussseite') : ''}
             ${aktion('vergleich', vergleich ? 'Vergleich schliessen' : 'Zweite Ansicht', '', `aria-pressed="${!!vergleich}"`)}
           </div>`,
-                '.ta-verlauf': format + fokus + aktion('inspektor', symbol('panelR', 16) + '<span>Anschlüsse</span>', '', `class="ta-anschlussknopf" aria-label="Anschlüsse" title="Anschlüsse und Messwerte (Alt+2)" aria-expanded="${inspektorOffen}"`),
+                '.ta-verlauf': (schnellAktiv() ? undo : '') + format + fokus + aktion('inspektor', symbol('panelR', 16) + '<span>Anschlüsse</span>', '', `class="ta-anschlussknopf" aria-label="Anschlüsse" title="Anschlüsse und Messwerte (Alt+2)" aria-expanded="${inspektorOffen}"`),
                 '.ta-gruppenleiste': gruppenLeiste + aderGruppeLeiste(),
                 '.ta-neue-ader': neueAderLeiste()
             };
         }
+        const simGueltig = () => ergebnis.ok && ergebnis.konvergiert !== false;
         function messErgebnis() {
             if (modus === 'durchgang' && versorgt)
                 return 'Strom ausschalten';
             if (!ersterPin || !zweiterPin)
                 return '';
+            if (!simGueltig())
+                return 'Messwert nicht bestimmbar';
             if (modus === 'messen')
                 return wert(modell.spannung(projekt, ergebnis, ersterPin, zweiterPin), 'V');
             return modell.durchgang(projekt, ergebnis, ersterPin, zweiterPin) ? 'Durchgang' : 'Unterbrochen';
@@ -4419,24 +4503,28 @@ const Temperaturalarm = (() => {
                 hinweis = 'Schalte die Versorgung ein, um Strom zu messen.';
                 return;
             }
-            const eintrag = { ader: ader.id, leiter: leiterVon(ader), strom: stroeme.get(ader.id) ?? null };
+            if (!ergebnis.ok || ergebnis.konvergiert === false) {
+                hinweis = 'Kein gültiger Simulationszustand für die Strommessung.';
+                return;
+            }
+            const eintrag = { ader: ader.id, leiter: leiterVon(ader), strom: stroeme.get(ader.id) ?? null,
+                zustand: schaltzustand(), zeit: new Date().toISOString() };
             zangenAder = ader.id;
             zangenVerlauf = [...zangenVerlauf.filter(z => z.ader !== ader.id), eintrag].slice(-5);
             hinweis = `${eintrag.leiter ?? 'Ader ' + ader.id.slice(1)}: ${wert(eintrag.strom, 'A')}`;
         }
         function messanzeigeInhalt() {
             const zange = modus === 'messen' && stromzange;
-            if (zange && !versorgt)
-                return '<p class="ta-anzeige-wert">Schalte die Versorgung ein, um Strom zu messen.</p>';
-            const gewaehlt = zangenVerlauf.find(z => z.ader === zangenAder);
+            const gewaehlt = projekt.adern.find(a => a.id === zangenAder);
             const ergebnis = messErgebnis();
             const hauptwert = zange
-                ? (gewaehlt ? `${gewaehlt.leiter ?? 'Ader ' + gewaehlt.ader.slice(1)}: ${wert(gewaehlt.strom, 'A')}` : 'Ader mit der Stromzange anklicken')
+                ? (!versorgt ? 'Schalte die Versorgung ein, um Strom zu messen.'
+                    : !simGueltig() ? 'Messwert nicht bestimmbar' : gewaehlt ? `${leiterVon(gewaehlt) ?? 'Ader ' + gewaehlt.id.slice(1)}: ${wert(stroeme.get(gewaehlt.id) ?? null, 'A')} (live)` : 'Ader mit der Stromzange anklicken')
                 : ergebnis === 'Unterbrochen' ? 'OL · Unterbrochen' : (ergebnis || 'Spitzen setzen');
-            const spitzen = `rot: ${ersterPin ? esc(modell.pinNamen(ersterPin)) : '—'} · schwarz: ${zweiterPin ? esc(modell.pinNamen(zweiterPin)) : '—'}`;
-            const tabelle = zange && zangenVerlauf.length ? `<table class="ta-zangen"><caption>Gemessene Leiter</caption>
-        <thead><tr><th scope="col">Leiter</th><th scope="col">Ader</th><th scope="col">Strom</th></tr></thead>
-        <tbody>${zangenVerlauf.map(z => `<tr><td>${esc(z.leiter ?? '—')}</td><td>${esc(z.ader.slice(1))}</td><td>${esc(wert(z.strom, 'A'))}</td></tr>`).join('')}</tbody>
+            const spitzen = zange ? 'Stromzange · einen Leiter wählen' : `rot: ${ersterPin ? esc(modell.pinNamen(ersterPin)) : '—'} · schwarz: ${zweiterPin ? esc(modell.pinNamen(zweiterPin)) : '—'}`;
+            const tabelle = zange && zangenVerlauf.length ? `<table class="ta-zangen"><caption>Vergleich · Werte zum Messzeitpunkt</caption>
+        <thead><tr><th scope="col">Leiter</th><th scope="col">Ader</th><th scope="col">Strom</th><th scope="col">Schaltzustand</th></tr></thead>
+        <tbody>${zangenVerlauf.map(z => `<tr><td>${esc(z.leiter ?? '—')}</td><td>${esc(z.ader.slice(1))}</td><td>${esc(wert(z.strom, 'A'))}</td><td>${esc(z.zustand)} · ${esc(new Date(z.zeit).toLocaleTimeString('de-CH'))}</td></tr>`).join('')}</tbody>
         </table>${aktion('zangen-leeren', 'Vergleich leeren')}` : '';
             return `<p class="ta-anzeige-wert">${esc(hauptwert)}</p><p class="ta-anzeige-spitzen">${spitzen}</p>${tabelle}`;
         }
@@ -4454,10 +4542,10 @@ const Temperaturalarm = (() => {
             }
             if (!aktiv)
                 return;
-            const messbar = !!ersterPin && !!zweiterPin && ersterPin !== zweiterPin && !(modus === 'durchgang' && versorgt);
-            const bild = `${aktion('messspitze', 'Rot', 'rot', `aria-label="Rote Messspitze setzen" aria-pressed="${messspitze === 'rot'}"`)}
-        ${aktion('messspitze', 'Schwarz', 'schwarz', `aria-label="Schwarze Messspitze setzen" aria-pressed="${messspitze === 'schwarz'}"`)}
-        ${aktion('messung-merken', 'Messwert übernehmen', '', messbar ? '' : 'disabled')}
+            const messbar = !stromzange && simGueltig() && !!ersterPin && !!zweiterPin && ersterPin !== zweiterPin && !(modus === 'durchgang' && versorgt);
+            const bild = `${stromzange ? '' : aktion('messspitze', 'Rot', 'rot', `aria-label="Rote Messspitze setzen" aria-pressed="${messspitze === 'rot'}"`)
+                + aktion('messspitze', 'Schwarz', 'schwarz', `aria-label="Schwarze Messspitze setzen" aria-pressed="${messspitze === 'schwarz'}"`)
+                + aktion('messung-merken', 'Messwert übernehmen', '', messbar ? '' : 'disabled')}
         ${aktion('messverlauf', 'Messprotokoll', '', `aria-expanded="${messprotokollOffen}"`)}`;
             if (geraet.innerHTML !== bild)
                 geraet.innerHTML = bild;
@@ -4516,7 +4604,7 @@ const Temperaturalarm = (() => {
             const kabel = ansicht === 'installation' && kabelWahl !== null ? projekt.kabel[kabelWahl] : undefined;
             const inhalt = stromzange && ader ? `<div><b>Stromzange · Ader ${esc(ader.id.slice(1))}${leiter ? ' · ' + leiter : ''}</b>
         <p>${esc(modell.pinNamen(ader.von))} → ${ader.nach ? esc(modell.pinNamen(ader.nach)) : 'Offen'}</p></div>
-        <strong class="ta-wert">${esc(wert(strom, 'A'))}</strong>` : stromzange ? '' : kabel ? `<div><b>${esc(werkstatt.kabelName(kabel, kabelWahl))}</b>
+        <strong class="ta-wert">${esc(versorgt && simGueltig() ? wert(strom, 'A') : '—')}</strong>` : stromzange ? '' : kabel ? `<div><b>${esc(werkstatt.kabelName(kabel, kabelWahl))}</b>
         <span>${esc(kabel.von)} → ${esc(kabel.nach)} · ${meter(werkstatt.kabellaenge(projekt, kabel))}</span>
         ${kabel.typ ? `<p>${esc(kabel.typ)}</p>` : ''}
         ${kabelAdern(kabel).length ? '<ul class="ta-kabelzuordnung">' + kabelAdern(kabel).map(a => '<li>' + farbpunkt(a.farbe) + esc(aderName(a)) + '</li>').join('') + '</ul>' : '<p>Keine Adern zugeordnet.</p>'}</div>`
@@ -4619,6 +4707,13 @@ const Temperaturalarm = (() => {
             const fehlersuche = !lernfehler && t && (istGrafik() || ansicht === 'verdrahtung') ? modell.diagnose(projekt, ergebnis, t) : null;
             const messPaar = (a, b) => a + '|' + b;
             const motor = t?.katalog === 'motorbrett' ? modell.motorwerte(projekt, ergebnis, t) : null;
+            const pe = motor && t && !lernfehler ? modell.schutzleiterPruefung(projekt, t.id + ':PE', versorgt) : null;
+            const peTexte = { versorgung: 'Versorgung ausschalten, um die PE-Verbindung zu prüfen.',
+                unbekannt: 'Kein geeignetes PE-Bezugsnetz im Modell.',
+                verbunden: 'PE-Verbindung zur Quelle vorhanden.',
+                unterbrochen: 'Keine durchgehende PE-Verbindung zur Quelle.',
+                fehlverbindung: 'Fehlverbindung: PE ist mit einem anderen Anschluss der Quelle oder des Motors verbunden.',
+                mehrdeutig: 'Mehrere PE-Bezugsnetze verbunden; Zuordnung nicht eindeutig.' };
             const bemerkung = t?.katalog === 'motorbrett' ? 'Drei gleich grosse ohmsche Wicklungen. Die Übung nach Kapitel 15.1 zeigt Strangspannung und Aderstrom.'
                 : t?.katalog === 'fi' ? 'Auslösung bei Überschreiten des Differenzstroms. Die Zeigersumme aller belegten FI-Pole wird ausgewertet.'
                     : t?.katalog === 'sicherung' || t?.katalog === 'leitungsschutz' ? 'Vereinfachte Sofortauslösung bei Überschreiten der eingestellten Stromschwelle.'
@@ -4653,8 +4748,17 @@ const Temperaturalarm = (() => {
         ${!a && !messen && t?.katalog === 'amperemeter' ? `<strong class="ta-wert">${wert(ergebnis.werte[t.id]?.Ibetrag, 'A')}</strong><small>Strom in Reihe</small>` : ''}
         ${motor ? `<h2>Motorenklemmenbrett · ${motor.art}</h2><ul class="ta-kabelliste">
           ${motor.wicklungen.map(w => `<li>${w.nr}1–${w.nr}2 · ${wert(w.volt, 'V')} · ${wert(w.ampere, 'A')}</li>`).join('')}</ul>
-          ${!lernfehler && motor.fehlt ? `<p>${motor.fehlt.phase} fehlt am Klemmenbrett.</p>` : ''}
-          ${aktion('messpaar', 'Wicklung U messen', messPaar(t.id + ':U1', t.id + ':U2'))}` : ''}
+          ${!lernfehler ? `<p><b>Drehfeld:</b> ${motor.phasefolge === 'rechts' ? 'Rechtslauf' : motor.phasefolge === 'links' ? 'Linkslauf' : 'Nicht bestimmt'}</p>
+            <p>${motor.einspeisung.map(v => esc(v.phase + ' → ' + (v.nr ?? '—'))).join(' · ')}</p>
+            <small>Modell aus Phasenfolge und Verdrahtung; keine berechnete mechanische Drehzahl.</small>` : ''}
+          ${!lernfehler && motor.fehlt ? `<p>${motor.fehlt.phase} fehlt am Klemmenbrett oder ist nicht eindeutig zugeordnet.</p>` : ''}
+          ${aktion('messpaar', 'Wicklung U messen', messPaar(t.id + ':U1', t.id + ':U2'))}
+          ${aktion('messpaar', 'Wicklung V messen', messPaar(t.id + ':V1', t.id + ':V2'))}
+          ${aktion('messpaar', 'Wicklung W messen', messPaar(t.id + ':W1', t.id + ':W2'))}
+          ${pe ? `<section aria-label="Virtuelle Schutzleiterprüfung"><h3>PE-Verbindungsprüfung</h3>
+            <p role="status" data-pe-status="${pe.status}">${esc(peTexte[pe.status])}</p>
+            ${pe.quellen.length === 1 && pe.status === 'verbunden' ? aktion('pe-messpaar', 'PE-Durchgang prüfen', messPaar(pe.quellen[0], t.id + ':PE')) : ''}
+            <small>Nur Topologie des Lernmodells. Kein Messwert in Ohm und kein Nachweis für eine reale Installation.</small></section>` : ''}` : ''}
         ${spule && kontaktspiegel?.length ? `<h2>Spule und Kontakte · ${esc(spule.bmk)}</h2>
           <div class="ta-bauteile">${aktion('kontakt-sprung', 'Spule zeigen', spule.id)}
           ${kontaktspiegel.map(k => aktion('kontakt-sprung', esc(modell.pinNamen(k.von) + ' ↔ ' + modell.pinNamen(k.nach) + (k.zu ? ' · geschlossen' : ' · offen')), modell.pinTeile.get(k.von).id)).join('')}</div>` : ''}
@@ -4698,7 +4802,7 @@ const Temperaturalarm = (() => {
                 return gruppe.size ? 'Zieh ein markiertes Bauteil, um die Auswahl zu verschieben.'
                     : 'Zieh einen Rahmen auf oder tippe die gewünschten Bauteile an.';
             if (palettenTeil)
-                return 'Tippe auf die Zeichenfläche, um das Bauteil einzusetzen.';
+                return schnellAktiv() ? 'Bauteil platzieren · Umschalt: mehrfach einsetzen · Esc: abbrechen.' : 'Tippe auf die Zeichenfläche, um das Bauteil einzusetzen.';
             if (zeichenwerkzeug === 'kalibrierung')
                 return linienStart
                     ? 'Wähle das Ende der bekannten Strecke.' : 'Wähle den Anfang einer Strecke mit bekannter Länge.';
@@ -4857,7 +4961,15 @@ const Temperaturalarm = (() => {
                 if (feld.innerHTML !== html)
                     feld.innerHTML = html;
             }
-            ui('.ta-neue-ader').hidden = !neueAderOffen();
+            const schnell = schnellAktiv();
+            wurzel.dataset.schnellzeichnen = String(schnell);
+            wurzel.dataset.planfokus = String(planfokus);
+            const aderleiste = ui('.ta-neue-ader');
+            const platz = schnell ? ui('.ta-legende') : ui('.ta-werkzeugoptionen');
+            if (aderleiste.nextElementSibling !== platz)
+                platz.before(aderleiste);
+            aderleiste.hidden = !neueAderOffen();
+            schnellwahlMalen();
             ui('.ta-arbeit').classList.toggle('ta-mit-inspektor', inspektorOffen);
             paletteMalen();
             flaecheMalen();
@@ -4968,8 +5080,11 @@ const Temperaturalarm = (() => {
                 if (punkt) {
                     if (lernBauteil)
                         lernTeilEinsetzen(lernBauteil, punkt);
-                    else if (palettenTeil)
-                        platzierePalettenTeil(palettenTeil, punkt);
+                    else if (palettenTeil) {
+                        const art = palettenTeil;
+                        if (platzierePalettenTeil(art, punkt) && schnellAktiv() && event.shiftKey)
+                            palettenTeil = art;
+                    }
                     else if (zeichenwerkzeug)
                         zeichneMarke(punkt);
                     else
@@ -5040,11 +5155,25 @@ const Temperaturalarm = (() => {
                     else
                         ui('.ta-werkzeugmenue summary').focus({ preventScroll: true });
                     return;
+                case 'schnellzeichnen':
+                    schnellzeichnen = !schnellzeichnen;
+                    Store.setMeta('elektro:schnellzeichnen:v1', schnellzeichnen);
+                    if (schnellzeichnen) {
+                        planfokus = true;
+                        wurzel.dataset.planfokus = 'true';
+                        paletteOffen = inspektorOffen = false;
+                        vergleich = null;
+                        palettenTeil = null;
+                        zoom.delete(ansicht);
+                        eingepasst.delete(ansicht);
+                        sichtWiederherstellen = [0, 0];
+                    }
+                    else
+                        palettenTeil = null;
+                    break;
+                case 'schnell-teil':
                 case 'palette-teil':
-                    palettenTeil = palettenTeil === id ? null : id;
-                    zeichenwerkzeug = linienStart = null;
-                    platzieren = knotenEin = knickEinfuegen = false;
-                    ersterPin = zweiterPin = offen = zielPin = null;
+                    platzierungWaehlen(id);
                     break;
                 case 'teil-neu':
                     katalogDialog();
@@ -5266,6 +5395,9 @@ const Temperaturalarm = (() => {
                     perspektive('stromlauf');
                     lernBauteil = lernBauteil === id ? null : id;
                     break;
+                case 'lern-beschriftung':
+                    lernBeschriftungDialog(id);
+                    return;
                 case 'lern-hinweis':
                     if (!modell.istPin(id))
                         return;
@@ -5799,11 +5931,15 @@ const Temperaturalarm = (() => {
                     hinweis = 'Amperemeter in Reihe eingesetzt.';
                     break;
                 }
+                case 'pe-messpaar':
                 case 'messpaar': {
                     const [a, b] = id.split('|');
                     if (!modell.istPin(a) || !modell.istPin(b))
                         return;
-                    modus = 'messen';
+                    const pe = ziel?.dataset.aktion === 'pe-messpaar';
+                    if (pe && (versorgt || werkstatt.fehlerAktiv(projekt) || modell.schutzleiterPruefung(projekt, b, versorgt).status !== 'verbunden'))
+                        return;
+                    modus = pe ? 'durchgang' : 'messen';
                     stromzange = false;
                     ersterPin = a;
                     zweiterPin = b;
@@ -5827,6 +5963,8 @@ const Temperaturalarm = (() => {
                     messprotokollOffen = !messprotokollOffen;
                     break;
                 case 'messung-merken': {
+                    if (stromzange || !simGueltig())
+                        return;
                     if (!ersterPin || !zweiterPin || ersterPin === zweiterPin || modus === 'verdrahten' || (modus === 'durchgang' && versorgt))
                         return;
                     if (werkstatt.fehlerAktiv(projekt)) {
@@ -6197,6 +6335,30 @@ const Temperaturalarm = (() => {
             ui(`.ta-neue-ader select[name="${name}"]`).focus({ preventScroll: true });
         });
         ui('.ta-katalog-suche').addEventListener('input', paletteMalen);
+        ui('.ta-schnellsuche').addEventListener('input', schnellwahlMalen);
+        ui('.ta-schnellsuche').addEventListener('keydown', e => {
+            if (e.key === 'Enter' && !e.repeat) {
+                e.preventDefault();
+                e.stopPropagation();
+                const id = ui('.ta-schnelltreffer').querySelector('[data-aktion="schnell-teil"]')?.dataset.id;
+                if (id) {
+                    if (palettenTeil === id)
+                        palettenTeil = null;
+                    platzierungWaehlen(id);
+                    if (palettenTeil)
+                        platzierePalettenTeil(id, freierPlatz());
+                    aktualisieren();
+                }
+            }
+            else if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                ui('.ta-schnellsuche').value = '';
+                palettenTeil = null;
+                aktualisieren(false);
+                ui('.ta-haupt').focus({ preventScroll: true });
+            }
+        });
         const vorschauWaehlen = (ziel) => {
             const id = (ziel instanceof Element ? ziel.closest('button[data-aktion="palette-teil"]') : null)?.dataset.id;
             if (id && id !== palettenVorschau) {
@@ -6294,10 +6456,45 @@ const Temperaturalarm = (() => {
                         aktualisieren(false);
                     return;
                 }
+                if (taste === 'd' && !e.shiftKey && schnellAktiv() && !gruppenmodus && auswahl && !markiert
+                    && modus === 'verdrahten' && !planBedienen && !stromzange && !ersterPin && !palettenTeil) {
+                    const neu = werkstatt.gruppeKopieren(projekt, new Set([auswahl]));
+                    if (neu) {
+                        e.preventDefault();
+                        setzen(neu.projekt, 'Bauteil duplizieren');
+                        const id = [...neu.auswahl][0];
+                        const teil = modell.teile.find(t => t.bmk === id);
+                        if (teil)
+                            gruppeZeigen(teil.id);
+                        hinweis = 'Bauteil dupliziert.';
+                        aktualisieren();
+                        return;
+                    }
+                }
                 if (taste === 'd' && !e.shiftKey && gruppenmodus && gruppe.size) {
                     e.preventDefault();
                     gruppenAktion('kopieren');
                     aktualisieren(false);
+                    return;
+                }
+            }
+            if (schnellAktiv() && !inFeld && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
+                const taste = e.key.toLowerCase();
+                if (taste === 'b') {
+                    e.preventDefault();
+                    ui('.ta-schnellsuche').focus({ preventScroll: true });
+                    return;
+                }
+                if (['w', 't', 'm', 'p', 'f'].includes(taste)) {
+                    const ziel = taste === 'w' ? '[data-aktion="modus"][data-id="verdrahten"]'
+                        : taste === 't' ? '[data-aktion="modus"][data-id="bedienen"]'
+                            : taste === 'm' ? '[data-aktion="modus"][data-id="messen"]'
+                                : taste === 'p' ? '[data-aktion="versorgung"]' : '[data-aktion="planfokus"]';
+                    const knopf = wurzel.querySelector(ziel);
+                    if (knopf) {
+                        e.preventDefault();
+                        knopf.click();
+                    }
                     return;
                 }
             }
@@ -6323,7 +6520,7 @@ const Temperaturalarm = (() => {
                 }
                 return;
             }
-            if (modus === 'messen' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat
+            if (modus === 'messen' && !stromzange && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat
                 && ['r', 'R', 's', 'S'].includes(e.key)
                 && !(e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable], dialog'))) {
                 e.preventDefault();
@@ -6378,6 +6575,12 @@ const Temperaturalarm = (() => {
                 e.stopPropagation();
                 offenesMenue.open = false;
                 offenesMenue.querySelector('summary')?.focus({ preventScroll: true });
+                return;
+            }
+            if (e.key === 'Escape' && schnellAktiv() && palettenTeil && !inFeld) {
+                e.preventDefault();
+                palettenTeil = null;
+                aktualisieren(false);
                 return;
             }
             if (e.key === 'Escape' && (paletteOffen || palettenTeil || lernBauteil || gruppenmodus || inspektorOffen)) {

@@ -1314,3 +1314,102 @@ test('Drehstrom-Motorschutz trennt bei Überstrom alle drei Phasen und bleibt bi
   assert.equal(modell.takt(normal, 20, {}, {}, {}, 0, true, aus.schutz).schutz.Q1?.art, 'Überstrom');
   assert.equal(modell.takt(normal, 20, {}, {}, {}).schutz.Q1, undefined);
 });
+
+
+test('Drehfeld: alle sechs Phasenfolgen im Stern und Dreieck, ohne Versorgung unbekannt', () => {
+  const faelle = [
+    [['U1', 'V1', 'W1'], 'rechts'], [['V1', 'W1', 'U1'], 'rechts'], [['W1', 'U1', 'V1'], 'rechts'],
+    [['U1', 'W1', 'V1'], 'links'], [['V1', 'U1', 'W1'], 'links'], [['W1', 'V1', 'U1'], 'links']
+  ] as const;
+  for (const art of ['stern', 'dreieck'] as const) {
+    for (const [klemmen, richtung] of faelle) {
+      const p = m.beispiel('phase-' + art, art);
+      for (let i = 0; i < 3; i++) {
+        const ader = p.adern.find((a: { von: string }) => a.von === 'G1:L' + (i + 1));
+        ader.nach = ader.ziel = 'M1:' + klemmen[i];
+      }
+      assert.equal(m.istProjekt(p), true);
+      const modell = m.fuerProjekt(p);
+      const motor = modell.teile.find((t: { id: string }) => t.id === 'M1');
+      const an = modell.takt(p, 20, {}, {}, {}).ergebnis;
+      assert.equal(an.ok, true, an.fehler);
+      assert.equal(modell.motorwerte(p, an, motor).phasefolge, richtung);
+      assert.equal(modell.motorBestromt(p, an, motor), true);
+      const aus = modell.takt(p, 20, {}, {}, {}, 0, false).ergebnis;
+      assert.equal(modell.motorwerte(p, aus, motor).phasefolge, null);
+      assert.equal(modell.motorBestromt(p, aus, motor), false);
+      const unterbrochen = structuredClone(p);
+      unterbrochen.adern.find((a: { von: string }) => a.von === 'G1:L2').nach = null;
+      const mo = m.fuerProjekt(unterbrochen);
+      const offen = mo.takt(unterbrochen, 20, {}, {}, {}).ergebnis;
+      assert.equal(mo.motorwerte(unterbrochen, offen, mo.teile.find((t: { id: string }) => t.id === 'M1')).phasefolge, null);
+    }
+  }
+});
+
+
+test('Lernbeschriftungen: leere und falsche Antworten bestehen nicht, korrekte bleiben im Export', () => {
+  const vorlage = rufMuster();
+  vorlage.entwurf.auftrag.ohneBeschriftung = ['S1', 'P1'];
+  const original = structuredClone(vorlage.entwurf.namen);
+  let kopie = m.lernkopie('antworten', vorlage);
+  kopie = { ...kopie, adern: structuredClone(vorlage.entwurf.auftrag.muster) };
+  assert.equal(m.pruefen(kopie).bestanden, false);
+  assert.equal(m.pruefen(kopie).beschriftungen.length, 2);
+  assert.equal(m.fuerProjekt(kopie).geraete.S1, '');
+  assert.ok(m.fuerProjekt(kopie).bedienung.every((b: { id: string; name: string }) =>
+    b.id !== 'S1' || b.name === 'S1 · '));
+  assert.equal(m.lernBeschriftungSetzen(vorlage, 'S1', 'Antwort'), null);
+  assert.equal(m.lernBeschriftungSetzen(kopie, 'G1', 'Antwort'), null);
+  assert.equal(m.lernBeschriftungSetzen(kopie, 'S1', 'x'.repeat(46)), null);
+  kopie = m.lernBeschriftungSetzen(kopie, 'S1', 'Falscher Name');
+  assert.equal(m.pruefen(kopie).beschriftungen[0].bestanden, false);
+  assert.equal(m.fuerProjekt(kopie).geraete.S1, 'Falscher Name');
+  kopie = m.lernBeschriftungSetzen(kopie, 'S1', '  ' + original.S1.toUpperCase() + '  ');
+  kopie = m.lernBeschriftungSetzen(kopie, 'P1', original.P1);
+  assert.ok(m.istProjekt(kopie));
+  assert.equal(m.pruefen(kopie).bestanden, true, m.pruefen(kopie).meldung);
+  const importiert = m.importieren(m.exportieren(kopie), 'antwort-import');
+  assert.ok(importiert && m.istProjekt(importiert));
+  assert.equal(m.pruefen(importiert).bestanden, true);
+  assert.equal(m.fuerProjekt(importiert).geraete.P1, original.P1);
+  const zurueck = m.lernBeschriftungSetzen(importiert, 'P1', '');
+  assert.equal(m.fuerProjekt(zurueck).geraete.P1, '');
+  assert.equal(m.pruefen(zurueck).bestanden, false);
+  // Normalize the VM object to the test realm; still compare all names strictly.
+  assert.deepEqual(structuredClone(vorlage.entwurf.namen), original);
+  for (const wert of [{ G1: 'unzulässig' }, { S1: '  ' }, { S1: 12 }, { S1: 'x'.repeat(46) }, []]) {
+    assert.equal(m.istProjekt({ ...kopie, entwurf: { ...kopie.entwurf, lernBeschriftungen: wert } }), false);
+  }
+});
+
+
+test('PE-Lernprüfung: abgeschaltetes Modell, Unterbrechung, Fehlverbindung und Reihenklemme', () => {
+  const p = m.beispiel('pe-stern', 'stern');
+  const pe = (projekt: any, versorgt = false, ziel = 'M1:PE') =>
+    m.fuerProjekt(projekt).schutzleiterPruefung(projekt, ziel, versorgt);
+  assert.equal(pe(p, true).status, 'versorgung');
+  assert.equal(pe(p).status, 'verbunden');
+  assert.deepEqual([...pe(p).quellen], ['G1:PE']);
+  assert.equal(pe(p, false, 'M1:U1').status, 'unbekannt');
+  const getrennt = structuredClone(p);
+  const ader = getrennt.adern.find((a: { nach: string }) => a.nach === 'M1:PE');
+  ader.nach = null;
+  assert.equal(pe(getrennt).status, 'unterbrochen');
+  const falsch = structuredClone(p);
+  const peAder = falsch.adern.find((a: { nach: string }) => a.nach === 'M1:PE');
+  peAder.von = 'G1:N';
+  assert.equal(pe(falsch).status, 'fehlverbindung');
+  const gebrueckt = structuredClone(p);
+  gebrueckt.adern.push({ id: m.naechsteAder(gebrueckt), von: 'M1:PE', nach: 'M1:U1', ziel: 'M1:U1' });
+  assert.equal(pe(gebrueckt).status, 'fehlverbindung');
+  const klemme = m.einfuegen(p, 'reihenklemme', null, [500, 220]);
+  const x = klemme.entwurf.teile.find((t: { katalog: string }) => t.katalog === 'reihenklemme').id;
+  const kAder = klemme.adern.find((a: { nach: string }) => a.nach === 'M1:PE');
+  kAder.nach = kAder.ziel = x + ':1';
+  klemme.adern.push({ id: m.naechsteAder(klemme), von: x + ':2', nach: 'M1:PE', ziel: 'M1:PE' });
+  assert.ok(m.istProjekt(klemme));
+  assert.equal(pe(klemme).status, 'verbunden');
+  const ohneQuelle = m.entfernen(p, 'G1', false);
+  assert.equal(pe(ohneQuelle).status, 'unbekannt');
+});

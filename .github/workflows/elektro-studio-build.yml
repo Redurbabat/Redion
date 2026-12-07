@@ -1,0 +1,74 @@
+name: Elektro Studio - generierter Entwicklungsstand
+
+on:
+  push:
+    branches: [feat/electro-studio-phase-measurement]
+    paths:
+      - 'src/**'
+      - 'quell/schale/stil/**'
+      - 'pruefungen/elektro-*.mts'
+      - '.github/workflows/elektro-studio-build.yml'
+      - 'package-lock.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: elektro-studio-generated-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.repository == 'Redurbabat/Redion' && github.ref == 'refs/heads/feat/electro-studio-phase-measurement'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run bauen:ts
+      - run: npm run bauen
+      - run: node dienststand.mts --pruefen
+      - name: Generierte Dateien nur auf dem Entwicklungszweig nachziehen
+        shell: bash
+        run: |
+          set -euo pipefail
+          branch=feat/electro-studio-phase-measurement
+          test "$GITHUB_REF" = "refs/heads/$branch"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git fetch --no-tags origin "refs/heads/$branch"
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          # Erlaubt sind nur Build-Ausgaben, keine handgeschriebenen Quellen.
+          git add -u -- quell/ sw.js src/dienst/sw.ts src/kern/einstellung/stand.ts redion-einzeldatei.html
+          git diff --cached --name-only
+          if git diff --cached --quiet; then
+            echo "Generierte Dateien bereits aktuell."
+          else
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Elektro Studio: generierte App-Dateien aktualisieren'
+            # Normaler Fast-Forward-Push; kein Force-Push, keine Änderung an main.
+            git push origin "HEAD:refs/heads/$branch"
+          fi
+      - name: Chromium für Elektro-Studio-Prüfung installieren
+        run: npx playwright install --with-deps chromium
+      - name: Gemeinsamen Editor und sichtbare Messung prüfen
+        run: |
+          mkdir -p bilder/elektro/studio
+          REDION_SCREENSHOTS=bilder/elektro/studio node pruefungen/elektro-schaltplanuebernahme.browser.test.mts
+      - name: Screenshots aus synthetischen Testprojekten
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Elektro-Studio-Bilder
+          path: bilder/elektro/studio/*.png
+          if-no-files-found: warn
+          retention-days: 14

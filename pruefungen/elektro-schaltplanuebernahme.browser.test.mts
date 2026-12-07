@@ -10,6 +10,7 @@ declare const Store: {
   flush(): Promise<void>;
 };
 declare const App: { zeichneBaum(): void; oeffne(id: string): void };
+declare const Stromfluss: { spannungZwischen(n: ReadonlyMap<string, number>, e: unknown, rot: string, schwarz: string): number };
 
 const html = await readFile(new URL('../redion-einzeldatei.html', import.meta.url), 'utf8');
 const url = 'https://elektro-schaltplanuebernahme.test/';
@@ -41,6 +42,118 @@ try {
     const editor = page.locator('.sp-wrap');
     await editor.getByRole('group', { name: 'Leerer Schaltplan' }).getByRole('button', { name: 'Beispielschaltung' }).click();
     await page.getByRole('button', { name: 'Wechselschaltung — Treppenhaus' }).click();
+
+    // Messen direkt im CAD: dieselbe Zeichenfläche, kein Werkstattwechsel.
+    const vorherPlan = await editor.locator('svg.sp-flaeche').count();
+    assert.equal(vorherPlan, 1);
+    const studioBild = async (name: string) => {
+      if (!process.env.REDION_SCREENSHOTS) return;
+      await editor.screenshot({ path: join(process.env.REDION_SCREENSHOTS, 'Studio-' + name + (mobil ? '-Handy.png' : '-Desktop.png')), animations: 'disabled' });
+    };
+    await studioBild('Schaltplan');
+    const ansichten = editor.getByRole('navigation', { name: 'Elektro Studio Ansichten' });
+    await ansichten.getByRole('button', { name: 'Geräteliste', exact: true }).click();
+    const pruefbereich = editor.locator('.sp-pruef-fach');
+    await pruefbereich.getByText('Geräteliste · Stückliste', { exact: true }).waitFor();
+    assert.ok(await pruefbereich.locator('.sp-pruef-bestand').count() > 0);
+    await studioBild('Geraeteliste');
+    await ansichten.getByRole('button', { name: 'Verdrahtung', exact: true }).click();
+    await pruefbereich.getByText('Verdrahtung · Netzliste', { exact: true }).waitFor();
+    const netz = pruefbereich.locator('[data-p-netz]').filter({ hasText: /[1-9][0-9]* Leitungszüge/ }).first();
+    await netz.click();
+    assert.ok(await editor.locator('.sp-leitung.sp-netz-fokus').count() > 0);
+    assert.equal(await editor.locator('svg.sp-flaeche').count(), 1);
+    await studioBild('Verdrahtung');
+    await ansichten.getByRole('button', { name: 'Schaltplan', exact: true }).click();
+    assert.equal(await editor.locator('.sp-leitung.sp-netz-fokus').count(), 0);
+    await pruefbereich.waitFor({ state: 'hidden' });
+    await ansichten.getByRole('button', { name: 'Geräte', exact: true }).click();
+    const geraete = editor.getByRole('region', { name: 'Gerätebedienung' });
+    await geraete.waitFor();
+    assert.equal(await geraete.locator('.sp-geraetekarte').count(), 4);
+    assert.ok(await geraete.locator('.sp-geraet-klemme').count() >= 8);
+    const schalter = geraete.getByRole('button', { name: 'Q1 schalten', exact: true });
+    assert.ok(await schalter.isDisabled());
+    await editor.locator('.sp-start').click();
+    const schalterKarte = schalter.locator('xpath=ancestor::article');
+    const stellungVorher = await schalterKarte.locator('[data-geraet-zustand]').textContent();
+    const lampenVorher = await geraete.locator('.sp-geraet-aktiv').count();
+    await schalter.click();
+    assert.notEqual(await schalterKarte.locator('[data-geraet-zustand]').textContent(), stellungVorher);
+    // Die SVG-Simulation muss denselben neuen Schaltzustand zeigen.
+    const svgSchalter = await schalterKarte.getAttribute('data-studio-geraet');
+    assert.ok(svgSchalter);
+    const svgTitel = await editor.locator('svg.sp-flaeche g[data-id="' + svgSchalter + '"] > title').allTextContents();
+    assert.ok(svgTitel.some(t => t.includes('Q1') && t.includes('tippen zum Schalten')));
+    await studioBild('Geraetebedienung');
+    await schalter.click();
+    assert.equal(await schalterKarte.locator('[data-geraet-zustand]').textContent(), stellungVorher);
+    assert.equal(await geraete.locator('.sp-geraet-aktiv').count(), lampenVorher);
+    await ansichten.getByRole('button', { name: 'Schaltplan', exact: true }).click();
+    await geraete.waitFor({ state: 'hidden' });
+    assert.equal(await editor.locator('svg.sp-flaeche').count(), 1);
+    await editor.getByRole('button', { name: 'Virtuelle Spannungsmessung umschalten', exact: true }).click();
+    const spannung = editor.getByRole('region', { name: 'Virtuelle Spannungsmessung', exact: true });
+    await spannung.waitFor();
+    await spannung.getByLabel('Rote Messspitze').selectOption({ label: 'G1:L' });
+    await spannung.getByLabel('Schwarze Messspitze').selectOption({ label: 'G1:N' });
+    await spannung.locator('output').getByText('230 V ~ (Effektivwert)', { exact: true }).waitFor();
+    assert.equal(await editor.locator('svg.sp-flaeche .sp-messpunkt-rot').count(), 1);
+    assert.equal(await editor.locator('svg.sp-flaeche .sp-messpunkt-schwarz').count(), 1);
+    // Sichtbarer Ausschnitt statt eines Element-Screenshots mit leeren Bereichen.
+    const panelOben = await spannung.boundingBox();
+    const planOben = await editor.locator('svg.sp-flaeche').boundingBox();
+    assert.ok(panelOben && planOben && panelOben.y < planOben.y, 'Das Messgerät muss vor der Zeichenfläche liegen.');
+    const reset = spannung.getByRole('button', { name: 'Messspitzen zurücksetzen' });
+    await reset.scrollIntoViewIfNeeded();
+    await reset.click({ trial: true });
+    if (process.env.REDION_SCREENSHOTS) {
+      await page.screenshot({ path: join(process.env.REDION_SCREENSHOTS, 'Studio-Spannungsmessung' + (mobil ? '-Handy.png' : '-Desktop.png')), animations: 'disabled' });
+    }
+    const festhalten = spannung.getByRole('button', { name: 'Messwert festhalten', exact: true });
+    await festhalten.click();
+    assert.equal(await spannung.locator('[data-mess-anzahl]').textContent(), '(1)');
+    await reset.click();
+    await spannung.locator('output').getByText('Zwei Klemmen wählen', { exact: true }).waitFor();
+    assert.equal(await festhalten.isDisabled(), true);
+    await spannung.locator('.sp-messprotokoll summary').click();
+    const protokoll = spannung.locator('.sp-messprotokoll');
+    await protokoll.getByText('G1:L – G1:N', { exact: false }).waitFor();
+    await protokoll.getByText('230 V AC', { exact: true }).waitFor();
+    const [messCsv] = await Promise.all([page.waitForEvent('download'), protokoll.getByRole('button', { name: 'CSV exportieren' }).click()]);
+    assert.equal(messCsv.suggestedFilename(), 'Redion-Messprotokoll.csv');
+    const csvPfad = await messCsv.path();
+    assert.ok(csvPfad);
+    const protokollText = await readFile(csvPfad, 'utf8');
+    assert.match(protokollText, /"G1:L";"G1:N";230(?:\.0+)?;AC;/);
+    if (process.env.REDION_SCREENSHOTS) await page.screenshot({
+      path: join(process.env.REDION_SCREENSHOTS, 'Studio-Messprotokoll' + (mobil ? '-Handy.png' : '-Desktop.png')),
+      animations: 'disabled'
+    });
+    await protokoll.getByRole('button', { name: 'Messwert 1 entfernen' }).click();
+    assert.equal(await spannung.locator('[data-mess-anzahl]').textContent(), '(0)');
+    assert.equal(await protokoll.getByRole('button', { name: 'CSV exportieren' }).isDisabled(), true);
+    await protokoll.locator('summary').click();
+    assert.equal(await page.locator('.ta-labor').count(), 0);
+    await editor.locator('.sp-start').click();
+    await spannung.waitFor({ state: 'hidden' });
+    assert.equal(await editor.locator('svg.sp-flaeche').count(), vorherPlan);
+    // Zeigerdifferenz statt Differenz der Beträge; Gleichstrom mit Vorzeichen.
+    const messwerte = await page.evaluate(() => {
+      const n = new Map([['L1', 0], ['L2', 1], ['N', 2]]);
+      const ac = { ok: true, konvergiert: true, wechsel: true, spannung: [230, 230, 0], spannungWinkel: [0, -120, 0] };
+      const dc = { ...ac, wechsel: false, spannung: [24, 12, 0] };
+      return [
+        Stromfluss.spannungZwischen(n, ac, 'L1', 'L2'),
+        Stromfluss.spannungZwischen(n, ac, 'L1', 'N'),
+        Stromfluss.spannungZwischen(n, dc, 'L2', 'L1'),
+        Stromfluss.spannungZwischen(n, { ...ac, konvergiert: false }, 'L1', 'L2'),
+        Stromfluss.spannungZwischen(n, ac, 'unbekannt', 'N'),
+        Stromfluss.spannungZwischen(n, ac, 'L1', 'L1'),
+      ];
+    });
+    assert.ok(Math.abs(messwerte[0]! - 230 * Math.sqrt(3)) < 1e-9);
+    assert.deepEqual(messwerte.slice(1), [230, -12, null, null, null]);
     if (mobil) {
       await editor.getByRole('button', { name: 'Bereiche' }).click();
       await page.locator('[data-bereich="elektro-werkstatt"]').click();

@@ -1046,3 +1046,43 @@ html[data-windows-titelleiste] body:is(.fokus, [data-dokument="an"]) #studio-bar
   .document-desktop-objects button:focus-visible{outline:2px solid var(--accent-text);outline-offset:-2px}
   .document-desktop-objects p{margin:0;font-size:var(--t-caption);color:var(--text-dim)}
 }
+
+
+/* Gemeinsamer CAD-Editor: Messgerät unter der Fläche, ohne Sprung der Klemmen. */
+.sp-spannungslabor[hidden] { display: none; }
+.sp-spannungslabor {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px;
+  min-width: 0; padding: 10px 12px; border-top: 1px solid var(--line, #ccd4df);
+  background: var(--bg-card, var(--bg)); color: var(--text);
+  font-size: .86rem;
+}
+.sp-spannungslabor output {
+  min-width: 8ch; font-size: 1.18rem; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.sp-spannungslabor label { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sp-spannungslabor select {
+  max-width: min(22ch, 46vw); min-height: 40px;
+  color: var(--text); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 6px; padding: 5px 7px; font: inherit;
+}
+.sp-spannungslabor button {
+  min-height: 40px; font: inherit; color: var(--text);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
+  padding: 5px 9px; cursor: pointer;
+}
+.sp-spannungslabor small { flex-basis: 100%; color: var(--text-dim, #536175); }
+.sp-mess-rot { border-inline-start: 3px solid #dc4141; padding-inline-start: 6px; }
+.sp-mess-schwarz { border-inline-start: 3px solid #7c8795; padding-inline-start: 6px; }
+.sp-spannung-aktiv .sp-punkt { opacity: 1; cursor: crosshair; }
+.sp-spannung-aktiv .sp-punkt.sp-messpunkt-rot {
+  fill: #dc4141; stroke: #fff; stroke-width: 2; r: 7px;
+}
+.sp-spannung-aktiv .sp-punkt.sp-messpunkt-schwarz {
+  fill: #17212c; stroke: #e2e8f0; stroke-width: 2; r: 7px;
+}
+.sp-spannung-aktiv .sp-schaltbar { cursor: crosshair; }
+.sp-spannung-knopf[aria-pressed="true"] { outline: 2px solid var(--accent-text, #2763aa); }
+@media (pointer: coarse) {
+  .sp-spannungslabor select, .sp-spannungslabor button { min-height: 44px; }
+}

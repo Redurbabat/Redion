@@ -155,6 +155,57 @@ try {
       await page.evaluate(() => document.getElementById('scroll')?.scrollTo(0, 0));
       await page.screenshot({ path: join(screenshots, 'Redion-Bauteilpalette-Desktop.png'), animations: 'disabled' });
     }
+    // Eigener Schnellzeichen-Ablauf: keine Seitenleisten nötig, feste Klemmenposition.
+    await klick('Leeres Projekt');
+    await klick('Schnell zeichnen');
+    await labor.locator('.ta-schnellwahl').waitFor();
+    const schnell = labor.getByRole('searchbox', { name: 'Schnell Bauteile suchen' });
+    await schnell.fill('Wechselspannungsquelle');
+    await klick('Schnell platzieren: Wechselspannungsquelle');
+    const q = await punkt(110, 110);
+    if (mobil) await page.touchscreen.tap(q.x, q.y);
+    else await page.mouse.click(q.x, q.y);
+    await plan.locator('.ta-symbol[data-id="G1"]').waitFor();
+    await schnell.fill('Lampe');
+    await klick('Schnell platzieren: Lampe');
+    const p2 = await punkt(340, 310);
+    if (mobil) await page.touchscreen.tap(p2.x, p2.y);
+    else await page.mouse.click(p2.x, p2.y);
+    await plan.locator('.ta-symbol[data-id="P1"]').waitFor();
+    const zielPin = pin('P1:X1');
+    const mitte = (element: typeof plan) => element.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
+    // Tastaturaktivierung verhindert automatisches Scrollen des Testwerkzeugs.
+    await pin('G1:L').focus();
+    const vorher = await mitte(zielPin);
+    await pin('G1:L').press('Enter');
+    const nachher = await mitte(zielPin);
+    assert.ok(Math.hypot(vorher.x - nachher.x, vorher.y - nachher.y) <= 1,
+      'Die Zielklemme springt beim Beginn der Ader: ' + JSON.stringify({ vorher, nachher }));
+    await zielPin.press('Enter');
+    await pin('G1:N').press('Enter');
+    await pin('P1:X2').press('Enter');
+    assert.equal(await plan.locator('.ta-ader.aktiv').count(), 2);
+    await klick('Rückgängig');
+    assert.equal(await plan.locator('.ta-ader').count(), 1);
+    await klick('Wiederholen');
+    assert.equal(await plan.locator('.ta-ader.aktiv').count(), 2);
+    if (!mobil) {
+      await labor.locator('.ta-haupt').focus();
+      await page.keyboard.press('b');
+      assert.equal(await schnell.evaluate(el => document.activeElement === el), true);
+      await schnell.fill('Widerstand');
+      await schnell.press('Enter');
+      await plan.locator('.ta-symbol[data-id="R1"]').waitFor();
+      await schnell.press('Escape');
+      await page.keyboard.press('p');
+      await labor.getByRole('button', { name: 'Versorgung einschalten', exact: true }).waitFor();
+      await page.keyboard.press('p');
+      await plan.locator('.ta-ader.aktiv').first().waitFor();
+    }
+    if (screenshots) await page.screenshot({ path: join(screenshots, 'Redion-Schnellzeichnen-' + (mobil ? 'Handy' : 'Desktop') + '.png'), animations: 'disabled' });
     assert.deepEqual(fehler, []);
     console.log((mobil ? 'Handy' : 'Desktop') + ': Palette, Klemmenvorschau, Verdrahtung und Kennzeichen in mehreren Ansichten geprüft.');
     await context.close();
