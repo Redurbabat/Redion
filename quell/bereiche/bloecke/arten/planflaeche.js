@@ -329,6 +329,7 @@ const Planflaeche = (() => {
         let spannungsmodus = false;
         let rot = '', schwarz = '';
         let messNetze = new Map();
+        const messnotizen = [];
         const spannungsPanel = document.createElement('section');
         spannungsPanel.className = 'sp-spannungslabor';
         spannungsPanel.setAttribute('aria-label', 'Virtuelle Spannungsmessung');
@@ -337,10 +338,25 @@ const Planflaeche = (() => {
             '<label class="sp-mess-rot">Rot <select data-messklemme="rot" aria-label="Rote Messspitze"></select></label>' +
             '<label class="sp-mess-schwarz">Schwarz <select data-messklemme="schwarz" aria-label="Schwarze Messspitze"></select></label>' +
             '<button type="button" data-mess-reset aria-label="Messspitzen zurücksetzen">↺ Reset</button>' +
-            '<small>Zwei Klemmen im Plan antippen oder auswählen. Nur Modellwerte; freie Bezugspotentiale sind Modellannahmen.</small>';
+            '<button type="button" data-mess-speichern disabled>Messwert festhalten</button>' +
+            '<small class="sp-mess-hinweis">Zwei Klemmen im Plan antippen oder auswählen. Nur Modellwerte; freie Bezugspotentiale sind Modellannahmen.</small>' +
+            '<details class="sp-messprotokoll"><summary>Messprotokoll <span data-mess-anzahl>(0)</span></summary>' +
+            '<div class="sp-messprotokoll-inhalt"><p>Momentaufnahmen dieser Editorsitzung, nicht automatisch im Projekt gespeichert. Vor dem Schliessen als CSV exportieren.</p>' +
+            '<div class="sp-messprotokoll-aktionen"><button type="button" data-mess-export disabled>CSV exportieren</button></div>' +
+            '<div data-mess-liste class="sp-messprotokoll-liste"></div></div></details>';
         const messRot = spannungsPanel.querySelector('[data-messklemme="rot"]');
         const messSchwarz = spannungsPanel.querySelector('[data-messklemme="schwarz"]');
         const messAusgabe = spannungsPanel.querySelector('[data-spannungswert]');
+        const messSpeichern = spannungsPanel.querySelector('[data-mess-speichern]');
+        const messExport = spannungsPanel.querySelector('[data-mess-export]');
+        const messListe = spannungsPanel.querySelector('[data-mess-liste]');
+        const messprotokollMalen = () => {
+            spannungsPanel.querySelector('[data-mess-anzahl]').textContent = '(' + messnotizen.length + ')';
+            messExport.disabled = !messnotizen.length;
+            messListe.innerHTML = messnotizen.length ? '<table><thead><tr><th>Messpunkte</th><th>Spannung</th><th>Zustand</th><th></th></tr></thead><tbody>' +
+                messnotizen.map((m, i) => `<tr><td>${esc(m.rot)} – ${esc(m.schwarz)}<small>${esc(new Date(m.zeit).toLocaleTimeString('de-CH'))}</small></td><td>${esc(messwertText(m.volt, 'V'))} ${m.art}</td><td>${esc(m.zustand)}</td><td><button type="button" data-mess-entfernen="${i}" aria-label="Messwert ${i + 1} entfernen">×</button></td></tr>`).join('') +
+                '</tbody></table>' : '<p>Noch keine Messwerte festgehalten.</p>';
+        };
         const messAnzeige = () => {
             if (!spannungsmodus || !z.simulation)
                 return;
@@ -349,6 +365,8 @@ const Planflaeche = (() => {
                 : messwertText(wert, 'V') + (z.ergebnis?.wechsel ? ' ~ (Effektivwert)' : ' ⎓');
             if (messAusgabe.textContent !== text)
                 messAusgabe.textContent = text;
+            messSpeichern.disabled = wert === null || messnotizen.length >= 100;
+            messSpeichern.title = messnotizen.length >= 100 ? '100 Messwerte erreicht. Exportieren oder einzelne Werte entfernen.' : 'Aktuellen Messwert als Momentaufnahme festhalten';
             messRot.value = rot;
             messSchwarz.value = schwarz;
         };
@@ -416,6 +434,45 @@ const Planflaeche = (() => {
             messAnzeige();
             messMarkierungen();
         });
+        messSpeichern.addEventListener('click', () => {
+            if (!spannungsmodus || !z.simulation || messnotizen.length >= 100)
+                return;
+            const volt = Stromfluss.spannungZwischen(messNetze, z.ergebnis, rot, schwarz);
+            if (volt === null)
+                return;
+            const zustand = z.plan.teile.flatMap(t => {
+                const { st } = schaltart(t.zeichen);
+                if (st.length < 2)
+                    return [];
+                const nr = z.ergebnis?.stellungen?.[t.id] ?? z.stellungen[t.id] ?? 0;
+                return [(t.bmk || t.id) + ': ' + (st[nr]?.name || String(nr))];
+            }).join(' · ') || 'Keine Schaltkontakte';
+            messnotizen.push({ zeit: new Date().toISOString(), rot: messRot.selectedOptions[0]?.textContent || rot,
+                schwarz: messSchwarz.selectedOptions[0]?.textContent || schwarz, volt,
+                art: z.ergebnis?.wechsel ? 'AC' : 'DC', zustand });
+            messprotokollMalen();
+            messAnzeige();
+        });
+        messListe.addEventListener('click', e => {
+            const b = e.target.closest('[data-mess-entfernen]');
+            if (!b)
+                return;
+            const i = Number(b.dataset.messEntfernen);
+            if (!Number.isInteger(i) || i < 0 || i >= messnotizen.length)
+                return;
+            messnotizen.splice(i, 1);
+            messprotokollMalen();
+            messAnzeige();
+        });
+        messExport.addEventListener('click', () => {
+            if (!messnotizen.length)
+                return;
+            const csvText = (wert) => '"' + (/^[\s]*[=+\-@]|^[\t\r\n]/.test(wert) ? "'" : '') + wert.replace(/"/g, '""') + '"';
+            const zeilen = ['Zeit (UTC);Rot;Schwarz;Spannung (V);Stromart;Schaltzustand',
+                ...messnotizen.map(m => [csvText(m.zeit), csvText(m.rot), csvText(m.schwarz), String(Number(m.volt.toPrecision(12))), m.art, csvText(m.zustand)].join(';'))];
+            pruefHerunterladen('\uFEFF' + zeilen.join('\r\n') + '\r\n', 'Redion-Messprotokoll.csv', 'text/csv;charset=utf-8');
+        });
+        messprotokollMalen();
         let tasterLoslassen = null;
         const batteriePanel = document.createElement('section');
         batteriePanel.className = 'sp-batterie-fach';
@@ -641,6 +698,115 @@ const Planflaeche = (() => {
             studioZeichenWahl(id);
             wurzel.focus({ preventScroll: true });
         });
+        const geraetePanel = document.createElement('section');
+        geraetePanel.className = 'sp-geraetefach';
+        geraetePanel.setAttribute('aria-label', 'Gerätebedienung');
+        geraetePanel.hidden = true;
+        geraetePanel.innerHTML = '<header><strong>Gerätebedienung</strong><small>Modellansicht · Anschlüsse und Zustände aus dem Schaltplan</small></header>' +
+            '<div class="sp-geraetekarten"></div>';
+        const geraeteKarten = geraetePanel.querySelector('.sp-geraetekarten');
+        let geraeteSignatur = '';
+        const studioTeile = () => z.plan.teile;
+        const istTaster = (zeichen) => zeichen === 'taster-schliesser' || zeichen === 'taster-oeffner';
+        const geraeteAktualisieren = () => {
+            if (geraetePanel.hidden)
+                return;
+            const gueltig = z.simulation && z.ergebnis?.ok && z.ergebnis.konvergiert !== false;
+            const nachId = new Map(studioTeile().map(t => [t.id, t]));
+            geraeteKarten.querySelectorAll('[data-studio-geraet]').forEach(karte => {
+                const t = nachId.get(karte.dataset.studioGeraet || '');
+                if (!t)
+                    return;
+                const { st, vh } = schaltart(t.zeichen);
+                const nr = gueltig ? z.ergebnis?.stellungen?.[t.id] ?? z.stellungen[t.id] ?? 0 : 0;
+                const mess = gueltig ? z.ergebnis?.werte[t.id] : undefined;
+                const zustand = !z.simulation ? 'Simulation aus' : !gueltig ? 'Nicht berechenbar' :
+                    st.length ? st[nr]?.name || 'Unbekannte Stellung' :
+                        mess ? (mess.fliesst ? 'Strom fliesst' : 'Kein Stromfluss') : 'Kein Modellwert';
+                const text = karte.querySelector('[data-geraet-zustand]');
+                if (text.textContent !== zustand)
+                    text.textContent = zustand;
+                karte.classList.toggle('sp-geraet-aktiv', !!mess?.fliesst);
+                const werte = karte.querySelector('[data-geraet-werte]');
+                const glieder = gueltig ? Object.entries((z.ergebnis?.teilwerte[t.id] ?? {})) : [];
+                const wertzeile = (m) => messwertText(m.Ubetrag, 'V') + ' · ' + messwertText(m.Ibetrag, 'A');
+                const werttext = glieder.length > 1 ? glieder.map(([k, m]) => k + ': ' + wertzeile(m)).join(' / ')
+                    : mess ? wertzeile(mess) : '—';
+                if (werte.textContent !== werttext)
+                    werte.textContent = werttext;
+                const knopf = karte.querySelector('[data-geraet-schalten]');
+                if (knopf) {
+                    knopf.disabled = !z.simulation || spannungsmodus || !!vh?.folgtSpule;
+                    knopf.setAttribute('aria-label', (t.bmk || t.id) + (istTaster(t.zeichen) ? ' gedrückt halten' : ' schalten'));
+                    if (!istTaster(t.zeichen))
+                        knopf.textContent = 'Schalten';
+                }
+            });
+        };
+        const geraeteMalen = () => {
+            if (geraetePanel.hidden)
+                return;
+            const daten = studioTeile().map(t => ({
+                id: t.id, bmk: t.bmk || t.id, zeichen: t.zeichen,
+                name: t.beschriftung || Register.fachzeichen.holen(t.zeichen)?.name || t.zeichen,
+                klemmen: Schaltplan.anschluesseVon(t).map(k => ({ nr: k.nr, anzeige: k.anzeige }))
+            }));
+            const signatur = JSON.stringify(daten);
+            if (signatur !== geraeteSignatur) {
+                geraeteSignatur = signatur;
+                geraeteKarten.innerHTML = daten.map(t => {
+                    const { st, vh } = schaltart(t.zeichen);
+                    const schaltbar = st.length > 1 && !vh?.folgtSpule;
+                    return `<article class="sp-geraetekarte" data-studio-geraet="${esc(t.id)}">
+            <header><b>${esc(t.bmk)}</b><small>${esc(t.name)}</small></header>
+            <div class="sp-geraet-front"><div class="sp-geraet-klemmen">${t.klemmen.map(k => `<span class="sp-geraet-klemme"><i></i>${esc(k.anzeige || k.nr)}</span>`).join('')}</div>
+              <div class="sp-geraet-status"><span class="sp-geraet-led" aria-hidden="true"></span><span data-geraet-zustand>—</span></div>
+              <p data-geraet-werte>—</p></div>
+            <footer><button type="button" data-geraet-zeigen="${esc(t.id)}">Im Plan zeigen</button>
+              ${schaltbar ? `<button type="button" data-geraet-schalten="${esc(t.id)}">${istTaster(t.zeichen) ? 'Halten' : 'Schalten'}</button>` : ''}</footer></article>`;
+                }).join('') || '<p>Platziere zuerst Bauteile im Schaltplan.</p>';
+            }
+            geraeteAktualisieren();
+        };
+        geraetePanel.addEventListener('click', e => {
+            const b = e.target.closest('button');
+            if (!b || z.zieht)
+                return;
+            if (b.dataset.geraetZeigen) {
+                const t = studioTeile().find(t => t.id === b.dataset.geraetZeigen);
+                if (t)
+                    pruefFokussieren(t);
+            }
+            else if (b.dataset.geraetSchalten && z.simulation && !spannungsmodus) {
+                const t = studioTeile().find(t => t.id === b.dataset.geraetSchalten);
+                if (t && !istTaster(t.zeichen))
+                    schalte(t.id);
+            }
+        });
+        geraetePanel.addEventListener('pointerdown', e => {
+            const b = e.target.closest('[data-geraet-schalten]');
+            if (!b || b.disabled || !z.simulation || spannungsmodus || z.zieht || e.button !== 0)
+                return;
+            const t = studioTeile().find(t => t.id === b.dataset.geraetSchalten);
+            if (t && istTaster(t.zeichen)) {
+                e.preventDefault();
+                tasterHalten(t.id, e.pointerId);
+            }
+        });
+        geraetePanel.addEventListener('keydown', e => {
+            if (e.repeat || ![' ', 'Enter'].includes(e.key) || !z.simulation || spannungsmodus)
+                return;
+            const b = e.target.closest('[data-geraet-schalten]');
+            const t = studioTeile().find(t => t.id === b?.dataset.geraetSchalten);
+            if (!b || b.disabled || !t || !istTaster(t.zeichen))
+                return;
+            e.preventDefault();
+            tasterHalten(t.id, null, e.key);
+        });
+        geraetePanel.addEventListener('focusout', e => {
+            if (e.target.matches('[data-geraet-schalten]'))
+                tasterLoslassen?.();
+        });
         const ansichtLeiste = document.createElement('nav');
         ansichtLeiste.className = 'sp-studio-ansichten';
         ansichtLeiste.setAttribute('aria-label', 'Elektro Studio Ansichten');
@@ -659,19 +825,23 @@ const Planflaeche = (() => {
             male(true);
         });
         ansichtLeiste.innerHTML = [
-            ['plan', 'Schaltplan'], ['bauteile', 'Geräteliste'], ['netze', 'Verdrahtung'], ['diagnose', 'Prüfen']
+            ['plan', 'Schaltplan'], ['geraete', 'Geräte'], ['bauteile', 'Geräteliste'], ['netze', 'Verdrahtung'], ['diagnose', 'Prüfen']
         ].map(([id, name]) => '<button type="button" data-studio-ansicht="' + id +
             '" aria-pressed="' + (id === 'plan') + '">' + name + '</button>').join('');
         ansichtLeiste.prepend(messknopf);
         ansichtLeiste.addEventListener('click', e => {
             const id = e.target.closest('[data-studio-ansicht]')?.dataset.studioAnsicht;
-            if (!id || z.zieht || !['plan', 'bauteile', 'netze', 'diagnose'].includes(id))
+            if (!id || z.zieht || !['plan', 'geraete', 'bauteile', 'netze', 'diagnose'].includes(id))
                 return;
+            tasterLoslassen?.();
             studioAnsicht = id;
             netzFokus.clear();
-            if (id === 'plan') {
+            if (id === 'plan' || id === 'geraete') {
                 pruefungOffen = false;
                 pruefPanel.hidden = true;
+                if (id === 'geraete') {
+                    relaisOffen = batterieOffen = false;
+                }
             }
             else {
                 pruefAnsicht = id;
@@ -684,8 +854,10 @@ const Planflaeche = (() => {
             netzMarkieren();
             if (pruefungOffen)
                 pruefMalen();
+            geraeteMalen();
         });
         wurzel.appendChild(ansichtLeiste);
+        wurzel.appendChild(geraetePanel);
         wurzel.appendChild(zeichenpult);
         wurzel.appendChild(labor);
         wurzel.appendChild(messwertePanel);
@@ -716,10 +888,13 @@ const Planflaeche = (() => {
             relaisPanel.hidden = z.simulation || !relaisOffen;
             batteriePanel.hidden = z.simulation || !batterieOffen;
             const werkstattSichtbar = !relaisPanel.hidden || !batteriePanel.hidden;
-            if (!pruefungOffen) {
+            if (!pruefungOffen && studioAnsicht !== 'geraete') {
                 studioAnsicht = 'plan';
                 netzFokus.clear();
             }
+            if (pruefungOffen && studioAnsicht === 'geraete')
+                studioAnsicht = pruefAnsicht;
+            geraetePanel.hidden = studioAnsicht !== 'geraete' || !z.plan.art.startsWith('stromlauf');
             const inlineFach = pruefungOffen && studioAnsicht !== 'plan';
             wurzel.dataset.studioAnsicht = studioAnsicht;
             const stromlauf = z.plan.art.startsWith('stromlauf');
@@ -1028,6 +1203,7 @@ const Planflaeche = (() => {
                 return;
             messwerteAktualisieren();
             messAnzeige();
+            geraeteAktualisieren();
             const daten = Labor.statistik(z.plan, z.ergebnis, z.spulenStand);
             const anzeige = labor.querySelector('[data-labor-status]');
             if (anzeige)
@@ -1419,6 +1595,7 @@ const Planflaeche = (() => {
                 relais.aktualisiere();
             if (pruefungOffen)
                 pruefMalen();
+            geraeteMalen();
             if (studioOffen)
                 studioMalen();
         };
@@ -2443,6 +2620,37 @@ const Planflaeche = (() => {
                 return [id];
             return z.plan.teile.filter(x => x.gruppe === t.gruppe).map(x => x.id);
         };
+        const tasterHalten = (id, pointer, taste) => {
+            tasterLoslassen?.();
+            const los = () => {
+                document.removeEventListener('pointerup', amZeiger, true);
+                document.removeEventListener('pointercancel', amZeiger, true);
+                document.removeEventListener('keyup', amTaste, true);
+                window.removeEventListener('blur', los);
+                document.removeEventListener('visibilitychange', beiSicht);
+                if (tasterLoslassen === los)
+                    tasterLoslassen = null;
+                z.stellungen[id] = 0;
+                if (z.simulation && wurzel.isConnected)
+                    male();
+            };
+            const amZeiger = (event) => { if (pointer !== null && event.pointerId === pointer)
+                los(); };
+            const amTaste = (event) => { if (pointer === null && event.key === taste) {
+                event.preventDefault();
+                los();
+            } };
+            const beiSicht = () => { if (document.hidden)
+                los(); };
+            tasterLoslassen = los;
+            document.addEventListener('pointerup', amZeiger, true);
+            document.addEventListener('pointercancel', amZeiger, true);
+            document.addEventListener('keyup', amTaste, true);
+            window.addEventListener('blur', los);
+            document.addEventListener('visibilitychange', beiSicht);
+            z.stellungen[id] = 1;
+            male();
+        };
         const schalte = (teilId) => {
             if (typeof Stromfluss === 'undefined')
                 return false;
@@ -3250,30 +3458,7 @@ const Planflaeche = (() => {
                 const teil = z.plan.teile.find(t => t.id === g.dataset.id);
                 if (teil && (teil.zeichen === 'taster-schliesser' || teil.zeichen === 'taster-oeffner')) {
                     const id = String(teil.id);
-                    tasterLoslassen?.();
-                    const pointer = e.pointerId;
-                    const los = () => {
-                        document.removeEventListener('pointerup', amZeiger, true);
-                        document.removeEventListener('pointercancel', amZeiger, true);
-                        window.removeEventListener('blur', los);
-                        document.removeEventListener('visibilitychange', beiSicht);
-                        if (tasterLoslassen === los)
-                            tasterLoslassen = null;
-                        z.stellungen[id] = 0;
-                        if (z.simulation && wurzel.isConnected)
-                            male();
-                    };
-                    const amZeiger = (event) => { if (event.pointerId === pointer)
-                        los(); };
-                    const beiSicht = () => { if (document.hidden)
-                        los(); };
-                    tasterLoslassen = los;
-                    document.addEventListener('pointerup', amZeiger, true);
-                    document.addEventListener('pointercancel', amZeiger, true);
-                    window.addEventListener('blur', los);
-                    document.addEventListener('visibilitychange', beiSicht);
-                    z.stellungen[id] = 1;
-                    male();
+                    tasterHalten(id, e.pointerId);
                     return;
                 }
                 schalte(g.dataset.id);
