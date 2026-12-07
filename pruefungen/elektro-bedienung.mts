@@ -16,13 +16,12 @@ async function menueFuer(labor: Locator, ziel: Locator) {
 }
 
 export async function werkstattKlick(labor: Locator, name: string, handy = false) {
-  const ziel = labor.getByRole('button', { name, exact: true, includeHidden: true });
+  const knopf = labor.getByRole('button', { name, exact: true, includeHidden: true });
+  const tatigkeiten: Record<string, string> = { Verdrahten: 'Zeichnen', Bedienen: 'Bedienen' };
+  const ziel = tatigkeiten[name] && await knopf.count() === 0
+    ? labor.getByRole('radio', { name: tatigkeiten[name], exact: true })
+    : knopf;
   await menueFuer(labor, ziel);
-  const ansicht = labor.getByRole('combobox', { name: 'Ansicht', exact: true });
-  if (await ansicht.isVisible() && await ziel.getAttribute('data-aktion') === 'ansicht') {
-    await ansicht.selectOption({ label: name });
-    return;
-  }
   if (handy) await ziel.tap();
   else await ziel.click();
 }

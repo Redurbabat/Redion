@@ -79,6 +79,12 @@ weitergeben und als eigene Kopie importieren.
 
 Der Desktop-Stand aus [PR #262](https://github.com/Redurbabat/Redion/pull/262) enthält die Integration von #258 und #261. Der Integrations-Commit bestand sieben Workflows bzw. 13 Checks. Eine isolierte, unsignierte Windows-Vorschau wurde gebaut. Das ist kein Nachweis für die aktuelle Revision oder einen laufenden Heimserver.
 
+### Schaltzeichen und Stromfluss
+
+Öffne einen Schaltplanblock. Suche im Zeichenpult ein Bauteil, drücke **Enter** und klicke auf das Raster. Weitere Klicks setzen dasselbe Symbol erneut. Ziehe von einer Klemme zur nächsten, um eine Leitung zu zeichnen.
+
+Unter **Schaltung** findest du die Büro-Besuchsanzeige, den Temperaturalarm mit Quittierung und den Werkstattruf. Schalte **Strom** ein und bediene die Kontakte direkt im Plan. Mit **Kapitel 10 · persönliche HTML-Datei öffnen** kannst du zusätzlich die vollständige interaktive Ausgabe von `Temperatur-Alarm-Simulator.html` lokal zum Üben öffnen.
+
 ## Architektur
 
 ```mermaid

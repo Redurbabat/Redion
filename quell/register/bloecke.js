@@ -108,7 +108,8 @@ Register.bloecke = (() => {
         { id: 'zeichenflaeche', name: 'Zeichenfläche', icon: '✎', nurName: true },
         { id: 'spalte', name: 'Spalte', icon: '⫿', nurName: true },
         { id: 'database', name: 'Datenbank', icon: '▦', nurName: true },
-        { id: 'tabelle', name: 'Einfache Tabelle', icon: '⊞', nurName: true }
+        { id: 'tabelle', name: 'Einfache Tabelle', icon: '⊞', nurName: true },
+        { id: 'werkstattansicht', name: 'Werkstattplan', icon: '⚡', zeichen: 'bolt', nurName: true }
     ];
     const LISTE = EINGEBAUT.slice();
     const vonAussen = new Set();
@@ -163,7 +164,12 @@ Register.bloecke = (() => {
         return alle().filter(x => (x.name || '').toLowerCase().includes(t) ||
             (x.cmd || []).some(c => c.toLowerCase().startsWith(t)));
     };
+    const ZEICHNER = new Map();
+    const zeichnerMelden = (typ, zeichne) => {
+        ZEICHNER.set(typ, zeichne);
+    };
+    const zeichnerFuer = (typ) => typeof typ === 'string' ? ZEICHNER.get(typ) : undefined;
     return { alle, benannt, eines, gruppen, inGruppe, zuMarkdown, ueberschriften, zifferZuTyp,
-        suche, melde, nimmZurueck,
+        suche, melde, nimmZurueck, zeichnerMelden, zeichnerFuer,
         vonAussen: () => [...vonAussen], anzahl: () => LISTE.length };
 })();

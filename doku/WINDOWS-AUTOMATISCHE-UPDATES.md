@@ -153,6 +153,78 @@ Windows-Signatur tragen. Für eine private GitHub-
 Quelle ist **kein tokenbasierter Client-Zugang**
 erforderlich.
 
+## Update mit PowerShell
+
+Für die Vorabversionen, die GitHub-Releases als Setup anbieten, gibt es
+einen kopierbaren PowerShell-Block. Er steht in den Release-Notizen jeder
+neuen Version und wird von `windows/powershell-block.mts` erzeugt, damit
+Datei, Adresse und Prüfsumme immer zusammenpassen.
+
+Beispiel (Aufbau des Blocks; die Prüfsumme hier ist ein Platzhalter und
+passt zu keiner Datei, deshalb bricht der Block dann ab und startet nichts):
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$ziel = Join-Path $env:TEMP 'RED-ION-Planuebernahme-Setup-Windows-x64.exe'
+$erwartet = '0000000000000000000000000000000000000000000000000000000000000000'
+Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/Redurbabat/redion/releases/download/elektro-planuebernahme-windows/RED-ION-Planuebernahme-Setup-Windows-x64.exe' -OutFile $ziel
+$ist = (Get-FileHash -Algorithm SHA256 -LiteralPath $ziel).Hash
+if ($ist -ine $erwartet) {
+    Remove-Item -LiteralPath $ziel -Force -ErrorAction SilentlyContinue
+    throw 'Die Prüfsumme stimmt nicht. Das Setup wurde nicht gestartet.'
+}
+$setup = Start-Process -FilePath $ziel -Wait -PassThru
+if ($setup.ExitCode -ne 0) {
+    throw "Das Setup wurde mit Code $($setup.ExitCode) beendet."
+}
+Write-Host 'Redion ist aktualisiert.'
+```
+
+**So wird er ausgeführt:** Den Block aus den Release-Notizen der gewünschten
+Version kopieren, ein Fenster mit Windows PowerShell öffnen, den Block
+einfügen und mit Enter bestätigen. Die Datei muss nicht erst gespeichert
+werden. Ein Aufruf mit `-File` setzt die Ausführungsrichtlinie voraus und
+ist deshalb nicht vorgesehen.
+
+**Was der Block prüft und tut:**
+
+1. Er lädt das Setup direkt von GitHub in den TEMP-Ordner des Benutzers.
+2. Er berechnet die SHA-256-Summe der geladenen Datei und vergleicht sie mit
+   dem Wert aus den Release-Notizen, ohne Unterschied zwischen Gross- und
+   Kleinschreibung. Bei Abweichung löscht er die Datei und bricht mit der
+   Meldung „Die Prüfsumme stimmt nicht. Das Setup wurde nicht gestartet.“ ab.
+3. Erst danach startet er das Setup und wartet, bis es beendet ist. Endet
+   das Setup mit einem Fehlercode, bricht der Block mit diesem Code ab und
+   meldet keinen Erfolg.
+4. Am Ende steht „Redion ist aktualisiert.“
+
+**Grenze der Prüfsumme:** Die Prüfsumme steht auf derselben Release-Seite
+wie das Setup. Sie erkennt eine unvollständige oder verfälschte Übertragung,
+aber sie beweist nicht, wer das Setup gebaut hat. Den Herausgeber belegt
+erst eine Windows-Authenticode-Signatur, und die fehlt noch (siehe unten).
+
+**Unsigniert:** Das Setup ist derzeit nicht mit einem Code-Signing-Zertifikat
+signiert. Windows SmartScreen kann deshalb beim Start eine Warnung wie
+„Der Herausgeber ist unbekannt“ zeigen. Der Block startet das Setup trotzdem
+wie jede andere Installation; die Warnung entscheidet der Benutzer.
+
+**Was noch nie gelaufen ist:** Dieser Block wurde bisher **nicht auf einem
+Windows-Gerät ausgeführt.** Geprüft ist nur, dass `windows/powershell-block.mts`
+den Text richtig erzeugt, dass unzulässige Eingaben abgelehnt werden und dass
+die Release-Workflows ihn in die Notizen schreiben. Ob Download, Prüfung und
+Setup unter Windows PowerShell 5.1 und PowerShell 7 so laufen, ist offen,
+bis ein Windows-Gerät es bestätigt hat.
+
+Der Block lässt sich auch selbst erzeugen:
+
+```text
+node windows/powershell-block.mts --repo Redurbabat/redion --tag <tag> --datei <datei> --sha256 <64 Hex-Zeichen>
+```
+
+Erlaubt sind in `repo`, `tag` und `datei` nur Buchstaben, Ziffern, Punkt,
+Unterstrich und Bindestrich; `sha256` muss genau 64 Hexadezimalzeichen haben.
+Alles andere wird abgelehnt, bevor ein Text entsteht.
+
 ## Tests und Abnahme
 
 ```powershell

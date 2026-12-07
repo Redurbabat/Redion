@@ -1096,8 +1096,10 @@ const Blocks = (() => {
                 box.appendChild(machText());
                 break;
             }
-            default:
-                box.appendChild(machText());
+            default: {
+                const eigene = typeof Register !== 'undefined' ? Register.bloecke?.zeichnerFuer?.(block.type) : undefined;
+                box.appendChild(eigene ? eigene(block) : machText());
+            }
         }
         if (block.audioRef && Number.isFinite(Number(block.audioRef.sek))) {
             const marke = document.createElement('button');

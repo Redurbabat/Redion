@@ -218,7 +218,12 @@ Register.bloecke = (() => {
        vorhandene `tabelle`-Blöcke wie eine einfache Tabelle — sie sind
        immer leer, denn hineinschreiben konnte niemand. Der Name hier ist
        das, was der Mensch dann sieht. */
-    { id:'tabelle',        name:'Einfache Tabelle', icon:'⊞', nurName:true }
+    { id:'tabelle',        name:'Einfache Tabelle', icon:'⊞', nurName:true },
+    /* DER WERKSTATTPLAN IN EINER SEITE (Etappe 8, Fachzeichnen).
+       Entsteht nur über „In Seite einfügen …" in der Elektro-Werkstatt, nie
+       über das Slash-Menü: ein leerer Werkstattplan hätte nichts zu zeigen.
+       Gezeichnet wird er über `zeichnerMelden` (unten), nicht im Editor. */
+    { id:'werkstattansicht', name:'Werkstattplan', icon:'⚡', zeichen:'bolt', nurName:true }
   ];
 
   /* Eine Liste, und immer dieselbe.
@@ -360,7 +365,19 @@ Register.bloecke = (() => {
       (x.cmd || []).some(c => c.toLowerCase().startsWith(t)));
   };
 
+  /* ZEICHNER JE BLOCKART (Etappe 8).
+     Der Editor zeichnet die Arten, die er kennt, selbst. Eine Art, deren
+     Zeichnung in einem anderen Bereich liegt, meldet sie hier an; der Editor
+     fragt nur dieses Register und bleibt damit ohne Querverweis (§5).
+     Ohne Eintrag bleibt es beim Text, wie bisher. */
+  const ZEICHNER = new Map<string, (block: any) => HTMLElement>();
+  const zeichnerMelden = (typ: string, zeichne: (block: any) => HTMLElement): void => {
+    ZEICHNER.set(typ, zeichne);
+  };
+  const zeichnerFuer = (typ: unknown): ((block: any) => HTMLElement) | undefined =>
+    typeof typ === 'string' ? ZEICHNER.get(typ) : undefined;
+
   return { alle, benannt, eines, gruppen, inGruppe, zuMarkdown, ueberschriften, zifferZuTyp,
-           suche, melde, nimmZurueck,
+           suche, melde, nimmZurueck, zeichnerMelden, zeichnerFuer,
            vonAussen: () => [...vonAussen], anzahl: () => LISTE.length };
 })();

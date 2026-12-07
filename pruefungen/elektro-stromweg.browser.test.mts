@@ -48,6 +48,7 @@ try {
 
     await werkstattProjektwahl(labor, aufgabe, 'zeit');
     await klick('Simulation pausieren');
+    await labor.locator('.ta-stromknopf').getByText('Pausiert', { exact: true }).waitFor();
     await klick('65 °C');
     const uhr = labor.locator('#ta-zeitstand');
     assert.match(await uhr.innerText(), /^0 \/ 180 s/);
@@ -62,6 +63,7 @@ try {
     await page.clock.runFor(1600);
     assert.ok(Number((await uhr.innerText()).split(' ')[0]) >= 2);
     await klick('Versorgung ausschalten');
+    await labor.locator('.ta-stromknopf').getByText('Strom aus', { exact: true }).waitFor();
     assert.equal(await plan.locator('.ta-ader.potential, .ta-ader.aktiv').count(), 0);
 
     await klick('Beispiel öffnen');
@@ -86,10 +88,20 @@ try {
     await klick('Auswahl aufheben');
     assert.equal(await planstatus.isVisible(), false);
     assert.equal(await plan.locator('.ta-ader.abgeblendet').count(), 0);
+    await klick('Stromweg für M1');
+    await planmeldung.getByText('Stromweg · M1').waitFor();
+    assert.equal(await plan.locator('.ta-ader.aktiv:not(.abgeblendet)').count(), 5);
+    await klick('Versorgung ausschalten');
+    await planmeldung.getByText('Versorgung ist ausgeschaltet.', { exact: true }).waitFor();
+    assert.equal(await plan.locator('.ta-ader.aktiv').count(), 0);
+    await klick('Versorgung einschalten');
+    await klick('Auswahl aufheben');
     const leiter = plan.locator('.ta-ader[data-id="a1"]');
     await leiter.press('Enter');
-    await plan.locator('.ta-aderwert').getByText(/3[.,]83\s*A/).waitFor();
-    await planmeldung.getByText(/Ader 1 · L1 · Strom fliesst/).waitFor();
+    await plan.locator('.ta-ader.markiert .ta-aderauswahl').waitFor();
+    await planmeldung.getByText('Ader 1 · L1', { exact: true }).waitFor();
+    await planmeldung.getByText('Strom fliesst', { exact: true }).waitFor();
+    assert.equal(await plan.locator('.ta-plan-messung text').count(), 0);
     await planmeldung.getByText(/3[.,]83\s*A/).waitFor();
     if (!mobil) await bild('Schaltung-Eingepasst');
     await klick('Versorgung ausschalten');
@@ -97,6 +109,8 @@ try {
     await planmeldung.getByText(/^0\s*A$/).waitFor();
     await klick('Versorgung einschalten');
     await klick('Spannung messen');
+    assert.equal(await labor.getByRole('button', { name: 'Bauteil hinzufügen', exact: true }).count(), 0);
+    assert.equal(await labor.locator('.ta-werkzeuggruppe').getByRole('button', { name: 'Durchgang prüfen', exact: true }).isVisible(), true);
     await planmeldung.getByText('Erste Klemme wählen').waitFor();
     const klemme = (id: string) => plan.locator('.ta-pin[data-id="' + id + '"]');
     const planKante = () => plan.evaluate(el => el.getBoundingClientRect().top
@@ -108,7 +122,8 @@ try {
     assert.equal(await planKante(), position);
     if (mobil) await klemme('M1:U2').tap();
     else await klemme('M1:U2').press('Enter');
-    await plan.locator('.ta-spannungswert').getByText(/230(?:[.,]\d+)?\s*V/).waitFor();
+    await plan.locator('.ta-plan-messung .ta-messleitung-rot').waitFor();
+    assert.equal(await plan.locator('.ta-plan-messung text').count(), 0);
     await planmeldung.getByText(/230(?:[.,]\d+)?\s*V/).waitFor();
     assert.equal(await planKante(), position);
     await klick('Geräteansicht');
@@ -118,7 +133,7 @@ try {
     await bild('Schaltung-Messen');
     await klick('Messpunkte zurücksetzen');
     await planmeldung.getByText('Erste Klemme wählen').waitFor();
-    assert.equal(await plan.locator('.ta-spannungswert').count(), 0);
+    assert.equal(await plan.locator('.ta-plan-messung').count(), 0);
     await klick('Durchgang prüfen');
     await planmeldung.getByText('Strom ausschalten', { exact: true }).waitFor();
     await klick('Versorgung ausschalten');
@@ -137,6 +152,28 @@ try {
     await plan.locator('.ta-ader.fehler[data-id="a2"]').waitFor();
     await klick('Hinweis ausblenden');
     assert.equal(await plan.locator('.ta-ader.fehler').count(), 0);
+
+    await klick('Beispiel öffnen');
+    await dialog.getByLabel('Schaltung').selectOption('motorMinuterie');
+    await dialog.getByRole('button', { name: 'Beispiel als Projekt öffnen' }).click();
+    await klick('Stromweg für M1');
+    await planmeldung.getByRole('button', { name: /Offener Kontakt.*Q1/ }).click();
+    assert.equal(await plan.locator('.ta-symbol[data-teil="Q1k1"]').evaluate(el => el === document.activeElement), true);
+    await klick('Einzelschritt +1 s');
+    await klick('Bedienen');
+    await plan.locator('.ta-symbol[data-teil="S1"]').press('Enter');
+    await klick('Schaltfolge');
+    const zeitpunkt = labor.getByRole('slider', { name: 'Zeitmarker' });
+    const motorzeit = labor.locator('.ta-zeitstand [data-spur="M1"]');
+    await motorzeit.getByText('M1: läuft', { exact: true }).waitFor();
+    await zeitpunkt.press('Home');
+    await motorzeit.getByText('M1: steht', { exact: true }).waitFor();
+    assert.ok(await plan.locator('.ta-ader.aktiv').count(), 'Zeitpunkt darf den laufenden Stromkreis nicht verändern');
+    await zeitpunkt.press('Shift+ArrowRight');
+    await motorzeit.getByText('M1: läuft', { exact: true }).waitFor();
+    await klick('Zur Live-Zeit');
+    await labor.locator('.ta-zeitstand strong').getByText(/^Live/).waitFor();
+    await bild('Motor-Minuterie-Schaltfolge');
     assert.deepEqual(fehler, []);
     console.log((mobil ? 'Handy' : 'Desktop') + ': Aderstrom, Spannung, Pfad, Simulationszeit und optionaler Hinweis offline geprüft.');
     await context.close();

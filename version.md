@@ -5,6 +5,29 @@ Dieses Dokument hält **ab jetzt jede neue Redion-Version** mit Versionsnummer, 
 ## 2026.8.4 – 31. Oktober 2026
 **Status:** In Entwicklung (noch nicht als Installer veröffentlicht)
 
+**Elektro-Werkstatt · Stromweg und Schaltfolge**
+- Planfokus klappt Bauteilpalette und Anschlüsse ein. Beim Messen stehen die
+  Durchgangsprüfung und die Messspitzen direkt bereit.
+- Die Versorgung zeigt auch Pause und Schutzauslösung an. Bei Lampe und Motor
+  lässt sich der Stromweg öffnen. Ein erkannter offener Versorgungskontakt
+  führt zu seiner Stelle im Stromlaufschema.
+- Der Zeitregler zeigt frühere Schaltzustände. Die Schaltung läuft mit ihren
+  aktuellen Einstellungen weiter.
+- Die Bauteilsuche zeigt Symbol und Klemmen. Pfeiltasten verschieben
+  Bauteile und Knickpunkte. Rückgängig und Wiederholen nennen die Änderung.
+- Die Verdrahtung ändert Farben und Kennzeichen mehrerer Adern in einem
+  Schritt. Der Installationsplan zeigt die Kabelbezeichnung an beiden
+  Enden und öffnet beim Antippen die zugehörigen Adern.
+- Beim Bauteiltausch zeigt Redion das Ersatzsymbol und verlangt eine
+  Zuordnung der belegten Anschlüsse. Die Adern bleiben mit ihren Farben
+  und Wegpunkten erhalten.
+- Taster, Wippschalter und Wahlschalter haben unterschiedliche
+  mechanische Schaltgeräusche. Der Ton funktioniert offline.
+- Die Stromzange zeigt den Aderstrom im Plan. In der Drehstromübung
+  öffnet der Motorschutz bei Überstrom alle drei Pole. Die Gerätefront
+  zeigt, ob der Schutz ausgelöst hat.
+- Abnahme und offene Aufgaben stehen in [Elektro-Werkstatt](doku/ELEKTRO-WERKSTATT-ZIEL.md).
+
 **ChatGPT-Live-Steuerung · 18. November 2026 (E791)**
 - Optionale native Freigabe unter MCP → ChatGPT & Automatisierung. 46 begrenzte
   Werkzeuge verwenden vorhandene Aktionen, IDs, Fassungen und Speicherpfade.

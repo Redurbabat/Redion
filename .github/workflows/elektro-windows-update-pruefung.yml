@@ -1,0 +1,123 @@
+# Update-Prüfung Elektro-Werkstatt unter Windows (Plan-Punkt 47 und 48).
+#
+# Nur manuell (workflow_dispatch). Kein push-, tag- oder Release-Auslöser, kein Veröffentlichen.
+# Ablauf: vorherige Version (Release-Tag) laden und still installieren, Altprojekte laden,
+# neue Version bauen und darüber installieren, Altprojekte wieder öffnen, dann die App ohne
+# Netz (Firewall-Sperre) gegen Zeichnen, Simulation, Geräusch, Speichern und PDF prüfen.
+# Doku: doku/WINDOWS-UPDATE-PRUEFUNG.md
+name: Elektro-Windows Update-Prüfung
+
+on:
+  workflow_dispatch:
+    inputs:
+      vorherige_version:
+        description: 'Release-Tag der vorherigen Version (zum Beispiel elektro-planuebernahme-windows)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      VORHER_TAG: ${{ inputs.vorherige_version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.20.0'
+          cache: npm
+      - name: Abhängigkeiten und Web-Code vorbereiten
+        shell: pwsh
+        run: |
+          if ($env:VORHER_TAG -notmatch '^[A-Za-z0-9._-]{1,100}$') { throw 'Ungültiger Release-Tag.' }
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm ci --prefix windows --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm ci --prefix plugins/red-ion --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run bauen:ts
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm --prefix windows run prepare:app
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node node_modules/typescript/bin/tsc -p plugins/red-ion/tsconfig.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm --prefix plugins/red-ion run build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Vorherige Version aus dem Release laden und still installieren
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'vorher'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          gh release download $env:VORHER_TAG --pattern '*.exe' --dir $dir --clobber
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $setup = Get-ChildItem -LiteralPath $dir -File | Where-Object Name -eq 'Redion-Zeichnen-Windows-x64.exe'
+          if (-not $setup) {
+            $setup = Get-ChildItem -LiteralPath $dir -File -Filter '*Setup*.exe' | Select-Object -First 1
+          }
+          if (-not $setup) { throw 'Im Release fehlt der Windows-Installer.' }
+          $lauf = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($lauf.ExitCode -ne 0) { throw "Installation der vorherigen Version: Exitcode $($lauf.ExitCode)" }
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\Redion\Redion.exe'
+          if (-not (Test-Path $app)) { throw 'Die vorherige Version liegt nicht unter Programs\Redion.' }
+          "REDION_EXE=$app" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "REDION_PROFIL=$([guid]::NewGuid().ToString('N'))" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "VORHER_VERSION=$((Get-Item $app).VersionInfo.ProductVersion)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Altprojekte mit der vorherigen Version laden
+        shell: pwsh
+        run: |
+          $merk = Join-Path $env:RUNNER_TEMP 'altbestand-kennungen.json'
+          "MERK=$merk" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          node pruefungen/elektro-windows-update.electron.mts --phase=alt --packaged=$env:REDION_EXE --profil=$env:REDION_PROFIL --merk=$merk
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Neue Version bauen
+        working-directory: windows
+        shell: pwsh
+        run: |
+          .\node_modules\.bin\electron-builder.cmd --win nsis --x64 --publish never '--config.artifactName=RED-ION-Update-Setup-Windows-x64.${ext}'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Neue Version über die vorherige installieren
+        shell: pwsh
+        run: |
+          $setup = Join-Path $env:GITHUB_WORKSPACE 'build/windows-dist/RED-ION-Update-Setup-Windows-x64.exe'
+          if (-not (Test-Path $setup)) { throw 'Das neue Setup fehlt.' }
+          $lauf = Start-Process -FilePath $setup -ArgumentList '/S' -Wait -PassThru
+          if ($lauf.ExitCode -ne 0) { throw "Installation der neuen Version: Exitcode $($lauf.ExitCode)" }
+          $neu = (Get-Item $env:REDION_EXE).VersionInfo.ProductVersion
+          "NEU_VERSION=$neu" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          if ($neu -eq $env:VORHER_VERSION) {
+            Write-Warning 'Gleiche Versionsnummer vor und nach dem Update: der Lauf prüft das Überschreiben, aber nicht die Nummer.'
+          }
+      - name: Altprojekte mit der neuen Version öffnen und prüfen
+        shell: pwsh
+        run: |
+          node pruefungen/elektro-windows-update.electron.mts --phase=neu --packaged=$env:REDION_EXE --profil=$env:REDION_PROFIL --merk=$env:MERK
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Offline-Prüfung mit gesperrtem Netz für die App
+        shell: pwsh
+        run: |
+          $regel = 'Redion-Elektro-Offline-Pruefung'
+          Remove-NetFirewallRule -DisplayName $regel -ErrorAction SilentlyContinue
+          New-NetFirewallRule -DisplayName $regel -Program $env:REDION_EXE -Action Block -Direction Outbound -Profile Any | Out-Null
+          node pruefungen/elektro-windows-offline.electron.mts --packaged=$env:REDION_EXE --profil=$env:REDION_PROFIL
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Firewall-Sperre entfernen
+        if: always()
+        shell: pwsh
+        run: Remove-NetFirewallRule -DisplayName 'Redion-Elektro-Offline-Pruefung' -ErrorAction SilentlyContinue
+      - name: Ergebnis zusammenfassen
+        if: always()
+        shell: pwsh
+        run: |
+          "## Elektro-Windows Update-Prüfung" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "- Vorherige Version: $($env:VORHER_TAG) ($($env:VORHER_VERSION))" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "- Neue Version: $($env:NEU_VERSION)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "- Grün heisst: auf dieser Windows-Maschine des Runners geprüft, nicht auf einem echten Gerät und nicht mit dem Installer-Assistenten." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8

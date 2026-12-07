@@ -680,6 +680,51 @@ const Planflaeche = (() => {
     fuss.appendChild(connectionStatus);
     fuss.appendChild(zoomleiste);
     wurzel.appendChild(kopf);
+    const zeichenpult = document.createElement('section');
+    zeichenpult.className = 'sp-zeichenpult';
+    zeichenpult.setAttribute('aria-label', 'Zeichenpult');
+    zeichenpult.innerHTML =
+      '<label class="sp-pult-suche"><span>Schaltzeichen</span>' +
+      '<input type="search" placeholder="Name oder Symbol suchen" autocomplete="off" maxlength="90"></label>' +
+      '<div class="sp-pult-treffer" aria-label="Schnellauswahl"></div>' +
+      '<output class="sp-pult-bestand" aria-live="off"></output>';
+    const pultSuche = zeichenpult.querySelector('input')!;
+    const pultTreffer = zeichenpult.querySelector<HTMLElement>('.sp-pult-treffer')!;
+    const pultBestand = zeichenpult.querySelector('output')!;
+    let pultStand = '';
+    const pultMalen = (): void => {
+      zeichenpult.hidden = z.simulation || relaisOffen || batterieOffen || planFokus;
+      if (zeichenpult.hidden) return;
+      const bestand = z.plan.teile.length + ' Bauteile · ' + z.plan.leitungen.length + ' Leitungen';
+      if (pultBestand.value !== bestand) pultBestand.value = bestand;
+      const standard = ['taster-schliesser', 'wechselschalter', 'lampe', 'spule', 'hupe', 'wechselspannung'];
+      const basis = [...new Set([...favoriten(), ...studioLetzte, ...standard])];
+      const query = pultSuche.value.trim();
+      const stand = JSON.stringify([query, basis, z.gewaehltesZeichen]);
+      if (stand === pultStand) return;
+      pultStand = stand;
+      const liste = query ? StudioHilfe.suche(Register.fachzeichen.alle(), query, 'alle', 6)
+        : basis.map(id => Register.fachzeichen.holen(id)).filter(Boolean).slice(0, 6);
+      pultTreffer.innerHTML = liste.map(s =>
+        '<button type="button" data-sym="' + esc(s.id) + '" aria-pressed="' + (s.id === z.gewaehltesZeichen) +
+        '" title="' + esc(s.name) + ' auswählen oder auf den Plan ziehen">' +
+        '<span aria-hidden="true">' + Register.fachzeichen.alsSvg(s.id) + '</span>' + esc(s.name) + '</button>'
+      ).join('') || '<span role="status">Kein passendes Zeichen</span>';
+    };
+    pultSuche.addEventListener('input', pultMalen);
+    pultSuche.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        pultTreffer.querySelector('button')?.click();
+      }
+    });
+    pultTreffer.addEventListener('click', e => {
+      const id = (e.target as Element).closest<HTMLElement>('[data-sym]')?.dataset.sym;
+      if (!id || Date.now() < platzKlickBlockBis) return;
+      studioZeichenWahl(id);
+      wurzel.focus({ preventScroll: true });
+    });
+    wurzel.appendChild(zeichenpult);
     wurzel.appendChild(labor);
     wurzel.appendChild(messwertePanel);
     // Die Zeichenfläche ist das Hauptwerkzeug. Übungs- und Prüffächer
@@ -891,6 +936,7 @@ const Planflaeche = (() => {
     const kopfMalen = (): void => {
       if (paletteOffen && studioOffen && !desktopDoppelspalte()) paletteSetzen(false);
       fachStatus();
+      pultMalen();
       dockAktualisieren();
       einstiegMalen();
       const stromAn = !!(z.simulation || (z.plan.batterieUebung && batterie?.stromAn()));
@@ -2165,24 +2211,73 @@ const Planflaeche = (() => {
     /** Das Menü hinter „⚡ Schaltung": Netz, Beispiele, eigene Vorlagen.
      *  Die eigenen liessen sich bisher nur SPEICHERN, nirgends einsetzen —
      *  ein Weg ins Leere (§47), hier endet er. */
+    /** Das persönliche Kapitel bleibt auf dem Gerät. Nur die geprüfte, eigenständige
+     * Ausgabe öffnen; fremde HTML-Dateien werden weder geparst noch ausgeführt. */
+    const kapitelOeffnen = (): void => {
+      const datei = document.createElement('input');
+      datei.type = 'file'; datei.accept = '.html,text/html';
+      datei.onchange = async () => {
+        const blatt = datei.files?.[0];
+        if (!blatt) return;
+        try {
+          const bekannt = '1e2d3853ea2b467f6a89b08c5c9baee9cc99b96252cf4ac05c0a6a77f345065d';
+          if (blatt.size > 3_000_000) throw new Error();
+          const bytes = await blatt.arrayBuffer();
+          const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+          if (Array.from(hash, b => b.toString(16).padStart(2, '0')).join('') !== bekannt) throw new Error();
+          if (!wurzel.isConnected) return;
+          const dialog = document.createElement('dialog');
+          dialog.className = 'sp-kapitelfenster';
+          dialog.setAttribute('aria-label', 'Kapitel 10 · Interaktive Schaltpläne');
+          const zu = document.createElement('button');
+          zu.type = 'button'; zu.textContent = 'Zurück zum Zeichenpult';
+          zu.onclick = () => dialog.close();
+          const rahmen = document.createElement('iframe');
+          rahmen.title = 'Kapitel 10 · Schaltungen ausprobieren';
+          rahmen.setAttribute('sandbox', 'allow-scripts');
+          rahmen.srcdoc = new TextDecoder().decode(bytes).replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; img-src data:; style-src &#39;unsafe-inline&#39;; script-src &#39;unsafe-inline&#39;; form-action &#39;none&#39;; base-uri &#39;none&#39;">');
+          dialog.append(zu, rahmen); wurzel.append(dialog);
+          dialog.addEventListener('close', () => { dialog.remove(); wurzel.focus({ preventScroll: true }); }, { once: true });
+          dialog.showModal();
+        } catch {
+          UI.toast('Wähle die unveränderte Temperatur-Alarm-Simulator.html mit dem vollständigen Kapitel 10.');
+        }
+      };
+      datei.click();
+    };
     const schaltungMenue = (anker: HTMLElement): void => {
       const r = anker.getBoundingClientRect();
+      const eigenerBlock = (id: string): boolean =>
+        ['besuchsanzeige', 'werkstattruf', 'temperaturalarm'].includes(id) &&
+        !!(z.plan.teile.length || z.plan.leitungen.length || z.plan.texte.length || z.plan.ink?.length);
       const eigene = ((Store.getMeta(VORLAGEN, []) || []) as any[])
         .filter(v => !v.art || v.art === z.plan.art);
       const m = UI.menu(
         '<button data-s="netz">Netz — L1 und N mit Quelle</button>' +
         '<hr>' +
         (Schaltplan.BEISPIELE as any[]).map(b =>
-          `<button data-s="${esc(b.id)}">${esc(b.name)}</button>`).join('') +
+          `<button data-s="${esc(b.id)}">${esc(b.name)}${eigenerBlock(b.id) ? ' · neuer Plan' : ''}</button>`).join('') +
+        '<hr><button data-kapitel>Kapitel 10 · persönliche HTML-Datei öffnen …</button>' +
         (eigene.length
           ? '<hr>' + eigene.map((v, i) =>
               `<button data-v="${i}">Vorlage: ${esc(v.name)}</button>`).join('')
           : ''),
         r.left - 120, r.bottom + 6);
       m.addEventListener('click', e => {
-        const b = (e.target as Element).closest<HTMLElement>('[data-s],[data-v]');
+        const b = (e.target as Element).closest<HTMLElement>('[data-s],[data-v],[data-kapitel]');
         if (!b) return;
         m.remove();
+        if (b.dataset.s && eigenerBlock(b.dataset.s)) {
+          const plan = Schaltplan.neuerPlan();
+          if (z.zieht || !Schaltplan.beispielBauen(plan, b.dataset.s)) return;
+          const eltern = Store.getBlock(block.parentId);
+          const index = eltern?.content?.indexOf(block.id) ?? -1;
+          const neu = Store.addBlock(block.parentId, 'schaltplan', { plan }, index < 0 ? -1 : index + 1);
+          App.zeichneSeite();
+          requestAnimationFrame(() => document.querySelector('[data-id="' + CSS.escape(neu.id) + '"]')?.scrollIntoView({block:'start'}));
+          return;
+        }
+        if (b.hasAttribute('data-kapitel')) return kapitelOeffnen();
         if (b.dataset.s) return schaltungEinfuegen(b.dataset.s);
         const v = eigene[Number(b.dataset.v)];
         if (v) vorlageEinsetzen(v);
@@ -2875,6 +2970,7 @@ const Planflaeche = (() => {
          übrige Seitenleiste kann weiterhin durch freie Flächen scrollen. */
       if (e.pointerType !== 'mouse') e.preventDefault();
     };
+    pultTreffer.addEventListener('pointerdown', platzQuelle);
     palette.addEventListener('pointerdown', platzQuelle);
     studioPanel.addEventListener('pointerdown', platzQuelle);
 
@@ -4230,6 +4326,7 @@ const Planflaeche = (() => {
       const favorit = ziel.closest<HTMLElement>('[data-p-fav]');
       if (favorit?.dataset.pFav) {
         favoritUmschalten(favorit.dataset.pFav);
+        pultMalen();
         paletteTrefferMalen();
         return;
       }
@@ -4251,6 +4348,7 @@ const Planflaeche = (() => {
         x.setAttribute('aria-pressed', String(an));
         x.closest('.sp-zeichenkarte')?.classList.toggle('ist-gewaehlt', an);
       });
+      pultMalen();
       paletteInfokarte();
       /* Werkzeug wird nicht zurückgesetzt: beliebig oft klicken und platzieren. */
       fussMalen(); if (studioOffen) studioMalen();
@@ -4641,7 +4739,84 @@ const Planflaeche = (() => {
     return wurzel;
   };
 
-  return { zeichne, paletteHtml, favoriten, favoritUmschalten, ortAus, bindeWerkstatt };
+  /* ── WERKSTATTPLAN IN DER SEITE (Etappe 8, Fachzeichnen) ─────────────────
+   * ERKUNDUNG. „Fachzeichnen" ist der Schaltplan-Block (`schaltplan`, diese
+   * Datei, Planflaeche.zeichne) und das A4-Blatt. Eine Seite nimmt Blöcke
+   * über `Store.addBlock` auf (so legt `pdf/seite.ts` Karteikarten an), und
+   * ein Bild ist eine Datei über `Dateien.ablegen` mit `bildId` am Block
+   * (so die Karteikarte mit Bild im Editor). Den Editor kennt diese Art
+   * nicht: sie meldet ihre Zeichnung über `Register.bloecke.zeichnerMelden`.
+   *
+   * Die Werkstatt liegt in `bereiche/elektro`. Diese Datei ruft sie nie
+   * direkt auf und fasst `Dateien`/`App`/`UI` nur über Dienste an, die
+   * `start.ts` beim Start hineinreicht — §5 Regel 1, kein neuer Querverweis.
+   * ----------------------------------------------------------------------- */
+  type WerkstattBild = { svg: string; projektId: string; projektTitel: string; ansicht: string; ansichtText: string };
+  type WerkstattDienste = {
+    ablegen: (datei: File) => Promise<{ id: string }>;
+    adresse: (dateiId: string) => Promise<string | null>;
+    aktuelleSeite: () => string | null;
+    zeichneSeite: () => void;
+    meldung: (text: string) => void;
+    oeffneProjekt: (projektId: string, ansicht: string) => boolean;
+  };
+  let werkstattDienste: WerkstattDienste | undefined;
+  const WERKSTATT_FEHLT = 'Der Werkstattplan wurde gelöscht oder liegt auf einem anderen Gerät.';
+
+  /** Legt die Momentaufnahme als Block auf die aktuelle Seite. `false`, wenn keine Seite offen ist. */
+  const werkstattAnsichtEinfuegen = async (bild: WerkstattBild): Promise<boolean> => {
+    const d = werkstattDienste;
+    const seite = d?.aktuelleSeite();
+    if (!d || !seite) { d?.meldung('Erst eine Seite öffnen, dann den Werkstattplan einfügen.'); return false; }
+    const datei = await d.ablegen(new File([bild.svg], 'werkstatt-' + bild.ansicht + '.svg', { type: 'image/svg+xml' }));
+    Store.addBlock(seite, 'werkstattansicht', {
+      text: bild.projektTitel + ' · ' + bild.ansichtText,
+      bildId: datei.id,
+      werkstattProjekt: bild.projektId,
+      werkstattAnsicht: bild.ansicht,
+    });
+    d.zeichneSeite();
+    d.meldung('Der Werkstattplan steht jetzt auf der Seite.');
+    return true;
+  };
+
+  /** Zeichnet den Block: Momentaufnahme, Name und der Knopf zur Werkstatt. */
+  const werkstattAnsichtZeichne = (block: any): HTMLElement => {
+    const wurzel = document.createElement('figure');
+    wurzel.className = 'wa-block';
+    const kopf = document.createElement('figcaption');
+    kopf.className = 'wa-kopf';
+    kopf.textContent = block.text || 'Werkstattplan';
+    const bild = document.createElement('img');
+    bild.className = 'wa-bild';
+    bild.alt = 'Momentaufnahme aus dem Werkstattplan: ' + (block.text || 'Werkstattplan');
+    bild.decoding = 'async';
+    if (block.bildId && werkstattDienste) {
+      werkstattDienste.adresse(block.bildId)
+        .then((u: string | null) => { if (u) bild.src = u; else bild.replaceWith(document.createTextNode('Die Momentaufnahme fehlt.')); })
+        .catch(() => bild.replaceWith(document.createTextNode('Die Momentaufnahme fehlt.')));
+    }
+    const knopf = document.createElement('button');
+    knopf.type = 'button';
+    knopf.className = 'wa-oeffnen';
+    knopf.textContent = 'In der Werkstatt öffnen';
+    knopf.addEventListener('click', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      const offen = werkstattDienste?.oeffneProjekt(String(block.werkstattProjekt ?? ''), String(block.werkstattAnsicht ?? 'stromlauf'));
+      if (!offen) werkstattDienste?.meldung(WERKSTATT_FEHLT);
+    });
+    wurzel.append(kopf, bild, knopf);
+    return wurzel;
+  };
+
+  /** Der Start verbindet Dienste und Zeichner. Erst hier ist das Register sicher geladen. */
+  const bindeWerkstattAnsicht = (dienste: WerkstattDienste) => {
+    werkstattDienste = dienste;
+    if (typeof Register !== 'undefined') Register.bloecke?.zeichnerMelden?.('werkstattansicht', werkstattAnsichtZeichne);
+  };
+
+  return { zeichne, paletteHtml, favoriten, favoritUmschalten, ortAus, bindeWerkstatt, bindeWerkstattAnsicht, werkstattAnsichtEinfuegen };
 })();
 
 (window as any).Planflaeche = Planflaeche;

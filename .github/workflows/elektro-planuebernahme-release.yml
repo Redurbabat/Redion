@@ -79,6 +79,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REDION_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.20.0'
       - uses: actions/download-artifact@v4
         with:
           name: Redion-Planuebernahme
@@ -93,6 +100,7 @@ jobs:
           test -s "$setup"
           test -s "$bundle"
           digest=$(sha256sum "$setup" | cut -d ' ' -f 1)
+          block=$(node windows/powershell-block.mts --repo "$GH_REPO" --tag "$RELEASE_TAG" --datei "$(basename "$setup")" --sha256 "$digest")
           notes=$(mktemp)
           cat > "$notes" <<EOF
           Diese Vorabversion enthält die Schaltplanübernahme, Aderverfolgung, Schaltfolge, das Messprotokoll und Aderetiketten.
@@ -102,6 +110,10 @@ jobs:
           Das Git-Bundle enthält den Branch \`elektro-planuebernahme-geprueft\` und benötigt im lokalen Checkout den Basis-Commit \`69be5981\`.
 
           SHA-256 des Setups: \`$digest\`
+
+          Update mit PowerShell (kopieren und einfügen, prüft die Prüfsumme vor dem Start):
+
+          $block
           EOF
           if ! gh release view "$RELEASE_TAG" --json isDraft >/dev/null 2>&1; then
             gh release edit elektro-planuebernahme-v1786 --tag "$RELEASE_TAG" --target "$REDION_SHA" --draft --prerelease --latest=false

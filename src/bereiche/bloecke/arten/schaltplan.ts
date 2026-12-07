@@ -1856,6 +1856,12 @@ const Schaltplan = ((Register: { fachzeichen: typeof ElektroFachzeichen } | unde
       hinweis: 'Strom drücken, dann auf S1 tippen: E1 leuchtet.' },
     { id: 'wechselschaltung', name: 'Wechselschaltung — Treppenhaus',
       hinweis: 'Strom drücken — JEDER der beiden Schalter schaltet die Lampe.' },
+    { id: 'temperaturalarm', name: 'Temperaturalarm · Quittierung und Selbsthaltung',
+      hinweis: 'Strom einschalten. B1 löst den Alarm aus, S1 quittiert die Hupe. B1 erneut schalten setzt die Anlage zurück.' },
+    { id: 'besuchsanzeige', name: 'Büro-Besuchsanzeige · 12 V',
+      hinweis: 'Strom einschalten. S1 meldet an, S2 bittet herein. S3 und S4 schalten Warten und Besetzt.' },
+    { id: 'werkstattruf', name: 'Rufanlage · Büro und Werkstatt',
+      hinweis: 'Strom einschalten, mit S2 das Rufziel wählen und S1 am Eingang gedrückt halten.' },
     { id: 'tuerklingel', name: 'Türklingel — Taster und Klingel (12 V)',
       hinweis: 'Strom drücken, S1 gedrückt halten: die Klingel bekommt 12 V.' }
   ];
@@ -1898,6 +1904,93 @@ const Schaltplan = ((Register: { fachzeichen: typeof ElektroFachzeichen } | unde
       draht([{ x: 360, y: 180 }, { x: 360, y: 300 }], s1, '2', s2, '1');
       draht([{ x: 380, y: 360 }, { x: 380, y: 440 }], s2, '3', h, 'X1');
       draht([{ x: 380, y: 500 }, { x: 380, y: n.unten }], h, 'X2');
+      return true;
+    }
+    if (id === 'temperaturalarm') {
+      const netz = netzBauen(plan, ebene, 24);
+      const sensor = teil('ausschalter', 120, 120);
+      sensor.bmk = 'B1'; sensor.beschriftung = 'Übertemperatur';
+      const alarm = teil('spule', 120, 440);
+      const freigabe = teil('schuetz-schliesser', 300, 120);
+      freigabe.bmk = alarm.bmk;
+      const taste = teil('taster-schliesser', 300, 290);
+      taste.beschriftung = 'Quittieren';
+      const quittung = teil('spule', 300, 440);
+      const halten = teil('schuetz-schliesser', 420, 290);
+      const stumm = teil('schuetz-oeffner', 680, 290);
+      alarm.werte = { Un: 24 }; quittung.werte = { Un: 24 };
+      halten.bmk = stumm.bmk = quittung.bmk;
+      const lampe = teil('signalleuchte', 530, 440);
+      const horn = teil('hupe', 670, 440);
+      lampe.werte = { Un: 24 }; horn.werte = { Un: 24 };
+      draht([{x:140,y:netz.oben},{x:140,y:120}], undefined,undefined,sensor,'1');
+      draht([{x:140,y:180},{x:140,y:440}], sensor,'2',alarm,'A1');
+      draht([{x:140,y:500},{x:140,y:netz.unten}], alarm,'A2');
+      draht([{x:320,y:netz.oben},{x:320,y:120}], undefined,undefined,freigabe,'13');
+      draht([{x:320,y:180},{x:320,y:290}], freigabe,'14',taste,'3');
+      draht([{x:320,y:220},{x:700,y:220},{x:700,y:290}], undefined,undefined,stumm,'21');
+      draht([{x:440,y:220},{x:440,y:290}], undefined,undefined,halten,'13');
+      draht([{x:320,y:350},{x:320,y:440}], taste,'4',quittung,'A1');
+      draht([{x:440,y:350},{x:440,y:390},{x:320,y:390}], halten,'14');
+      draht([{x:320,y:500},{x:320,y:netz.unten}], quittung,'A2');
+      draht([{x:560,y:220},{x:560,y:440}], undefined,undefined,lampe,'X1');
+      draht([{x:560,y:500},{x:560,y:netz.unten}], lampe,'X2');
+      draht([{x:700,y:350},{x:700,y:440}], stumm,'22',horn,'X1');
+      draht([{x:700,y:500},{x:700,y:netz.unten}], horn,'X2');
+      return true;
+    }
+    if (id === 'besuchsanzeige') {
+      const netz = netzBauen(plan, ebene, 12);
+      // Jeder Bedienzweig schaltet nur seine eigenen parallelen Melder.
+      const zweig = (x: number, name: string, schalter: string, melder: Array<[string, string]>): void => {
+        const t = teil(schalter, x - 20, 140);
+        t.beschriftung = name;
+        const taster = schalter === 'taster-schliesser';
+        draht([{ x, y: netz.oben }, { x, y: 140 }], undefined, undefined, t, taster ? '3' : '1');
+        melder.forEach(([zeichen, ort], i) => {
+          const mx = x + i * 90;
+          const last = teil(zeichen, mx - 30, 350);
+          last.beschriftung = ort; last.werte = { Un: 12 };
+          if (i === 0) {
+            draht([{ x, y: 200 }, { x, y: 350 }], t, taster ? '4' : '2', last, 'X1');
+          } else {
+            draht([{ x, y: 260 }, { x: mx, y: 260 }, { x: mx, y: 350 }], undefined, undefined, last, 'X1');
+          }
+          draht([{ x: mx, y: 410 }, { x: mx, y: netz.unten }], last, 'X2');
+        });
+      };
+      zweig(140, 'Anmelden', 'taster-schliesser', [['hupe', 'Büro']]);
+      zweig(250, 'Eintreten', 'taster-schliesser', [['lampe', 'Korridor'], ['hupe', 'Korridor']]);
+      zweig(440, 'Warten', 'ausschalter', [['lampe', 'Büro'], ['lampe', 'Korridor']]);
+      zweig(630, 'Besetzt', 'ausschalter', [['lampe', 'Büro'], ['lampe', 'Korridor']]);
+      return true;
+    }
+    if (id === 'werkstattruf') {
+      const quelle = teil('wechselspannung', 20, 240);
+      const trafo = teil('transformator', 260, 250);
+      const kontakt = teil('schuetz-schliesser', 130, 130);
+      const horn = teil('hupe', 120, 330);
+      const glocke = teil('klingel', 440, 160);
+      const spule = teil('spule', 640, 160);
+      const ruf = teil('taster-schliesser', 530, 420);
+      const wahl = teil('wechselschalter', 520, 320);
+      spule.werte = { Un: 12 }; glocke.werte = { Un: 12 };
+      spule.bmk = kontakt.bmk = 'Q1';
+      ruf.beschriftung = 'Eingang'; wahl.beschriftung = 'Rufziel';
+      glocke.beschriftung = 'Büro · 12 V'; horn.beschriftung = 'Werkstatt · 230 V';
+      // Primärseite: Horn mit eigenem Q1-Kontakt parallel zum Transformator.
+      draht([{x:50,y:240},{x:50,y:60},{x:280,y:60},{x:280,y:250}], quelle,'L',trafo,'1U');
+      draht([{x:50,y:300},{x:50,y:510},{x:280,y:510},{x:280,y:320}], quelle,'N',trafo,'1V');
+      draht([{x:150,y:60},{x:150,y:130}], undefined,undefined,kontakt,'13');
+      draht([{x:150,y:190},{x:150,y:330}], kontakt,'14',horn,'X1');
+      draht([{x:150,y:390},{x:150,y:510}], horn,'X2');
+      // Sekundärseite: S1 und der gemeinsame Kontakt von S2 liegen in Reihe.
+      draht([{x:310,y:250},{x:310,y:90},{x:660,y:90},{x:660,y:160}], trafo,'2U',spule,'A1');
+      draht([{x:470,y:90},{x:470,y:160}], undefined,undefined,glocke,'X1');
+      draht([{x:470,y:220},{x:470,y:280},{x:530,y:280},{x:530,y:320}], glocke,'X2',wahl,'1');
+      draht([{x:660,y:220},{x:660,y:280},{x:570,y:280},{x:570,y:320}], spule,'A2',wahl,'2');
+      draht([{x:550,y:380},{x:550,y:420}], wahl,'L',ruf,'3');
+      draht([{x:550,y:480},{x:550,y:510},{x:310,y:510},{x:310,y:320}], ruf,'4',trafo,'2V');
       return true;
     }
     if (id === 'tuerklingel') {

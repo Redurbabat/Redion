@@ -1,0 +1,176 @@
+{
+  "format": "redion-elektro-uebung",
+  "version": 1,
+  "projekt": {
+    "id": "lernkopie-glocke",
+    "aufgabe": "eigen",
+    "art": "uebung",
+    "adern": [
+      {
+        "id": "a1",
+        "von": "G1:L",
+        "nach": "S1:3",
+        "ziel": "S1:3"
+      },
+      {
+        "id": "a2",
+        "von": "S1:4",
+        "nach": null,
+        "ziel": "P1:X1",
+        "abgezogen": true
+      },
+      {
+        "id": "a3",
+        "von": "P1:X2",
+        "nach": "G1:N",
+        "ziel": "G1:N"
+      }
+    ],
+    "orte": {
+      "G1": [
+        140,
+        200
+      ],
+      "S1": [
+        340,
+        200
+      ],
+      "P1": [
+        540,
+        200
+      ]
+    },
+    "kabel": [],
+    "entwurf": {
+      "name": "Neue Elektroübung",
+      "teile": [
+        {
+          "id": "G1",
+          "bmk": "G1",
+          "zeichen": "wechselspannung",
+          "klemmen": [
+            "L",
+            "N"
+          ],
+          "punkt": [
+            140,
+            200
+          ],
+          "werte": {
+            "U": 24
+          },
+          "katalog": "quelle"
+        },
+        {
+          "id": "S1",
+          "bmk": "S1",
+          "zeichen": "taster-schliesser",
+          "klemmen": [
+            "3",
+            "4"
+          ],
+          "punkt": [
+            340,
+            200
+          ],
+          "katalog": "taster"
+        },
+        {
+          "id": "P1",
+          "bmk": "P1",
+          "zeichen": "klingel",
+          "klemmen": [
+            "X1",
+            "X2"
+          ],
+          "punkt": [
+            540,
+            200
+          ],
+          "werte": {
+            "Un": 12
+          },
+          "katalog": "glocke"
+        }
+      ],
+      "namen": {
+        "G1": "Wechselspannungsquelle",
+        "S1": "Taster",
+        "P1": "Glocke"
+      },
+      "knoten": {},
+      "front": {
+        "G1": [
+          140,
+          200
+        ],
+        "S1": [
+          340,
+          200
+        ],
+        "P1": [
+          540,
+          200
+        ]
+      },
+      "raeume": [
+        "Technikraum",
+        "Arbeitsraum"
+      ],
+      "auftrag": {
+        "text": "Schliesse die Glocke an. Beim Drücken des Tasters muss sie ertönen.",
+        "muster": [
+          {
+            "id": "a1",
+            "von": "G1:L",
+            "nach": "S1:3",
+            "ziel": "S1:3"
+          },
+          {
+            "id": "a2",
+            "von": "S1:4",
+            "nach": "P1:X1",
+            "ziel": "P1:X1"
+          },
+          {
+            "id": "a3",
+            "von": "P1:X2",
+            "nach": "G1:N",
+            "ziel": "G1:N"
+          }
+        ],
+        "start": [
+          {
+            "id": "a1",
+            "von": "G1:L",
+            "nach": "S1:3",
+            "ziel": "S1:3"
+          },
+          {
+            "id": "a2",
+            "von": "S1:4",
+            "nach": null,
+            "ziel": "P1:X1",
+            "abgezogen": true
+          },
+          {
+            "id": "a3",
+            "von": "P1:X2",
+            "nach": "G1:N",
+            "ziel": "G1:N"
+          }
+        ],
+        "prueffall": {
+          "signal": "P1",
+          "aktiv": true,
+          "temperatur": 20,
+          "sekunden": 0,
+          "stellungen": {
+            "S1": 1
+          }
+        }
+      },
+      "lernkopie": true
+    }
+  }
+}

@@ -110,7 +110,7 @@ elektrischen Summers in einer Schleife. Für den Summer in der Besuchsanzeige wi
 
 | Klang | Aufnahme | Lizenz |
 |---|---|---|
-| Taster | [Soft switch double click 1 · FOSSarts](https://freesound.org/s/740267/) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Schalter und Taster (einzelner Anschlag mit kurzer Gehäuseresonanz) | [Soft switch double click 1 · FOSSarts](https://freesound.org/s/740267/) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Relais | [A relay switch being activated · bassmosphere](https://freesound.org/s/384698/) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Hupe | [A Berlin Door Bell · qubodup](https://freesound.org/s/183995/) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Büroglocke | [bell.wav · mystiscool](https://freesound.org/s/7056/), gekürzter Ausschnitt mit Ein- und Ausblendung | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

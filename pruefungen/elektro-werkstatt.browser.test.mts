@@ -42,16 +42,22 @@ try {
       await labor.getByRole('heading', { name, exact: true }).waitFor();
     };
     const pin = (id: string) => labor.locator('.ta-inspektor button[data-aktion="pin"][data-id="' + id + '"]');
+    const hoerbar = (klang: string, phase: string) => page.waitForFunction(({ klang, phase }) =>
+      TemperaturalarmTon.protokoll.some(e => e.klang === klang && e.phase === phase), { klang, phase });
+    const tonprotokollLeeren = () => page.evaluate(() => { TemperaturalarmTon.protokoll.length = 0; });
 
     await anzeige('alarm', 'Temperaturalarm');
     await click('Ton einschalten');
     await taste('Ton ausschalten').waitFor();
     await arm('65 °C');
     await signal('P2 ertönt');
+    await tonprotokollLeeren();
     await click('S1 · Quittieren');
+    await hoerbar('taster', 'druck');
     await signal('P2 still');
     await signal('P1 leuchtet');
     await signal('K2 angezogen');
+    await hoerbar('relais', 'an');
     await click('Ton ausschalten');
     await click('Fehlersuche');
     await arm('65 °C');
@@ -84,7 +90,11 @@ try {
     await signal('Eintreten · Korridor leuchtet');
     await signal('Summer Korridor ertönt');
     await signal('Summer Korridor still');
+    await click('Ton einschalten');
+    await tonprotokollLeeren();
     await arm('Warten');
+    await hoerbar('wippe', 'an');
+    await click('Ton ausschalten');
     await signal('Warten · Büro leuchtet');
     await signal('Warten · Korridor leuchtet');
     await click('Fehlersuche');
@@ -118,7 +128,11 @@ try {
     await arm('S1 · Rufen');
     await signal('Büroglocke ertönt');
     await signal('Büroglocke still');
+    await click('Ton einschalten');
+    await tonprotokollLeeren();
     await click('Rufziel · Büro');
+    await hoerbar('wippe', 'an');
+    await click('Ton ausschalten');
     await arm('S1 · Rufen');
     await signal('Werkstatthorn ertönt');
     await signal('Werkstatthorn still');
@@ -138,7 +152,7 @@ try {
       for (const view of ['Geräteansicht', 'Grundriss', 'Installationsplan', 'Verdrahtung', 'Stromlaufschema']) {
         await click(view);
         if (mobil) {
-          assert.equal(await labor.getByRole('combobox', { name: 'Ansicht', exact: true }).locator('option:checked').textContent(), view);
+          assert.equal(await labor.locator('.ta-ansichten [aria-current="page"] span').textContent(), view);
         } else {
           assert.equal(await taste(view).getAttribute('aria-pressed'), 'true');
         }

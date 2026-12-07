@@ -58,7 +58,34 @@ try {
     };
     await labor.getByRole('heading', { name: 'Schaltplan aus Fachzeichnen', exact: true }).waitFor();
     assert.equal(await plan.locator('.ta-symbol').count(), 4);
+    const schrift = plan.locator('.ta-symbol[data-id="Q1"] .ta-geraet-id');
+    assert.ok(await schrift.evaluate(el => {
+      const matrix = (el as SVGTextElement).getScreenCTM();
+      return !!matrix && matrix.a > 0 && Math.abs(matrix.b) < .001;
+    }));
     await plan.locator('.ta-symbol[data-id="G1"]').getByText('230 V~', { exact: true }).waitFor();
+    if (!mobil) {
+      const sidebar = page.locator('#kante');
+      const breite = (await plan.boundingBox())!.width;
+      await sidebar.waitFor();
+      await click('Planfokus');
+      await sidebar.waitFor({ state: 'hidden' });
+      assert.ok((await plan.boundingBox())!.width > breite);
+      await labor.getByRole('button', { name: 'Planfokus' }).press('Escape');
+      await sidebar.waitFor();
+      assert.equal((await plan.boundingBox())!.width, breite);
+      await click('Planfokus');
+    } else {
+      const schema = plan.locator('svg.ta-plan');
+      await schema.locator('.ta-pin[data-id="G1:L"] text').waitFor();
+      await page.waitForFunction(() => document.querySelector('.ta-bild .ta-plan')?.getAttribute('data-kompakt') === 'true');
+      const klemme = schema.locator('.ta-pin[data-id="G1:L"]');
+      assert.equal(await klemme.locator('text').evaluate(el => getComputedStyle(el).opacity), '0');
+      await klemme.focus();
+      assert.equal(await klemme.locator('text').evaluate(el => getComputedStyle(el).opacity), '1');
+      await click('Zoom vergrössern');
+      await page.waitForFunction(() => document.querySelector('.ta-bild .ta-plan')?.getAttribute('data-kompakt') === 'false');
+    }
     await click('Plan einpassen');
     const [download] = await Promise.all([page.waitForEvent('download'), click('Projekt exportieren')]);
     const projekt = JSON.parse(await readFile((await download.path())!, 'utf8')).projekt;
@@ -75,7 +102,12 @@ try {
     await click('Stromlaufschema');
     await plan.locator(`.ta-ader[data-id="${ader.id}"]`).press('Enter');
     await page.locator('#toast.show').waitFor({ state: 'hidden' });
-    await bild('Plan-Uebernahme');
+    const planRand = (await plan.boundingBox())!;
+    const messRand = (await labor.locator('.ta-planstatus').boundingBox())!;
+    assert.ok(mobil ? messRand.y + messRand.height <= planRand.y : messRand.x >= planRand.x + planRand.width);
+    assert.equal(await plan.locator('.ta-plan-messung text').count(), 0);
+    assert.equal(await messung.locator('strong').count(), 1);
+    await bild('Elektro-Design');
     await click('Geräteansicht');
     assert.deepEqual(await plan.locator('.ta-pin.ta-aderende').evaluateAll(els =>
       els.map(el => el.getAttribute('data-id')).sort()), ['Q1:1', 'Q2:2']);
@@ -101,9 +133,9 @@ try {
     await click('Rote Messspitze setzen');
     await plan.locator('.ta-pin[data-id="G1:L"]').press('Enter');
     await messung.getByText('230 V', { exact: true }).waitFor();
-    await click('Messwert speichern');
+    await click('Messwert übernehmen');
     const verlauf = labor.getByRole('region', { name: 'Messprotokoll', exact: true });
-    const gespeicherteMessung = verlauf.getByRole('button', { name: /G1:L ↔ G1:N · 230 V/ });
+    const gespeicherteMessung = verlauf.getByRole('button', { name: /G1:L ↔ G1:N/ });
     await gespeicherteMessung.waitFor();
     await click('Messpunkte zurücksetzen');
     await gespeicherteMessung.click();
@@ -129,8 +161,8 @@ try {
     await dialog.getByRole('button', { name: 'Beispiel als Projekt öffnen' }).click();
     await click('Fehlersuche als Lernkopie öffnen');
     for (const pin of ['G1:L1', 'G1:L2']) await plan.locator(`.ta-pin[data-id="${pin}"]`).press('Enter');
-    await click('Messwert speichern');
-    await verlauf.getByRole('button', { name: /G1:L1 ↔ G1:L2 · (?:398(?:[.,]\d+)?|400) V/ }).waitFor();
+    await click('Messwert übernehmen');
+    await verlauf.getByRole('button', { name: /G1:L1 ↔ G1:L2/ }).waitFor();
     assert.deepEqual(fehler, []);
     await context.close();
     console.log((mobil ? 'Handy' : 'Desktop') + ': Übernahme, Schalten, Aderverfolgung, Etiketten, Kontaktspiegel und Fehlersuche geprüft.');

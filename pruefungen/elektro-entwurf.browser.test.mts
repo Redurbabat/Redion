@@ -178,7 +178,7 @@ try {
     await click('Als Startverdrahtung übernehmen');
     await click('Lernkopie erstellen');
     await click('Lösung prüfen');
-    await labor.getByRole('status').getByText(/Erwartet: aktiv/).waitFor();
+    await labor.getByRole('status').getByText(/sollte P1 ertönen\. Ist: inaktiv/).waitFor();
     await click('P1:X1 ist offen');
     await pin('P1:X1');
     await click('Lösung prüfen');

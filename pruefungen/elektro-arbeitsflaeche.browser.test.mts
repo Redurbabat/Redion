@@ -44,11 +44,15 @@ try {
     assert.equal(await taste('Lautstärken').isVisible(), false);
     assert.equal(await taste('Zweite Ansicht').isVisible(), false);
     assert.ok(await taste('Bauteil hinzufügen').isVisible());
-    assert.ok(await taste('Verdrahten').isVisible());
-    assert.ok(await taste('Spannung messen').isVisible());
+    assert.ok(await labor.getByRole('radio', { name: 'Zeichnen', exact: true }).isVisible());
+    assert.ok(await labor.getByRole('radio', { name: 'Messen', exact: true }).isVisible());
     const kompakt = labor.locator('.ta-bild');
     const y = await kompakt.evaluate(el => el.getBoundingClientRect().top);
-    assert.ok(y < (handy ? 410 : 320), 'Schaltung beginnt zu weit unten: ' + y);
+    // Absichtlich grösser als früher (Paket B): am Rechner braucht die Tätigkeitszeile eine
+    // zweite Zeile (320 → 380); am Telefon bricht die Kopfzeile wegen des Stromstatus um
+    // (am Telefon 438 px gemessen; unter 410 nur mit einer einzeiligen, seitlich rollenden Kopfzeile
+    // oder ohne Inhalte, beides nicht gewollt. Abstände allein bringen 438 → 422.)
+    assert.ok(y < (handy ? 440 : 380), 'Schaltung beginnt zu weit unten: ' + y);
     assert.ok((await kompakt.boundingBox())!.width >= (handy ? 298 : 1030));
     assert.ok(await labor.locator('.ta-inspektor').evaluate(el =>
       el.getBoundingClientRect().top > el.closest('.ta-arbeit')!.querySelector('.ta-bild')!.getBoundingClientRect().bottom));
@@ -73,17 +77,19 @@ try {
     if (ordner) await seite.screenshot({ path: join(ordner, handy ? 'Redion-Aufgeraeumt-Handy.png' : 'Redion-Aufgeraeumt-Desktop.png'),
       animations: 'disabled' });
 
-    const planBreite = (await kompakt.boundingBox())!.width;
+    const arbeitsbereich = labor.locator('.ta-haupt');
+    const planBreite = (await arbeitsbereich.boundingBox())!.width;
     await taste('Anschlüsse').click();
     assert.equal(await taste('Anschlüsse').getAttribute('aria-expanded'), 'true');
     const inspektor = labor.getByRole('complementary', { name: 'Anschlüsse und Messwerte' });
     if (handy) assert.equal(await inspektor.evaluate(el => getComputedStyle(el).position), 'fixed');
-    else assert.ok((await kompakt.boundingBox())!.width < planBreite);
+    else assert.ok((await arbeitsbereich.boundingBox())!.width < planBreite);
     await inspektor.getByRole('button', { name: 'M1', exact: true }).click();
     await inspektor.getByText('Motorenklemmenbrett · Stern', { exact: true }).waitFor();
     await inspektor.getByRole('button', { name: 'Zum Plan', exact: true }).click();
     assert.equal(await taste('Anschlüsse').getAttribute('aria-expanded'), 'false');
-    assert.equal((await kompakt.boundingBox())!.width, planBreite);
+    assert.equal((await arbeitsbereich.boundingBox())!.width, planBreite);
+    await labor.locator('.ta-planmeldung').getByText('Stromweg · M1').waitFor();
     assert.deepEqual(fehler, []);
     console.log((handy ? 'Handy' : 'Desktop') + ': Plan ab ' + Math.round(y) + ' px, Menüs und Anschlüsse geprüft.');
     await kontext.close();

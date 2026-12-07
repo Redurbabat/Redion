@@ -233,6 +233,16 @@ const Stromfluss = ((
     'taster-oeffner':    { art: 'schalter', stellungen: ZU_AUF('1', '2') },
     notaus:           { art: 'schalter', stellungen: ZU_AUF('1', '2') },
     endschalter:      { art: 'schalter', stellungen: AUF_ZU('3', '4') },
+    /* Werkstatt-Bauteile mit eigenen Klemmen. Der Positionsschalter ist ein
+       Schliesser, der in seiner Stellung bleibt (wie ein Schalter, nicht wie
+       ein Taster). Der Wahlschalter hat drei Stellungen: C verbindet in 1
+       mit 1, in 2 mit 2 und in 0 mit nichts. */
+    positionsschalter: { art: 'schalter', stellungen: AUF_ZU('13', '14') },
+    wahlschalter:      { art: 'schalter', stellungen: [
+      { name: '0', zu: [] },
+      { name: '1', zu: [['C', '1']] },
+      { name: '2', zu: [['C', '2']] }
+    ] },
     hauptschalter:    { art: 'schalter', stellungen: [
       { name: 'aus', zu: [] },
       { name: 'ein', zu: [['1', '2'], ['3', '4'], ['5', '6']] }
@@ -984,6 +994,13 @@ const Stromfluss = ((
 
   /** Der Widerstand eines Bauteils — eigener Wert schlägt Vorgabe. */
   const widerstandVon = (t: any, v: Verhalten): number => {
+    /* Eine Leistung P (Lampe, Motor) macht den Widerstand aus der
+       Nennspannung: R = Un² / P. Ohne P gilt der Wert R wie bisher. */
+    const leistung = t && t.werte && typeof t.werte.P === 'number' ? t.werte.P : NaN;
+    if (Number.isFinite(leistung) && leistung > 0) {
+      const un = typeof t.werte.Un === 'number' && Number.isFinite(t.werte.Un) && t.werte.Un > 0 ? t.werte.Un : 230;
+      return (un * un) / leistung;
+    }
     const eigen = t && t.werte && typeof t.werte.R === 'number' ? t.werte.R : NaN;
     if (Number.isFinite(eigen) && eigen > 0) return eigen;
     return (typeof v.wert === 'number' && v.wert > 0) ? v.wert : 1000;

@@ -1,6 +1,7 @@
 import { werkstattKlick, werkstattProjektwahl } from './elektro-bedienung.mts';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { chromium } from 'playwright';
 
 const html = await readFile(new URL('../redion-einzeldatei.html', import.meta.url), 'utf8');
@@ -66,7 +67,7 @@ try {
     await click('M1');
     await inspektor.getByRole('heading', { name: 'Motorenklemmenbrett · Stern' }).waitFor();
     await click('Wicklung U messen');
-    assert.match((await inspektor.locator('.ta-wert').textContent())!, /230(?:[.,]\d+)?\s*V/);
+    assert.match((await labor.locator('.ta-planmeldung .ta-wert').textContent())!, /230(?:[.,]\d+)?\s*V/);
     assert.equal(await graph.locator('.ta-ader[data-id="a1"].aktiv,.ta-ader[data-id="a2"].aktiv,.ta-ader[data-id="a3"].aktiv').count(), 3);
     await click('Geräteansicht');
     await graph.locator('.ta-motor-front').waitFor();
@@ -108,7 +109,7 @@ try {
     await click('M1');
     await inspektor.getByRole('heading', { name: 'Motorenklemmenbrett · Dreieck' }).waitFor();
     await click('Wicklung U messen');
-    assert.match((await inspektor.locator('.ta-wert').textContent())!, /39[78](?:[.,]\d+)?\s*V/);
+    assert.match((await labor.locator('.ta-planmeldung .ta-wert').textContent())!, /39[78](?:[.,]\d+)?\s*V/);
 
     const [pdf] = await Promise.all([page.waitForEvent('download'), projektClick('Plan als PDF speichern')]);
     await click('Grundriss');
@@ -132,8 +133,15 @@ try {
     await click('M1');
     await inspektor.getByText('G1 → M1 · 8.32 m').waitFor();
     await click('Kabeltyp von G1 bis M1');
+    await dialog.getByLabel('Kabelbezeichnung').fill('W-Motor');
     await dialog.getByLabel('Kabeltyp').fill('4 × 1.5 mm²');
     await dialog.getByRole('button', { name: 'Kabeltyp speichern' }).click();
+    const kabel = graph.getByRole('button', { name: 'W-Motor · G1 bis M1', exact: true });
+    assert.deepEqual(await kabel.locator('.ta-kabel-beschriftung').allTextContents(), ['W-Motor', 'W-Motor']);
+    await kabel.press('Enter');
+    const kabelstatus = labor.locator('.ta-planstatus');
+    await kabelstatus.getByText('W-Motor', { exact: true }).waitFor();
+    assert.ok(await kabelstatus.locator('.ta-kabelzuordnung li').count() >= 3);
     await click('Materialliste öffnen');
     await dialog.getByText('Gesamtlänge der Kabelwege · 8.32 m').waitFor();
     await dialog.getByText('4 × 1.5 mm² · 8.32 m', { exact: true }).waitFor();
@@ -182,6 +190,48 @@ try {
     await click('S2 · Fehlerstrom zuschalten');
     await labor.locator('.ta-schutz-aus').getByText(/F1 · FI\/RCD/).waitFor();
     assert.equal(await labor.locator('.ta-schutz-aus').count(), 1);
+
+    await beispiel('motorschutz');
+    await click('Stromzange');
+    const anzahl = await graph.locator('.ta-ader').count();
+    const statusZange = labor.locator('.ta-planstatus');
+    for (const phase of [1, 2, 3]) {
+      await graph.locator(`.ta-ader[data-id="a${phase}"]`).press('Enter');
+      await statusZange.getByText(`Stromzange · Ader ${phase} · L${phase}`, { exact: true }).waitFor();
+      assert.match(await statusZange.locator('.ta-wert').innerText(), /3[.,]83\s*A/);
+      assert.equal(await graph.locator('.ta-stromzange-symbol').count(), 1);
+    }
+    assert.equal(await graph.locator('.ta-ader').count(), anzahl);
+    const bilder = process.env.REDION_SCREENSHOTS;
+    if (bilder && !mobil) {
+      await graph.screenshot({ path: join(bilder, 'Redion-Stromzange-Drehstrom.png'), animations: 'disabled' });
+    }
+
+    await click('Verdrahten');
+    await graph.locator('.ta-symbol[data-id="Q1"]').press('Enter');
+    const anschluesse = labor.getByRole('button', { name: 'Anschlüsse', exact: true });
+    if (await anschluesse.getAttribute('aria-expanded') === 'false') await anschluesse.click();
+    await click('Bauteil bearbeiten');
+    await dialog.getByLabel('Auslöseschwelle in Ampere').fill('2');
+    await dialog.getByRole('button', { name: 'Bauteil speichern' }).click();
+    await labor.locator('.ta-schutz-aus').getByText(/Q1 · Motorschutzschalter/).waitFor();
+    await labor.locator('.ta-stromknopf').getByText('Schutz ausgelöst', { exact: true }).waitFor();
+    assert.equal(await graph.locator('.ta-ader.aktiv').count(), 0);
+    await click('Zum Plan');
+    await click('Geräteansicht');
+    await graph.locator('.ta-motorschutz-front.ausgeloest').getByText('0', { exact: true }).waitFor();
+    if (bilder && !mobil) {
+      await graph.screenshot({ path: join(bilder, 'Redion-Motorschutz-Geräteansicht.png'), animations: 'disabled' });
+    }
+    await click('Stromlaufschema');
+    await graph.locator('.ta-symbol[data-id="Q1"]').press('Enter');
+    await click('Anschlüsse');
+    await click('Bauteil bearbeiten');
+    await dialog.getByLabel('Auslöseschwelle in Ampere').fill('4');
+    await dialog.getByRole('button', { name: 'Bauteil speichern' }).click();
+    await click('Zum Plan');
+    await click('Q1 zurücksetzen');
+    assert.ok(await graph.locator('.ta-ader.aktiv').count() >= 6);
     assert.deepEqual(fehler, []);
     await context.close();
     console.log((mobil ? 'Touch' : 'Maus') + ': Drehstrom, Schutzauslösung, Messaufgabe, Gerätebibliothek und kalibrierter PDF-Plan offline geprüft.');
