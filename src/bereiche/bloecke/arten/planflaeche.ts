@@ -623,8 +623,9 @@ const Planflaeche = (() => {
       if (!messnotizen.length) return;
       // Freie BMK/Texte nie als Tabellenkalkulationsformel exportieren.
       const csvText = (wert: string): string => '"' + (/^[\s]*[=+\-@]|^[\t\r\n]/.test(wert) ? "'" : '') + wert.replace(/"/g, '""') + '"';
+      // Rundungsrauschen (230.00000000000003) nie als scheinbar exakten Messwert exportieren.
       const zeilen = ['Zeit (UTC);Rot;Schwarz;Spannung (V);Stromart;Schaltzustand',
-        ...messnotizen.map(m => [csvText(m.zeit), csvText(m.rot), csvText(m.schwarz), String(m.volt), m.art, csvText(m.zustand)].join(';'))];
+        ...messnotizen.map(m => [csvText(m.zeit), csvText(m.rot), csvText(m.schwarz), String(Number(m.volt.toPrecision(12))), m.art, csvText(m.zustand)].join(';'))];
       pruefHerunterladen('\uFEFF' + zeilen.join('\r\n') + '\r\n', 'Redion-Messprotokoll.csv', 'text/csv;charset=utf-8');
     });
     messprotokollMalen();
