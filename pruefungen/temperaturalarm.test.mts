@@ -1376,7 +1376,8 @@ test('Lernbeschriftungen: leere und falsche Antworten bestehen nicht, korrekte b
   const zurueck = m.lernBeschriftungSetzen(importiert, 'P1', '');
   assert.equal(m.fuerProjekt(zurueck).geraete.P1, '');
   assert.equal(m.pruefen(zurueck).bestanden, false);
-  assert.deepEqual(vorlage.entwurf.namen, original);
+  // Normalize the VM object to the test realm; still compare all names strictly.
+  assert.deepEqual(structuredClone(vorlage.entwurf.namen), original);
   for (const wert of [{ G1: 'unzulässig' }, { S1: '  ' }, { S1: 12 }, { S1: 'x'.repeat(46) }, []]) {
     assert.equal(m.istProjekt({ ...kopie, entwurf: { ...kopie.entwurf, lernBeschriftungen: wert } }), false);
   }
