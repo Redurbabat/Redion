@@ -15312,7 +15312,7 @@ body[data-bewegung="ruhig"] .sp-wrap .sp-flaeche .sp-umgelegt .sp-klinge{animati
 }
 .sp-wrap > .sp-studio-ansichten[hidden] {display:none}
 .sp-studio-ansichten button {
-  flex:0 0 auto; min-height:36px; padding:5px 12px;
+  flex:0 0 auto; min-height:44px; padding:5px 12px;
   border:1px solid transparent; border-radius:8px;
   color:var(--text-dim); background:transparent; font:inherit;
   font-size:13px; cursor:pointer;
@@ -15336,7 +15336,7 @@ body[data-bewegung="ruhig"] .sp-wrap .sp-flaeche .sp-umgelegt .sp-klinge{animati
   border-color:var(--accent-text); background:var(--bg-hover);
 }
 .sp-wrap .sp-spannung-knopf {
-  min-height:36px; flex:0 0 auto; padding:5px 10px;
+  min-height:44px; flex:0 0 auto; padding:5px 10px;
   background:var(--bg-card); color:var(--text); border:1px solid var(--line);
   border-radius:8px; font:inherit; font-size:13px; cursor:pointer;
 }
@@ -15423,13 +15423,14 @@ body[data-bewegung="ruhig"] .sp-wrap .sp-flaeche .sp-umgelegt .sp-klinge{animati
 .sp-geraet-aktiv .sp-geraet-led {background:#31b67b;box-shadow:0 0 5px #31b67b}
 .sp-geraet-front p {font-size:11px;margin:5px 0 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .sp-geraetekarte footer {display:flex;gap:5px;flex-wrap:wrap}
-.sp-geraetekarte button {min-height:36px;border:1px solid var(--line);border-radius:7px;background:var(--bg-card);color:var(--text);padding:5px 8px;font:inherit;font-size:12px;cursor:pointer}
+.sp-geraetekarte button {min-height:44px;border:1px solid var(--line);border-radius:7px;background:var(--bg-card);color:var(--text);padding:5px 8px;font:inherit;font-size:12px;cursor:pointer}
 .sp-geraetekarte button:disabled {opacity:.45;cursor:default}
 .sp-geraetekarte [data-geraet-schalten] {touch-action:none;user-select:none}
 @container sp (max-width:640px) {
   .sp-wrap > .sp-geraetefach:not([hidden]) {padding:7px}
   .sp-geraetekarten {grid-template-columns:repeat(2,minmax(0,1fr));max-height:235px}
   .sp-geraetekarte {padding:6px}
+  .sp-geraetekarte > header {flex-direction:column;align-items:stretch;gap:2px}
   .sp-geraetekarte button {min-height:44px;flex:1 0 auto}
 }
 
@@ -16395,14 +16396,14 @@ body[data-bewegung="ruhig"] .sp-wrap .sp-flaeche .sp-umgelegt .sp-klinge{animati
   flex: 1 1 0;
   gap: 5px;
   min-width: 0;
-  height: 44px;
+  min-height: 44px;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
 }
 .ta-labor .ta-schnelltreffer button {
   flex: 0 0 auto;
-  min-height: 38px;
+  min-height: 44px;
   padding: 5px 9px;
   white-space: nowrap;
   font-size: .82rem;
@@ -31684,12 +31685,12 @@ html[data-windows-titelleiste] body:is(.fokus, [data-dokument="an"]) #studio-bar
 }
 .sp-spannungslabor label { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .sp-spannungslabor select {
-  max-width: min(22ch, 46vw); min-height: 40px;
+  max-width: min(22ch, 46vw); min-height: 44px;
   color: var(--text); background: var(--bg); border: 1px solid var(--line);
   border-radius: 6px; padding: 5px 7px; font: inherit;
 }
 .sp-spannungslabor button {
-  min-height: 40px; font: inherit; color: var(--text);
+  min-height: 44px; font: inherit; color: var(--text);
   background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
   padding: 5px 9px; cursor: pointer;
 }
@@ -33195,7 +33196,7 @@ window.artKennt = artKennt;
 /* ===== quell/kern/einstellung/stand.js ===== */
 "use strict";
 /*! ERZEUGT — NICHT VON HAND ÄNDERN. Quelle: src/kern/einstellung/stand.ts (npm run bauen:ts). */
-const Stand = { fassung: 1839, inhalt: '6de619f74654ddbb', gebaut: '2026-12-07T08:12:09.814Z' };
+const Stand = { fassung: 1842, inhalt: 'b63af1e6cf5bb939', gebaut: '2026-12-07T21:22:56.844Z' };
 window.Stand = Stand;
 
 </script>
@@ -79014,6 +79015,7 @@ const Planflaeche = (() => {
         let spannungsmodus = false;
         let rot = '', schwarz = '';
         let messNetze = new Map();
+        const spannungsMesswert = () => Stromfluss.spannungZwischen(messNetze, z.ergebnis, rot, schwarz);
         const messnotizen = [];
         const spannungsPanel = document.createElement('section');
         spannungsPanel.className = 'sp-spannungslabor';
@@ -79045,7 +79047,7 @@ const Planflaeche = (() => {
         const messAnzeige = () => {
             if (!spannungsmodus || !z.simulation)
                 return;
-            const wert = Stromfluss.spannungZwischen(messNetze, z.ergebnis, rot, schwarz);
+            const wert = spannungsMesswert();
             const text = !rot || !schwarz ? 'Zwei Klemmen wählen' : wert === null ? 'Nicht bestimmbar'
                 : messwertText(wert, 'V') + (z.ergebnis?.wechsel ? ' ~ (Effektivwert)' : ' ⎓');
             if (messAusgabe.textContent !== text)
@@ -79067,7 +79069,7 @@ const Planflaeche = (() => {
             spannungsPanel.hidden = !spannungsmodus;
             wurzel.classList.toggle('sp-spannung-aktiv', spannungsmodus);
             if (spannungsmodus) {
-                const netze = Stromfluss.netze(z.plan);
+                const netze = planNetze(z.plan);
                 messNetze = netze.netzVon;
                 const optionen = netze.klemmen.filter(k => !k.intern && Number.isFinite(k.x) && Number.isFinite(k.y))
                     .map(k => {
@@ -79122,7 +79124,7 @@ const Planflaeche = (() => {
         messSpeichern.addEventListener('click', () => {
             if (!spannungsmodus || !z.simulation || messnotizen.length >= 100)
                 return;
-            const volt = Stromfluss.spannungZwischen(messNetze, z.ergebnis, rot, schwarz);
+            const volt = spannungsMesswert();
             if (volt === null)
                 return;
             const zustand = z.plan.teile.flatMap(t => {
