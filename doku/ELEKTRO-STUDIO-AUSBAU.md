@@ -1,6 +1,6 @@
 # Elektro Studio – Ausbau und Abnahme
 
-Stand: 6. Dezember 2026. Basis: PR #288 (e0905ed). Ziel: ein einziger Elektro-Studio-Editor auf Basis der vorhandenen Planflaeche (Fachzeichnen). Die Werkstatt bleibt nur bis zur verifizierten Übernahme ihrer Funktionen und Bestandsprojekte verfügbar. Schweizer Lernmodell, keine Freigabe oder Messung realer Installationen.
+Stand: 7. Dezember 2026. Basis: PR #288 (e0905ed), gemeinsame CAD-Ansichten inzwischen über PR #289 und #290 in `main` (67682fd). Ziel: ein einziger Elektro-Studio-Editor auf Basis der vorhandenen Planflaeche (Fachzeichnen). Die Werkstatt bleibt nur bis zur verifizierten Übernahme ihrer Funktionen und Bestandsprojekte verfügbar. Schweizer Lernmodell, keine Freigabe oder Messung realer Installationen.
 
 ## Phase 1 – im Entwicklungszweig geändert
 
@@ -52,6 +52,19 @@ Physische Geräteansicht, Grundriss, vollständige Übernahme der Werkstatt-Mess
 - Neue Ansicht Geräte: modellhafte Fronten mit den Anschlussnummern der vorhandenen CAD-Bauteile, Live-Zustand und verfügbaren U/I-Werten. Schaltbare Geräte verwenden dieselben Schalterstellungen und denselben Solver wie der Schaltplan. Taster teilen die Halte-/Loslasslogik für Maus, Touch und Tastatur; Fokuswechsel löst den Taster.
 - Gerätebedienung ist keine zweite Zeichnung, keine Herstellerabbildung und keine frei platzierbare mechanische Installationswand. Physischer Grundriss, Geräteplatzierung, Bestandsmigration, weitere Messgeräte und Lernaufgaben bleiben offen.
 - Browsertest und Screenshot-Aufnahme für die Gerätebedienung ergänzt. Die neuen Änderungen benötigen einen erfolgreichen Build und Testlauf.
+
+## Abnahme und Korrekturen am 7. Dezember 2026
+
+- Die Browserprüfung der Schaltplanübernahme, der eigenen Lernübungen und der Zeichenfläche bestand auf REDHome mit Windows Edge jeweils für Desktop und 390-px-Handyansicht. Dabei entstanden echte Screenshots der gemeinsamen CAD-Ansichten. Das ist keine Abnahme auf einem realen iPhone und kein Nachweis eines neuen installierten Windows-Pakets.
+- In den schmalen Gerätekarten stehen Kennzeichen und Gerätename jetzt untereinander. Der neue Browserfall reproduzierte vorher den fehlerhaften Umbruch von `Wechselspannungsquelle` (zwei Textzeilen statt einer). Zwei Kartenspalten und der begrenzte scrollbare Gerätebereich bleiben erhalten.
+- Ansichts-, Mess-, Geräte- und Schnellzeichenknöpfe erhalten mindestens 44 px Höhe auch mit Mausbedienung. Der Schnelltrefferbereich kann mit seinen Knöpfen und der horizontalen Scrollleiste wachsen. Die Bestandsgrenze für kleinere Trefferflächen wird nicht angehoben.
+- Messanzeige und Messprotokoll lesen denselben aktuellen Spannungswert über eine gemeinsame Funktion; der Messmodus nutzt die vorhandene Netzabfrage. Kein Messwert-Cache, keine zweite Topologie. Die Querverweisprüfung behält ihre Grenze von 123 Paaren und 511 Zugriffen.
+- Die Fangradiusprüfung berücksichtigt ausdrücklich die neue Messspitze als vierte Verwendung neben Leitungsstart, Vorschau und Ende.
+- Die Screenshot-Aufnahme öffnet die tatsächliche Grossansicht, wartet auf verschwundene Hinweise und fotografiert den Browserausschnitt. Anschliessend wird der vorherige Vollbildzustand wiederhergestellt. Bilder werden nicht nachbearbeitet und nicht ins Git-Repository aufgenommen.
+- Die zuvor fehlgeschlagenen Prüfungen `test402` (4/4), `test537` (18/18) und `test635` (9/9) sind nach den Korrekturen gezielt bestanden; ebenso TypeScript, Browser-Build, Einzeldatei und Dienststandprüfung. Der abschliessende Edge-Browserlauf mit Screenshot-Aufnahme bestand auf Desktop (1440 × 1100) und emuliertem Handy (390 × 950) am identischen HTML-Blob `221b182efe9debe584049f014f1ffd2863518dbc` (v1842, Inhalt `b63af1e6cf5bb939`). Am 7. Dezember blockierte die automatische Freigabeprüfung zunächst den Push mangels ausdrücklicher Veröffentlichungsfreigabe. Am 8. Dezember gab der Nutzer das Hochladen, den Pull Request und die Zusammenführung nach erfolgreicher CI frei. Der Integrationsnachweis wird im zugehörigen Pull Request festgehalten.
+- Graphify konnte in dieser Umgebung nicht aktualisiert werden: CLI und dokumentierte Installationsquelle fehlen. Der bestehende Bericht bleibt als älterer Orientierungsstand gekennzeichnet; kein neuer Graph-Nachweis wird behauptet.
+
+Die offene Bestandsmigration und die fehlenden Werkstattfunktionen werden durch diese Abnahme nicht als erledigt gezählt.
 
 ## Weiterer Ausbau (nicht als erledigt zählen)
 

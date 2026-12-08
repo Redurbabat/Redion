@@ -957,14 +957,14 @@
   flex: 1 1 0;
   gap: 5px;
   min-width: 0;
-  height: 44px;
+  min-height: 44px;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
 }
 .ta-labor .ta-schnelltreffer button {
   flex: 0 0 auto;
-  min-height: 38px;
+  min-height: 44px;
   padding: 5px 9px;
   white-space: nowrap;
   font-size: .82rem;

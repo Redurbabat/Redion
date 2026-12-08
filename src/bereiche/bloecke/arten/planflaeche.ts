@@ -513,6 +513,9 @@ const Planflaeche = (() => {
     let spannungsmodus = false;
     let rot = '', schwarz = '';
     let messNetze: ReadonlyMap<string, number> = new Map();
+    // Anzeige und Protokoll lesen denselben aktuellen Wert, ohne Messwert-Cache.
+    const spannungsMesswert = (): number | null =>
+      Stromfluss.spannungZwischen(messNetze, z.ergebnis, rot, schwarz);
     // Protokoll der aktuellen Editorsitzung. Keine zweite Netzliste und
     // keine Veränderung an der Zeichnung durch das Festhalten eines Messwertes.
     type Messnotiz = { zeit: string; rot: string; schwarz: string; volt: number; art: 'AC' | 'DC'; zustand: string };
@@ -546,7 +549,7 @@ const Planflaeche = (() => {
     };
     const messAnzeige = (): void => {
       if (!spannungsmodus || !z.simulation) return;
-      const wert = Stromfluss.spannungZwischen(messNetze, z.ergebnis, rot, schwarz);
+      const wert = spannungsMesswert();
       const text = !rot || !schwarz ? 'Zwei Klemmen wählen' : wert === null ? 'Nicht bestimmbar'
         : messwertText(wert, 'V') + (z.ergebnis?.wechsel ? ' ~ (Effektivwert)' : ' ⎓');
       if (messAusgabe.textContent !== text) messAusgabe.textContent = text;
@@ -567,7 +570,7 @@ const Planflaeche = (() => {
       spannungsPanel.hidden = !spannungsmodus;
       wurzel.classList.toggle('sp-spannung-aktiv', spannungsmodus);
       if (spannungsmodus) {
-        const netze = Stromfluss.netze(z.plan);
+        const netze = planNetze(z.plan);
         messNetze = netze.netzVon;
         const optionen = netze.klemmen.filter(k => !k.intern && Number.isFinite(k.x) && Number.isFinite(k.y))
           .map(k => {
@@ -599,7 +602,7 @@ const Planflaeche = (() => {
     });
     messSpeichern.addEventListener('click', () => {
       if (!spannungsmodus || !z.simulation || messnotizen.length >= 100) return;
-      const volt = Stromfluss.spannungZwischen(messNetze, z.ergebnis, rot, schwarz);
+      const volt = spannungsMesswert();
       if (volt === null) return;
       const zustand = (z.plan.teile as { id: string; zeichen: string; bmk: string }[]).flatMap(t => {
         const { st } = schaltart(t.zeichen);
