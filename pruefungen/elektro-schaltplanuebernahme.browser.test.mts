@@ -48,7 +48,18 @@ try {
     assert.equal(vorherPlan, 1);
     const studioBild = async (name: string) => {
       if (!process.env.REDION_SCREENSHOTS) return;
-      await editor.screenshot({ path: join(process.env.REDION_SCREENSHOTS, 'Studio-' + name + (mobil ? '-Handy.png' : '-Desktop.png')), animations: 'disabled' });
+      // Die Grossansicht fotografieren: Elementbilder im Seitenroller enthalten
+      // sonst leere oder von der festen App-Navigation verdeckte Bereiche.
+      const alreadyFull = await editor.evaluate(el => el.classList.contains('sp-voll'));
+      if (!alreadyFull) await editor.getByRole('button', { name: 'Vollbild', exact: true }).click();
+      try {
+        await page.locator('#toast.show').waitFor({ state: 'hidden' });
+        await page.evaluate(() => new Promise<void>(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        await page.screenshot({ path: join(process.env.REDION_SCREENSHOTS, 'Studio-' + name + (mobil ? '-Handy.png' : '-Desktop.png')), animations: 'disabled' });
+      } finally {
+        if (!alreadyFull) await editor.getByRole('button', { name: 'Vollbild beenden', exact: true }).click();
+      }
     };
     await studioBild('Schaltplan');
     const ansichten = editor.getByRole('navigation', { name: 'Elektro Studio Ansichten' });
@@ -72,6 +83,14 @@ try {
     await geraete.waitFor();
     assert.equal(await geraete.locator('.sp-geraetekarte').count(), 4);
     assert.ok(await geraete.locator('.sp-geraet-klemme').count() >= 8);
+    if (mobil) {
+      const nameLines = await geraete.locator('.sp-geraetekarte > header small').first().evaluate(label => {
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        return range.getClientRects().length;
+      });
+      assert.equal(nameLines, 1, 'Wechselspannungsquelle bleibt bei 390 px ohne abgetrennte Wortendung lesbar.');
+    }
     const schalter = geraete.getByRole('button', { name: 'Q1 schalten', exact: true });
     assert.ok(await schalter.isDisabled());
     await editor.locator('.sp-start').click();
@@ -107,9 +126,7 @@ try {
     const reset = spannung.getByRole('button', { name: 'Messspitzen zurücksetzen' });
     await reset.scrollIntoViewIfNeeded();
     await reset.click({ trial: true });
-    if (process.env.REDION_SCREENSHOTS) {
-      await page.screenshot({ path: join(process.env.REDION_SCREENSHOTS, 'Studio-Spannungsmessung' + (mobil ? '-Handy.png' : '-Desktop.png')), animations: 'disabled' });
-    }
+    await studioBild('Spannungsmessung');
     const festhalten = spannung.getByRole('button', { name: 'Messwert festhalten', exact: true });
     await festhalten.click();
     assert.equal(await spannung.locator('[data-mess-anzahl]').textContent(), '(1)');
@@ -126,10 +143,7 @@ try {
     assert.ok(csvPfad);
     const protokollText = await readFile(csvPfad, 'utf8');
     assert.match(protokollText, /"G1:L";"G1:N";230(?:\.0+)?;AC;/);
-    if (process.env.REDION_SCREENSHOTS) await page.screenshot({
-      path: join(process.env.REDION_SCREENSHOTS, 'Studio-Messprotokoll' + (mobil ? '-Handy.png' : '-Desktop.png')),
-      animations: 'disabled'
-    });
+    await studioBild('Messprotokoll');
     await protokoll.getByRole('button', { name: 'Messwert 1 entfernen' }).click();
     assert.equal(await spannung.locator('[data-mess-anzahl]').textContent(), '(0)');
     assert.equal(await protokoll.getByRole('button', { name: 'CSV exportieren' }).isDisabled(), true);

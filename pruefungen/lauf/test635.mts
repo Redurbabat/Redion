@@ -141,9 +141,11 @@ test('Ausgeliefertes Schaltplan-JavaScript faengt die gleichen sichtbaren Klemme
   assert.equal(live.fangeAnschluss(nurVersteckt, { x: 100, y: 100 }, 24), null);
 });
 
-test('Planflaeche benutzt denselben Radius bei Start, Vorschau und Ende', () => {
+test('Planflaeche benutzt denselben Radius bei Start, Vorschau, Ende und Messspitze', () => {
   const verwendungen = editor.match(/anschlussFangRadius\(svg, e\.pointerType\)/g) || [];
-  assert.equal(verwendungen.length, 3);
+  // Die Spannungsmessung faengt eine Klemme wie das Leitungszeichnen.
+  assert.equal(verwendungen.length, 4);
+  assert.match(editor, /if \(spannungsmodus\) \{\s*const fang = Schaltplan\.fangeAnschluss\(z\.plan, roh, anschlussFangRadius\(svg, e\.pointerType\)\);/);
   assert.match(editor, /fangeAnschluss\(z\.plan, roh, anschlussFangRadius\(svg, e\.pointerType\)\)/);
   assert.match(editor, /getScreenCTM\(\)/);
   assert.match(editor, /if \(!svg\) \{ male\(\); return; \}/);

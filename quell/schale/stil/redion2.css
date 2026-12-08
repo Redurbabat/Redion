@@ -1062,12 +1062,12 @@ html[data-windows-titelleiste] body:is(.fokus, [data-dokument="an"]) #studio-bar
 }
 .sp-spannungslabor label { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .sp-spannungslabor select {
-  max-width: min(22ch, 46vw); min-height: 40px;
+  max-width: min(22ch, 46vw); min-height: 44px;
   color: var(--text); background: var(--bg); border: 1px solid var(--line);
   border-radius: 6px; padding: 5px 7px; font: inherit;
 }
 .sp-spannungslabor button {
-  min-height: 40px; font: inherit; color: var(--text);
+  min-height: 44px; font: inherit; color: var(--text);
   background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
   padding: 5px 9px; cursor: pointer;
 }
