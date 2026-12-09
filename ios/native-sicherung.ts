@@ -44,6 +44,108 @@ declare const Register: { menueband?: { melde: (eintrag: {
 }) => boolean } };
 declare const UI: { toast: (message: string) => void };
 
+const REDHOME_RUFANLAGE = 'http://redhome/inhalte/Rufanlage-6-V-Glocke-und-12-V-Tueroeffner.html';
+const REDHOME_RUFANLAGE_TITEL = 'Rufanlage · 6-V-Glocke und 12-V-Türöffner';
+declare const Konten: { darf: (aktion: string, seite?: string) => boolean };
+
+function starteRedHomeOrdner(ready: () => boolean) {
+  const code = 'ios.redhome.rufanlage.v1';
+  let laeuft = false;
+  let fertig = false;
+  let versuche = 0;
+  let warten: ReturnType<typeof setTimeout> | undefined;
+  const darf = (seite?: string) => typeof Konten === 'undefined' ||
+    typeof Konten.darf !== 'function' || (seite ? Konten.darf('bearbeiten', seite) : Konten.darf('bearbeiten'));
+  const vorhanden = (seite: any) => seite?.alive !== false && seite?.type === 'page';
+
+  const beenden = () => {
+    fertig = true;
+    clearTimeout(warten);
+    window.removeEventListener('hashchange', versuchen);
+    window.removeEventListener('focus', versuchen);
+    document.removeEventListener('visibilitychange', versuchen);
+  };
+  async function ablegen() {
+    if (!ready() || typeof Store === 'undefined' || !Store?.cache || !darf() ||
+        typeof Store.rootPages !== 'function' || typeof Store.flush !== 'function' ||
+        Store.speichertNicht?.()) return;
+    if (Store.getMeta(code)) { beenden(); return; }
+
+    const wurzel = Store.rootPages();
+    const name = wurzel.some((p: any) => p.text === 'Schaltungen' && (p.heftArt !== 'fach' || !darf(p.id)))
+      ? 'Schaltungen · REDHome' : 'Schaltungen';
+    const ordner = wurzel.find((p: any) => vorhanden(p) && p.text === name &&
+      p.heftArt === 'fach' && darf(p.id)) || Store.addPage(null, { text: name, icon: '📁', heftArt: 'fach' });
+    if (!ordner?.id) return;
+    const seite = Store.childrenOf(ordner.id).find((p: any) => vorhanden(p) &&
+      p.text === REDHOME_RUFANLAGE_TITEL && darf(p.id)) ||
+      Store.addPage(ordner.id, { text: REDHOME_RUFANLAGE_TITEL, icon: '⚡' });
+    if (!seite?.id) return;
+    if (!Store.childrenOf(seite.id).some((b: any) => b.type === 'bookmark' && b.src === REDHOME_RUFANLAGE)) {
+      Store.addBlock(seite.id, 'bookmark', { text: 'Rufanlage starten', src: REDHOME_RUFANLAGE });
+    }
+    await Store.flush();
+    if (Store.speichertNicht?.()) return;
+    Store.setMeta(code, true);
+    await Store.flush();
+    beenden();
+  }
+  function versuchen() {
+    if (fertig || laeuft || document.hidden) return;
+    if (!ready()) {
+      clearTimeout(warten);
+      if (versuche++ < 50) warten = setTimeout(versuchen, 400);
+      return;
+    }
+    laeuft = true;
+    void ablegen().catch(error => console.warn('[REDHome] Rufanlage konnte nicht abgelegt werden.', error))
+      .finally(() => { laeuft = false; });
+  }
+
+  // The bookmark is rendered by Redion. Only this exact URL can use the local
+  // HTTP viewer exception. All other links use their existing route rules.
+  document.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey ||
+        event.metaKey || event.altKey || event.shiftKey || !(event.target instanceof Element)) return;
+    const link = event.target.closest<HTMLAnchorElement>('a[href][target="_blank"]');
+    if (link?.href !== REDHOME_RUFANLAGE || link.hasAttribute('download')) return;
+    event.preventDefault();
+    oeffneRedHome(REDHOME_RUFANLAGE);
+  }, true);
+  window.addEventListener('hashchange', versuchen);
+  window.addEventListener('focus', versuchen);
+  document.addEventListener('visibilitychange', versuchen);
+  versuchen();
+}
+
+const REDHOME = 'http://redhome/';
+const REDHOME_EINSTELLUNGEN = REDHOME + 'einstellungen';
+
+function oeffneRedHome(ziel: string) {
+  if (ziel !== REDHOME && ziel !== REDHOME_EINSTELLUNGEN && ziel !== REDHOME_RUFANLAGE) return;
+  void Browser.open({ url: ziel, presentationStyle: 'fullscreen' }).catch(() => {
+    const meldung = 'REDHome konnte nicht geöffnet werden. Prüfe die Verbindung zu Tailscale.';
+    if (typeof UI !== 'undefined') UI.toast(meldung);
+    else alert(meldung);
+  });
+}
+
+function integriereRedHomeEinstellungen() {
+  if (typeof DeviceIntegration === 'undefined' || typeof DeviceIntegration.overview !== 'function') return;
+  const bisher = DeviceIntegration.overview;
+  DeviceIntegration.overview = () => '<section class="dev-overview" aria-label="REDHome">' +
+    '<h3>REDHome</h3><dl><dt>Mini-PC</dt><dd>Feste Adresse <code>redhome</code> über Tailscale</dd></dl>' +
+    '<div class="dev-actions"><button type="button" data-redhome="inhalte">REDHome-Inhalte öffnen</button>' +
+    '<button type="button" data-redhome="einstellungen">Verbindung und Aktualisierung</button></div>' +
+    '</section>' + bisher();
+  document.addEventListener('click', event => {
+    const button = event.target instanceof Element && event.target.closest<HTMLElement>('button[data-redhome]');
+    if (!button || event.defaultPrevented) return;
+    if (button.dataset.redhome === 'inhalte') oeffneRedHome(REDHOME);
+    if (button.dataset.redhome === 'einstellungen') oeffneRedHome(REDHOME_EINSTELLUNGEN);
+  });
+}
+
 function registerRedHomeInhalte() {
   if (typeof Register === 'undefined' || !Register.menueband) return;
   Register.menueband.melde({
@@ -57,11 +159,7 @@ function registerRedHomeInhalte() {
     tun: () => {
       // Open the fixed Tailnet entry in the isolated iOS browser sheet.
       // Do not navigate the Capacitor web view or pass it Redion data.
-      void Browser.open({ url: 'http://redhome/', presentationStyle: 'fullscreen' }).catch(() => {
-        const message = 'REDHome konnte nicht geöffnet werden. Prüfe, ob Tailscale verbunden ist.';
-        if (typeof UI !== 'undefined') UI.toast(message);
-        else alert(message);
-      });
+      oeffneRedHome(REDHOME);
     }
   });
 }
@@ -99,6 +197,7 @@ if (Capacitor.getPlatform() === 'ios' && Capacitor.isNativePlatform()) {
   const prepare = () => {
     installIosNativeLayout(document);
     registerRedHomeInhalte();
+    integriereRedHomeEinstellungen();
     return startIosNativeFeel({
     document,
     haptics: Haptics,
@@ -128,6 +227,8 @@ if (Capacitor.getPlatform() === 'ios' && Capacitor.isNativePlatform()) {
     eventName: 'ablage.geladen',
     document
   });
+  starteRedHomeOrdner(() => readiness.ready());
+
   // Home shortcuts and widget deep links use the same startup/lock guard
   // as incoming documents. Existing navigation remains the only router.
   (globalThis as any).RedionNativeShortcut =
