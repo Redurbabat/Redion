@@ -32,6 +32,39 @@ declare const Store: any;
 declare const App: any;
 declare const Ereignisse: any;
 declare const DeviceIntegration: any;
+declare const Register: { menueband?: { melde: (eintrag: {
+  reiter: string;
+  gruppe: string;
+  id: string;
+  name: string;
+  zeichen: string;
+  hinweis: string;
+  gross: boolean;
+  tun: () => void;
+}) => boolean } };
+declare const UI: { toast: (message: string) => void };
+
+function registerRedHomeInhalte() {
+  if (typeof Register === 'undefined' || !Register.menueband) return;
+  Register.menueband.melde({
+    reiter: 'elektro',
+    gruppe: 'Üben',
+    id: 'e-redhome-inhalte',
+    name: 'REDHome-Inhalte',
+    zeichen: 'bolt',
+    gross: true,
+    hinweis: 'Schaltungslabor und neue Dateien vom Mini-PC. Tailscale muss verbunden sein.',
+    tun: () => {
+      // Open the fixed Tailnet entry in the isolated iOS browser sheet.
+      // Do not navigate the Capacitor web view or pass it Redion data.
+      void Browser.open({ url: 'http://redhome/', presentationStyle: 'fullscreen' }).catch(() => {
+        const message = 'REDHome konnte nicht geöffnet werden. Prüfe, ob Tailscale verbunden ist.';
+        if (typeof UI !== 'undefined') UI.toast(message);
+        else alert(message);
+      });
+    }
+  });
+}
 
 const saveFile = withNativeExportFeedback(createNativeFileExporter({
   filesystem: Filesystem,
@@ -65,6 +98,7 @@ if (Capacitor.getPlatform() === 'ios' && Capacitor.isNativePlatform()) {
   // touch selection and the existing theme change.
   const prepare = () => {
     installIosNativeLayout(document);
+    registerRedHomeInhalte();
     return startIosNativeFeel({
     document,
     haptics: Haptics,
