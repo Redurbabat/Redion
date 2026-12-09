@@ -2,6 +2,11 @@ name: Redion iPhone IPA
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/ios-redhome-inhalte]
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios-ipa.yml'
   pull_request:
     branches: [main]
     paths:
