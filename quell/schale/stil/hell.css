@@ -13,13 +13,13 @@
 /* --- Hellmodus ------------------------------------------------------------ */
 html[data-theme="light"]{
   --bg:        #ffffff;
-  --bg-side:   #fbfbfa;
-  --bg-card:   #f7f7f5;
-  --bg-hover:  #efefee;
+  --bg-side:   #f9f8f7;
+  --bg-card:   #f6f5f4;
+  --bg-hover:  #efeeee;
   --bg-input:  #f1f1ef;
-  --line:      #e9e9e7;
+  --line:      #e6e5e3;
   --line-soft: #f1f1ef;
-  --text:      #37352f;
+  --text:      #2c2c2b;
   /* NACHGEDUNKELT AM 7. AUGUST, und der Grund ist eine Rechnung, kein
      Geschmack. Diese beiden Werte stammen aus Notions heller Palette und
      lagen unter der Lesbarkeitsgrenze:
@@ -31,8 +31,8 @@ html[data-theme="light"]{
      nicht mehr. Genau diese Sorte Fehler sieht man nicht: 4.4:1 und 4.6:1
      wirken gleich, und nur eines davon kann jemand mit schwachen Augen
      lesen. Gefunden hat es `test127`, nicht das Auge. */
-  --text-dim:  #66655f;
-  --text-faint:#82817e;
+  --text-dim:  #5f5e59;
+  --text-faint:#73706b;
   /* ==========================================================================
    * DIE SCHATTENLEITER (E204)
    * --------------------------------------------------------------------------
@@ -59,7 +59,7 @@ html[data-theme="light"]{
    * Farbe. `rgba(15,15,15,.06)` ist auf Weiss eine zarte Kante und auf
    * #1a1a1a unsichtbar. E159 hat genau diesen Fehler einmal gekostet.
    * ======================================================================= */
-  --shadow-1: 0 1px 2px rgba(15,15,15,.04), 0 2px 6px rgba(15,15,15,.03);
+  --shadow-1: 0 0.175px 1.041px rgba(0,0,0,.01), 0 0.8px 2.925px rgba(0,0,0,.02), 0 2.025px 7.847px rgba(0,0,0,.027), 0 4px 18px rgba(0,0,0,.04);
   --shadow-2: 0 2px 6px rgba(15,15,15,.05), 0 8px 20px rgba(15,15,15,.06);
   --shadow-3: 0 8px 28px rgba(15,15,15,.12);
   --shadow-4: 0 12px 40px rgba(15,15,15,.16);
@@ -117,7 +117,7 @@ html[data-theme="light"]{
      #6D4AFF auf Weiss hätte als Fläche 3,57 — genug für ein Bedienelement,
      zu wenig für die ruhige Wirkung, die eine helle Oberfläche braucht.
      #7C3AED hat 5,70, und Weiss darauf ebenfalls 5,70. */
-  --accent:      #7c3aed;
+  --accent:      #2383e2;
   --auf-accent:  #ffffff;
   /* Beim Überfahren DUNKLER — die Gegenrichtung zum Dunkelmodus, aus
      demselben Grund: auf weissem Grund liest sich „mehr Farbe" als aktiv.
@@ -126,7 +126,7 @@ html[data-theme="light"]{
   /* Im Hellmodus reicht derselbe Wert für Fläche und Tinte: 5,70 auf
      Weiss, 5,31 auf der Karte. Dass er hier zusammenfällt und im
      Dunkelmodus nicht, ist genau der Grund, warum es zwei Marken sind. */
-  --accent-text: #7c3aed;
+  --accent-text: #1a6bc4;
   --accent-schwach: rgba(124,58,237,.12);
   --accent-warm: #ea580c;
 
