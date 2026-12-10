@@ -72230,3 +72230,42 @@ Fortschritt und die weiterhin offenen Kategorien stehen in `doku/AFFINE-ZIEL-PR2
 
 Der vollständige AFFiNE-Katalog ist damit noch nicht pauschal abgenommen.
 Prüfergebnisse, Bildartefakte und echte native Nachweise stehen beim laufenden Ziel.
+
+## E833 · Stromrichtung im Elektro Studio sichtbar unterscheiden
+
+8. Dezember 2026 · Redur: „Verbessere die strom richtung sollte sichtbar sein
+das man unterscheiden kann“.
+
+Die bestehende Richtung aus dem Stromfluss-Solver bleibt die einzige Quelle.
+Ein gefüllter Einzelpfeil zeigt die technische DC-Richtung, ein Doppelpfeil
+die wechselnde AC-Richtung. Das zugehörige Klemmenpaar steht sichtbar unter
+dem Pfeil. Form und Text unterscheiden die Zustände auch ohne Farbe. Eine
+Legende erklärt Gleichstrom, Wechselstrom, fehlenden Stromfluss oder eine
+ungültige beziehungsweise nicht konvergierte Berechnung. Bei den beiden
+letztgenannten Zuständen wird keine Richtung behauptet.
+
+Die Marke steht ausserhalb des Symbolrahmens: bevorzugt links bei vertikaler,
+oberhalb bei horizontaler Stromachse. Überdeckt sie ein Nachbarsymbol oder
+eine Beschriftung, prüft die Planfläche die anderen direkt angrenzenden
+Seiten. Bei dichtem Plan gewinnt die kleinste Überdeckung; eine beliebig
+dichte Zeichnung wird damit nicht pauschal kollisionsfrei. Umpolen verändert
+nur die Pfeilrichtung, nicht den Platz der Marke. Die Planfläche gleicht die tatsächliche SVG-Skalierung
+aus, damit Pfeil und Schrift beim Einpassen und Zoomen auf Desktop und Handy
+lesbar bleiben. Elektrische Klemmen, Leitungsgeometrie und gespeicherte Pläne
+ändern sich dadurch nicht.
+
+E733 bleibt gültig: die Netzstromwerte liefern keine gerichteten Ströme pro
+Leitungssegment. Die bisherigen wandernden Striche folgten nur der
+Zeichenreihenfolge und konnten eine falsche Richtung nahelegen. Stattdessen
+markiert eine neutrale, langsame Opazitätspulsierung aktive Netze. Bei
+Systemruhe, „Ruhige Darstellung“ und Pause bleibt das Muster statisch.
+Pfeile und Klemmenbeschriftung bewegen sich dabei nicht.
+
+Der neue Browserwächter muss gegen v1842 an der fehlenden Richtungslegende
+scheitern und den neuen Stand in vier Desktop-/Handy-/Theme-Kontexten prüfen.
+Er verwendet echte DC-/AC-Schaltungen, Umpolen, offene Kontakte, unlösbare
+Parallelquellen und einen nicht konvergierenden Selbstunterbrecher.
+Test604 hält die Modellrichtung, unterscheidbare Pfeilspitzen, Klemmentexte,
+zugängliche Namen und die Lage an gedrehten beziehungsweise gespiegelten
+FI- und Drehstromsymbolen. Bilder und aktuelle Prüfergebnisse werden im
+Ausbauprotokoll und im zugehörigen Pull Request festgehalten.

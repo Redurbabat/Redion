@@ -14793,6 +14793,17 @@ body[data-bewegung="ruhig"] .dev-actions button:active{transform:none}
 .sp-wrap .sp-palette.sp-pal-kompakt .sp-pal-header-actions [data-p-compact]{min-width:45px}
 
 /* ── aus redion-live-labor.css ── */
+.sp-wrap .sp-strom-legende{display:flex; align-items:center; gap:10px; flex-shrink:0;
+  min-width:0; padding:7px 12px; color:var(--text); background:var(--bg-card);
+  border-bottom:1px solid var(--line); font-size:12px; line-height:1.4}
+.sp-wrap .sp-strom-legende[hidden]{display:none}
+.sp-strom-legende > svg{width:32px; height:24px; flex:none; fill:none;
+  stroke:var(--text-dim); stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round}
+.sp-strom-legende[data-stromart="dc"] > svg{stroke:var(--sp-richtung-dc)}
+.sp-strom-legende[data-stromart="ac"] > svg{stroke:var(--sp-richtung-ac)}
+.sp-strom-legende > div{display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 12px; min-width:0}
+.sp-strom-legende strong{font-weight:700}
+.sp-strom-legende span{color:var(--text-dim)}
 .sp-live-labor { --sp-labor-gelb: var(--sp-strom);
   border-block: 1px solid color-mix(in srgb, var(--sp-labor-gelb) 25%, var(--border, #777));
   background:linear-gradient(110deg, color-mix(in srgb, var(--sp-labor-gelb) 9%, var(--bg, #fff)), var(--bg, #fff));
@@ -14830,7 +14841,7 @@ body[data-bewegung="ruhig"] .dev-actions button:active{transform:none}
   background:color-mix(in srgb,var(--text) 15%,transparent);overflow:hidden}
 .sp-labor-balken i {display:block; width:0%; height:100%; background:var(--sp-labor-gelb);
   border-radius:inherit; transition:width 110ms linear}
-.sp-wrap.sp-labor-pause .sp-fluss {animation-play-state:paused; opacity:.58}
+.sp-wrap.sp-labor-pause .sp-fluss {animation:none; opacity:.85}
 .sp-wrap.sp-labor-pause .sp-leuchtet {animation-play-state:paused}
 .sp-wrap.sp-labor-pause .sp-labor-balken i {transition:none}
 .sp-buehne g.sp-labor-relais-an:not(.sp-labor-lampe-an) {
@@ -24200,20 +24211,21 @@ body.hat-demo{ padding-top:var(--demo-hoehe, 42px) }
 .sp-text.sp-gewaehlt{fill:var(--accent-text); text-decoration:underline}
 .sp-knoten{pointer-events:none}
 
-/* ---- Die Simulation: der Strom fliesst -----------------------------------
-   Die laufenden Striche liegen als ZWEITER Pfad über der Leitung, nicht als
-   Ersatz. Wer „weniger Bewegung" eingestellt hat, sieht die Strichelung
-   trotzdem — die Information steckt im Muster, nicht bloss in der Bewegung.
-   Genau das verlangt §38: keine Aussage nur über die Farbe. */
-:root{--sp-strom:#e8a020; --sp-schein:#ffd54a}
+/* ---- Die Simulation: aktive Netze ----------------------------------------
+   Die Strichelung markiert ein Netz mit Stromfluss. Sie pulsiert ohne
+   Laufrichtung: die Zeichenreihenfolge einer Leitung ist keine berechnete
+   Stromrichtung. Diese steht ausschliesslich am Bauteil (E733, E833).
+   Bei weniger Bewegung bleibt das unterscheidbare Muster sichtbar. */
+:root{--sp-strom:#e8a020; --sp-schein:#ffd54a; --sp-richtung-dc:#6ecbff; --sp-richtung-ac:#ffbf54}
 :root:not([data-theme="light"]){--sp-strom:#ffb838; --sp-schein:#ffe07a}
-@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--sp-strom:#c47a00}}
-[data-theme="light"]{--sp-strom:#c47a00; --sp-schein:#ffd54a}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--sp-strom:#c47a00; --sp-richtung-dc:#075ea8; --sp-richtung-ac:#925100}}
+[data-theme="light"]{--sp-strom:#c47a00; --sp-schein:#ffd54a; --sp-richtung-dc:#075ea8; --sp-richtung-ac:#925100}
 
 .sp-fluss{stroke:var(--sp-strom); stroke-dasharray:7 9; pointer-events:none;
-  animation:sp-fliessen 1s linear infinite}
-@keyframes sp-fliessen{to{stroke-dashoffset:-16}}
+  animation:sp-strom-puls 1.6s linear infinite}
+@keyframes sp-strom-puls{0%,100%{opacity:.65}50%{opacity:1}}
 @media (prefers-reduced-motion: reduce){.sp-fluss{animation:none}}
+body[data-bewegung="ruhig"] .sp-fluss{animation:none}
 .sp-leuchtet{pointer-events:none}
 .sp-messwert{fill:var(--sp-strom); font-variant-numeric:tabular-nums;
   paint-order:stroke; stroke:var(--bg); stroke-width:3px; stroke-linejoin:round}
@@ -26975,15 +26987,22 @@ body[data-dokument="an"] .blatt-werk > .blatt-tafel > label.blatt-staerke.auf{
   .chr-platte{position:static; transform:none; width:auto; margin:0}
 }
 
-/* Die Stromrichtung am Bauteil (E733).
-   Ein Pfeil bei Gleichstrom, ZWEI bei Wechselstrom — der Unterschied steckt
-   in der Form und nicht in der Farbe, §38 [hart]. Wer die Farben nicht
-   unterscheidet, sieht trotzdem, dass der Strom dort umkehrt.
-   Er erbt die Stromfarbe der Leitungen, damit Pfeil und fliessender Strich
-   erkennbar dasselbe meinen. */
-.sp-richtung{stroke:var(--sp-strom); stroke-width:2; stroke-linecap:round;
-  stroke-linejoin:round; pointer-events:none}
+/* Stromrichtung am Bauteil (E733, E833): gefüllter Einzel-/Doppelpfeil,
+   Klemmenpaar und deckender Hintergrund. Die Planfläche hält die Anzeige
+   beim Zoomen in Bildschirmgrösse; die Symbolgeometrie bleibt unverändert. */
+.sp-richtung{color:var(--sp-richtung-dc); stroke:none; pointer-events:none}
+.sp-richtung[data-stromart="ac"]{color:var(--sp-richtung-ac)}
+.sp-richtung .sp-richtung-grund{fill:var(--bg-card); stroke:currentColor; stroke-width:1.5}
+.sp-richtung .sp-richtung-pfeil{fill:currentColor; stroke:none}
+.sp-richtung .sp-richtung-text{fill:var(--text); stroke:none; font-size:11px;
+  font-weight:700; font-variant-numeric:tabular-nums; text-anchor:middle}
 .sp-richtung title{pointer-events:auto}
+@media (forced-colors:active){
+  .sp-richtung{color:CanvasText}
+  .sp-richtung[data-stromart="ac"]{color:CanvasText}
+  .sp-richtung .sp-richtung-grund{fill:Canvas; stroke:CanvasText}
+  .sp-richtung .sp-richtung-text{fill:CanvasText}
+}
 
 
 /* Batterieanlagen (Kapitel 12): ein Fach IM Schaltplanblock, kein zweites Blatt.
@@ -33196,7 +33215,7 @@ window.artKennt = artKennt;
 /* ===== quell/kern/einstellung/stand.js ===== */
 "use strict";
 /*! ERZEUGT — NICHT VON HAND ÄNDERN. Quelle: src/kern/einstellung/stand.ts (npm run bauen:ts). */
-const Stand = { fassung: 1842, inhalt: 'b63af1e6cf5bb939', gebaut: '2026-12-07T21:22:56.844Z' };
+const Stand = { fassung: 1847, inhalt: '51bae620c8ae8275', gebaut: '2026-12-08T04:52:24.735Z' };
 window.Stand = Stand;
 
 </script>
@@ -77139,12 +77158,6 @@ const Schaltplan = ((Register) => {
                 `<stop offset="100%" stop-color="var(--sp-schein, #ffd54a)" stop-opacity="0"/>` +
                 `</radialGradient></defs>`);
         const luecken = kreuzungen(plan);
-        const tempo = (strom, max) => {
-            if (!(strom > 0) || !(max > 0))
-                return 0;
-            const anteil = Math.log10(1 + strom * 1000) / Math.log10(1 + max * 1000);
-            return 1.6 - 1.25 * Math.max(0, Math.min(1, anteil));
-        };
         plan.leitungen.forEach(l => {
             if (!sichtbar(l.ebene))
                 return;
@@ -77163,10 +77176,9 @@ const Schaltplan = ((Register) => {
             const i = opt.strom.netzStrom[netz] || 0;
             if (!(i > 1e-9))
                 return;
-            const s = tempo(i, opt.strom.maxStrom);
             teile.push(`<path class="sp-fluss" data-id="${esc(l.id)}" d="${d}" fill="none" ` +
                 `stroke-width="3" stroke-linecap="butt" ` +
-                `style="animation-duration:${s.toFixed(2)}s"><title>${zeigeZahl(i, 'A')}</title></path>`);
+                `style="animation-duration:1.6s"><title>Stromführendes Netz. Grösster angeschlossener Bauteilstrom: ${zeigeZahl(i, 'A')}</title></path>`);
         });
         verbindungspunkte(plan).forEach(p => teile.push(`<circle class="sp-knoten" cx="${p.x}" cy="${p.y}" r="4" fill="currentColor"/>`));
         if (opt.tippbar) {
@@ -77274,25 +77286,50 @@ const Schaltplan = ((Register) => {
                 const va = kl.find(k => k.nr === w.vonKlemme);
                 const nb = kl.find(k => k.nr === w.nachKlemme);
                 if (va && nb) {
-                    const ax = va.x - t.x, ay = va.y - t.y;
-                    const bx = nb.x - t.x, by = nb.y - t.y;
-                    const rueck = w.richtung === 'rueck';
-                    const dx = rueck ? ax - bx : bx - ax;
-                    const dy = rueck ? ay - by : by - ay;
-                    const laenge = Math.hypot(dx, dy);
-                    if (laenge > 1) {
-                        const ux = dx / laenge, uy = dy / laenge;
-                        const weg = Math.abs(uy) * mass.w / 2 + Math.abs(ux) * mass.h / 2 + 12;
-                        const mx = (ax + bx) / 2 + uy * weg;
-                        const my = (ay + by) / 2 - ux * weg;
-                        const grad = Math.atan2(dy, dx) * 180 / Math.PI;
-                        const d = w.richtung === 'wechselnd'
-                            ? 'M-13,0 H13 M13,0 L6,-5 M13,0 L6,5 M-13,0 L-6,-5 M-13,0 L-6,5'
-                            : 'M-12,0 H7 M7,0 L0,-5 M7,0 L0,5';
-                        pfeil = `<g class="sp-richtung" transform="translate(${mx.toFixed(1)} ` +
-                            `${my.toFixed(1)}) rotate(${grad.toFixed(1)})">` +
-                            `<path d="${d}" fill="none"/>` +
-                            (w.richtungstext ? `<title>${esc(w.richtungstext)}</title>` : '') +
+                    const axisX = nb.x - va.x, axisY = nb.y - va.y;
+                    const length = Math.hypot(axisX, axisY);
+                    if (length > 1) {
+                        const alternating = w.richtung === 'wechselnd';
+                        const reverse = w.richtung === 'rueck';
+                        const from = reverse ? nb.anzeige : va.anzeige;
+                        const to = reverse ? va.anzeige : nb.anzeige;
+                        const label = `${from} ${alternating ? '↔' : '→'} ${to}`;
+                        const width = Math.max(48, Math.min(76, Math.ceil(Array.from(label).length * 6 + 14)));
+                        const height = 44;
+                        const frame = teilRahmen(t);
+                        const vertical = Math.abs(axisY) >= Math.abs(axisX);
+                        const normalX = vertical ? -1 : 0, normalY = vertical ? 0 : -1;
+                        const anchorX = (vertical ? frame.l : (frame.l + frame.r) / 2) - t.x;
+                        const anchorY = (vertical ? (frame.o + frame.u) / 2 : frame.o) - t.y;
+                        const gap = (Math.abs(normalX) * width + Math.abs(normalY) * height) / 2 + 8;
+                        const centerX = anchorX + normalX * gap;
+                        const centerY = anchorY + normalY * gap;
+                        const angle = Math.atan2(reverse ? -axisY : axisY, reverse ? -axisX : axisX) * 180 / Math.PI;
+                        const description = `${t.bmk || t.id}: ` + (alternating
+                            ? `Wechselstrom zwischen ${from} und ${to}. Bei 50 Hz kehrt der Strom hundertmal je Sekunde seine Richtung um. Zählrichtung: von ${from} nach ${to}.`
+                            : `Gleichstrom: Der Strom fliesst von ${from} nach ${to}.`);
+                        const path = alternating
+                            ? 'M-14,0 L-5,-7 V-2 H5 V-7 L14,0 L5,7 V2 H-5 V7 Z'
+                            : 'M-14,-2 H5 V-7 L14,0 L5,7 V2 H-14 Z';
+                        const fitText = Array.from(label).length * 6 > width - 10
+                            ? ` textLength="${width - 10}" lengthAdjust="spacingAndGlyphs"` : '';
+                        pfeil = `<g class="sp-richtung" role="img" aria-label="${esc(description)}" ` +
+                            `data-stromart="${alternating ? 'ac' : 'dc'}" data-richtung="${w.richtung}" ` +
+                            `data-anker-x="${anchorX.toFixed(3)}" data-anker-y="${anchorY.toFixed(3)}" ` +
+                            `data-normal-x="${normalX}" data-normal-y="${normalY}" ` +
+                            `data-breite="${width}" data-hoehe="${height}" ` +
+                            `data-rahmen-links="${(frame.l - t.x).toFixed(3)}" data-rahmen-oben="${(frame.o - t.y).toFixed(3)}" ` +
+                            `data-rahmen-rechts="${(frame.r - t.x).toFixed(3)}" data-rahmen-unten="${(frame.u - t.y).toFixed(3)}" ` +
+                            `transform="translate(${centerX.toFixed(3)} ${centerY.toFixed(3)})" ` +
+                            `color="var(--sp-strom, #b56b00)">` +
+                            `<title>${esc(description)}</title>` +
+                            `<rect class="sp-richtung-grund" x="${-width / 2}" y="${-height / 2}" ` +
+                            `width="${width}" height="${height}" rx="7" fill="var(--bg-card, #fff)" ` +
+                            `stroke="currentColor" stroke-width="1.5" aria-hidden="true"/>` +
+                            `<path class="sp-richtung-pfeil" d="${path}" transform="translate(0 -7) rotate(${angle.toFixed(3)})" ` +
+                            `fill="currentColor" stroke="none" aria-hidden="true"/>` +
+                            `<text class="sp-richtung-text" x="0" y="17" text-anchor="middle" font-size="11" ` +
+                            `fill="var(--text, #202020)" stroke="none"${fitText} aria-hidden="true">${esc(label)}</text>` +
                             `</g>`;
                     }
                 }
@@ -78721,7 +78758,7 @@ const Planflaeche = (() => {
         },
         statistik(plan, r, spulen) {
             const teile = Array.isArray(plan?.teile) ? plan.teile : [];
-            if (!r || !r.ok)
+            if (!r || !r.ok || r.konvergiert === false)
                 return { gueltig: false, lampen: 0, relais: 0, leitungen: 0, strom: 0 };
             const werte = r.werte || {};
             const lampen = teile.filter(t => /^(lampe|signalleuchte|ch-kontrolllampe)$/.test(t.zeichen) &&
@@ -79003,6 +79040,22 @@ const Planflaeche = (() => {
         labor.className = 'sp-live-labor';
         labor.setAttribute('aria-label', 'Live-Stromlabor – Strom, Relais und Zeit');
         labor.hidden = true;
+        const stromLegende = document.createElement('section');
+        stromLegende.className = 'sp-strom-legende';
+        stromLegende.setAttribute('role', 'region');
+        stromLegende.setAttribute('aria-label', 'Stromrichtung');
+        stromLegende.hidden = true;
+        const stromZeichen = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        stromZeichen.setAttribute('viewBox', '0 0 32 24');
+        stromZeichen.setAttribute('aria-hidden', 'true');
+        stromZeichen.setAttribute('focusable', 'false');
+        const stromZeichenPfad = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        stromZeichen.append(stromZeichenPfad);
+        const stromErklaerung = document.createElement('div');
+        const stromTitel = document.createElement('strong');
+        const stromHinweis = document.createElement('span');
+        stromErklaerung.append(stromTitel, stromHinweis);
+        stromLegende.append(stromZeichen, stromErklaerung);
         const messwertePanel = document.createElement('details');
         messwertePanel.className = 'sp-desktop-messwerte';
         messwertePanel.hidden = true;
@@ -79549,6 +79602,7 @@ const Planflaeche = (() => {
         wurzel.appendChild(labor);
         wurzel.appendChild(messwertePanel);
         wurzel.appendChild(spannungsPanel);
+        wurzel.appendChild(stromLegende);
         wurzel.appendChild(koerper);
         wurzel.appendChild(fuss);
         wurzel.appendChild(batteriePanel);
@@ -79833,17 +79887,43 @@ const Planflaeche = (() => {
         };
         const laborZeit = () => zeitspulen().length
             ? (zeitStand.laufzeit / 1000).toFixed(1) + ' s' : '—';
+        const stromLegendeAktualisieren = () => {
+            stromLegende.hidden = !z.simulation;
+            if (!z.simulation)
+                return;
+            const e = z.ergebnis;
+            const art = !e?.ok || e.konvergiert === false ? 'ungueltig'
+                : !(e.maxStrom > 1e-9) ? 'aus' : e.wechsel ? 'ac' : 'dc';
+            if (stromLegende.dataset.stromart === art)
+                return;
+            stromLegende.dataset.stromart = art;
+            stromTitel.textContent = art === 'dc' ? 'Gleichstrom · technische Stromrichtung'
+                : art === 'ac' ? 'Wechselstrom · Richtung wechselt'
+                    : art === 'aus' ? 'Kein Stromfluss · keine Richtungspfeile'
+                        : 'Stromrichtung nicht bestimmbar';
+            stromHinweis.textContent = art === 'dc' || art === 'ac'
+                ? 'Pfeile am Bauteil · Klemmenpaar darunter'
+                : art === 'aus' ? 'Schalter und Versorgung prüfen.' : 'Berechnung oder Schaltzustand prüfen.';
+            stromZeichenPfad.setAttribute('d', art === 'dc' ? 'M3 12H28M20 4L28 12 20 20'
+                : art === 'ac' ? 'M3 12H29M11 4L3 12 11 20M21 4L29 12 21 20'
+                    : art === 'aus' ? 'M4 12H12M20 12H28M13 7L19 17'
+                        : 'M5 3L27 21M27 3L5 21');
+            stromLegende.title = art === 'dc' || art === 'ac'
+                ? 'Die Pfeile zeigen die Stromrichtung im Bauteil. Gestrichelte Linien markieren aktive Netze ohne eigene Richtungsaussage.'
+                : stromTitel.textContent;
+        };
         const messwerteAktualisieren = () => {
             if (!z.simulation || !messwertePanel.open)
                 return;
             const e = z.ergebnis;
             const format = (wert, einheit) => typeof wert === 'number' && Number.isFinite(wert) ? messwertText(wert, einheit) : '—';
-            const zeilen = e?.ok ? z.plan.teile.filter(t => Object.hasOwn(e.werte || {}, t.id))
+            const zeilen = e?.ok && e.konvergiert !== false ? z.plan.teile.filter(t => Object.hasOwn(e.werte || {}, t.id))
                 .map(t => ({ id: String(t.id), name: String(t.bmk || t.id), symbol: String(Register.fachzeichen.holen(t.zeichen)?.name || t.zeichen),
                 U: format(e.werte[t.id]?.U, 'V'), I: format(e.werte[t.id]?.I, 'A'), P: format(e.werte[t.id]?.P, 'W') })) : [];
             const begrenzt = zeilen.slice(0, 64);
             const hinweis = !e ? 'Keine Berechnung vorhanden.' : !e.ok ? 'Berechnung fehlgeschlagen: ' + String(e.fehler || 'Unbekannter Fehler') :
-                zeilen.length ? 'Modellwerte, keine reale Messung. Mehrteilige Bauteile können weitere Teilwerte besitzen.' : 'Keine Bauteilwerte verfügbar.';
+                e.konvergiert === false ? 'Kein stabiler Schaltzustand. Keine gültigen Bauteilwerte verfügbar.' :
+                    zeilen.length ? 'Modellwerte, keine reale Messung. Mehrteilige Bauteile können weitere Teilwerte besitzen.' : 'Keine Bauteilwerte verfügbar.';
             const signatur = JSON.stringify([hinweis, zeilen.length, begrenzt]);
             if (signatur === messwerteSignatur)
                 return;
@@ -79896,7 +79976,7 @@ const Planflaeche = (() => {
             if (anzeige)
                 anzeige.textContent = daten.gueltig
                     ? `${daten.lampen} Lampen · ${daten.relais} Relais · ${daten.leitungen} durchflossene Leitungen`
-                    : 'Noch kein gültiger Stromkreis';
+                    : z.ergebnis?.konvergiert === false ? 'Kein stabiler Schaltzustand' : 'Noch kein gültiger Stromkreis';
             const strom = labor.querySelector('[data-labor-strom]');
             if (strom)
                 strom.textContent = daten.gueltig ? stromText(daten.strom) : '—';
@@ -79984,17 +80064,19 @@ const Planflaeche = (() => {
         const fussMalen = () => {
             if (z.simulation) {
                 const e = z.ergebnis;
-                const leuchtet = e && e.ok
+                const gueltig = !!e?.ok && e.konvergiert !== false;
+                const leuchtet = gueltig
                     ? Object.keys(e.werte).filter(k => (e.werte[k].helligkeit || 0) > 0.01).length : 0;
                 fussInhalt.innerHTML =
                     `<span class="sp-simzahlen">` +
-                        (e && e.ok
+                        (gueltig
                             ? `${leuchtet} ${leuchtet === 1 ? 'leuchtet' : 'leuchten'} · ` +
                                 `grösster Strom ${esc(stromText(e.maxStrom))}` +
                                 (e.durchgaenge > 1 ? ` · ${e.durchgaenge} Durchgänge` : '')
-                            : 'Noch kein gültiger Stromkreis') + `</span>` +
-                        `<span class="sp-sim-status ${e && e.ok && e.maxStrom > 0.000001 ? 'fliesst' : 'offen'}" role="status">` +
-                        (e && e.ok && e.maxStrom > 0.000001 ? '● Strom fließt' : '○ Kein Stromfluss – Quelle, Leitungen und Schalter prüfen') + `</span>` +
+                            : e?.konvergiert === false ? 'Kein stabiler Schaltzustand' : 'Noch kein gültiger Stromkreis') + `</span>` +
+                        `<span class="sp-sim-status ${gueltig && e.maxStrom > 1e-9 ? 'fliesst' : 'offen'}" role="status">` +
+                        (!gueltig ? '○ Stromfluss nicht bestimmbar'
+                            : e.maxStrom > 1e-9 ? '● Strom fließt' : '○ Kein Stromfluss – Quelle, Leitungen und Schalter prüfen') + `</span>` +
                         `<button type="button" class="sp-sim-back" data-a="zurueck-zeichnen" title="Simulation stoppen und zum Zeichnen zurückkehren">✎ Weiterzeichnen</button>` +
                         meldungHtml() +
                         `<span class="sp-simhinweis">${spannungsmodus ? "Zwei Klemmen für die Spannungsmessung wählen" : "Auf einen Schalter tippen zum Schalten"}` +
@@ -80163,13 +80245,15 @@ const Planflaeche = (() => {
             if (inkSession)
                 return;
             const e = z.ergebnis;
+            stromLegendeAktualisieren();
+            const stromGueltig = !!e?.ok && e.konvergiert !== false;
             const opt = {
                 raster: z.zeigeRaster,
                 anschluesse: z.simulation ? spannungsmodus : z.zeigeAnschluesse,
                 nummern: spannungsmodus || z.zeigeNummern,
                 auswahl: z.simulation ? new Set([...z.auswahl].filter(id => inkVon(id))) : z.auswahl
             };
-            if (e && e.ok)
+            if (stromGueltig)
                 opt.strom = {
                     netzStrom: e.netzStrom, leitungNetz: e.leitungNetz,
                     werte: e.werte, teilwerte: e.teilwerte, maxStrom: e.maxStrom
@@ -80207,7 +80291,7 @@ const Planflaeche = (() => {
             buehne.classList.toggle('sp-laeuft', z.simulation);
             if (!z.simulation)
                 return;
-            if (e && e.ok)
+            if (stromGueltig)
                 z.plan.teile.forEach(t => {
                     const grp = buehne.querySelector(`g[data-id="${CSS.escape(t.id)}"]`);
                     if (!grp)
@@ -80288,6 +80372,62 @@ const Planflaeche = (() => {
         };
         const ZOOM_MIN = 0.25, ZOOM_MAX = 8;
         const svgJetzt = () => leinwand.querySelector('svg.sp-flaeche');
+        const stromRichtungenEinpassen = (svg) => {
+            const matrix = svg.getScreenCTM();
+            if (!matrix)
+                return;
+            const mass = Math.hypot(matrix.a, matrix.b);
+            if (!Number.isFinite(mass) || mass <= 0)
+                return;
+            const k = 1 / mass;
+            const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+                * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+            const svgBox = svg.getBoundingClientRect(), stageBox = buehne.getBoundingClientRect();
+            const viewport = { left: Math.max(svgBox.left, stageBox.left),
+                top: Math.max(svgBox.top, stageBox.top),
+                right: Math.min(svgBox.right, stageBox.right),
+                bottom: Math.min(svgBox.bottom, stageBox.bottom) };
+            if (viewport.right <= viewport.left || viewport.bottom <= viewport.top)
+                return;
+            const obstacles = [...svg.querySelectorAll('.sp-teil > rect[fill="transparent"], .sp-teil > text, :scope > text')]
+                .map(el => el.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
+            const marks = [...svg.querySelectorAll('.sp-richtung')].map(mark => ({
+                mark, parentMatrix: mark.closest('.sp-teil')?.getScreenCTM(),
+                ax: Number(mark.dataset.ankerX), ay: Number(mark.dataset.ankerY),
+                nx: Number(mark.dataset.normalX), ny: Number(mark.dataset.normalY),
+                width: Number(mark.dataset.breite), height: Number(mark.dataset.hoehe),
+                left: Number(mark.dataset.rahmenLinks), top: Number(mark.dataset.rahmenOben),
+                right: Number(mark.dataset.rahmenRechts), bottom: Number(mark.dataset.rahmenUnten)
+            }));
+            const placed = [];
+            marks.forEach(item => {
+                const { mark, parentMatrix, ax, ay, nx, ny, width, height, left, top, right, bottom } = item;
+                if (!parentMatrix || ![ax, ay, nx, ny, width, height, left, top, right, bottom].every(Number.isFinite)
+                    || width <= 0 || height <= 0 || right <= left || bottom <= top)
+                    return;
+                const candidates = [
+                    { ax, ay, nx, ny },
+                    { ax: (left + right) / 2, ay: top, nx: 0, ny: -1 },
+                    { ax: left, ay: (top + bottom) / 2, nx: -1, ny: 0 },
+                    { ax: (left + right) / 2, ay: bottom, nx: 0, ny: 1 },
+                    { ax: right, ay: (top + bottom) / 2, nx: 1, ny: 0 }
+                ].map(side => {
+                    const distance = (Math.abs(side.nx) * width / 2 + Math.abs(side.ny) * height / 2 + 8) * k;
+                    const x = side.ax + side.nx * distance, y = side.ay + side.ny * distance;
+                    const center = new DOMPoint(x, y).matrixTransform(parentMatrix);
+                    const box = { left: center.x - width / 2 - 1, top: center.y - height / 2 - 1,
+                        right: center.x + width / 2 + 1, bottom: center.y + height / 2 + 1 };
+                    const clipped = (width + 2) * (height + 2) - overlap(box, viewport);
+                    const covered = [...obstacles, ...placed].reduce((area, other) => area + overlap(box, other), 0);
+                    return { x, y, box, clipped, covered };
+                });
+                const inside = candidates.filter(candidate => candidate.clipped < 0.01);
+                const choices = inside.length ? inside : candidates;
+                const best = choices.reduce((chosen, candidate) => candidate.covered + candidate.clipped < chosen.covered + chosen.clipped - 0.01 ? candidate : chosen);
+                mark.setAttribute('transform', `translate(${best.x} ${best.y}) scale(${k})`);
+                placed.push(best.box);
+            });
+        };
         const ansichtAnwenden = () => {
             const svg = svgJetzt();
             const { zoom, x, y } = z.ansicht;
@@ -80300,6 +80440,8 @@ const Planflaeche = (() => {
             if (wert)
                 wert.textContent = Math.round(zoom * 100) + ' %';
             tischZiehen();
+            if (svg)
+                stromRichtungenEinpassen(svg);
         };
         const SVG_NS = 'http://www.w3.org/2000/svg';
         const tischLegen = () => {
@@ -80416,9 +80558,12 @@ const Planflaeche = (() => {
                 return;
             }
             const g = schirm();
-            const oben = r.height > 300 ? 64 : 0;
+            const oben = !z.simulation && r.height > 300 ? 64 : 0;
             const r0 = r;
-            const r1 = { left: r0.left, top: r0.top + oben, width: r0.width, height: r0.height - oben };
+            const richtungRand = z.simulation ? { l: 86, o: 54, r: 40, u: 24 } : { l: 0, o: 0, r: 0, u: 0 };
+            const r1 = { left: r0.left + richtungRand.l, top: r0.top + oben + richtungRand.o,
+                width: Math.max(40, r0.width - richtungRand.l - richtungRand.r),
+                height: Math.max(40, r0.height - oben - richtungRand.o - richtungRand.u) };
             const rand = Math.max(24, 0.04 * Math.max(kasten.x2 - kasten.x1, kasten.y2 - kasten.y1));
             const bw = kasten.x2 - kasten.x1 + 2 * rand, bh = kasten.y2 - kasten.y1 + 2 * rand;
             const k = Math.min(r1.width / bw, r1.height / bh, EINPASSEN_MAX);
@@ -80448,7 +80593,12 @@ const Planflaeche = (() => {
             buehne.classList.add('sp-gleitet');
             const a = leinwand.animate([{ transformOrigin: '0 0', transform: `translate(${tx}px, ${ty}px) scale(${r})` },
                 { transformOrigin: '0 0', transform: 'none' }], { duration: 200, easing: kurve });
-            const fertig = () => buehne.classList.remove('sp-gleitet');
+            const fertig = () => {
+                buehne.classList.remove('sp-gleitet');
+                const aktuell = svgJetzt();
+                if (aktuell)
+                    stromRichtungenEinpassen(aktuell);
+            };
             a.onfinish = fertig;
             a.oncancel = fertig;
         };
@@ -82979,6 +83129,8 @@ const Planflaeche = (() => {
             zeitStarten();
             male();
             paletteMalen();
+            if (!ansichtVomNutzer)
+                einpassen();
         };
         const artSetzen = (art) => {
             if (!Schaltplan.ARTEN.some(a => a.id === art) || art === z.plan.art)
