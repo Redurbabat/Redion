@@ -962,12 +962,6 @@ const Schaltplan = ((Register) => {
                 `<stop offset="100%" stop-color="var(--sp-schein, #ffd54a)" stop-opacity="0"/>` +
                 `</radialGradient></defs>`);
         const luecken = kreuzungen(plan);
-        const tempo = (strom, max) => {
-            if (!(strom > 0) || !(max > 0))
-                return 0;
-            const anteil = Math.log10(1 + strom * 1000) / Math.log10(1 + max * 1000);
-            return 1.6 - 1.25 * Math.max(0, Math.min(1, anteil));
-        };
         plan.leitungen.forEach(l => {
             if (!sichtbar(l.ebene))
                 return;
@@ -986,10 +980,9 @@ const Schaltplan = ((Register) => {
             const i = opt.strom.netzStrom[netz] || 0;
             if (!(i > 1e-9))
                 return;
-            const s = tempo(i, opt.strom.maxStrom);
             teile.push(`<path class="sp-fluss" data-id="${esc(l.id)}" d="${d}" fill="none" ` +
                 `stroke-width="3" stroke-linecap="butt" ` +
-                `style="animation-duration:${s.toFixed(2)}s"><title>${zeigeZahl(i, 'A')}</title></path>`);
+                `style="animation-duration:1.6s"><title>Stromführendes Netz. Grösster angeschlossener Bauteilstrom: ${zeigeZahl(i, 'A')}</title></path>`);
         });
         verbindungspunkte(plan).forEach(p => teile.push(`<circle class="sp-knoten" cx="${p.x}" cy="${p.y}" r="4" fill="currentColor"/>`));
         if (opt.tippbar) {
@@ -1097,25 +1090,50 @@ const Schaltplan = ((Register) => {
                 const va = kl.find(k => k.nr === w.vonKlemme);
                 const nb = kl.find(k => k.nr === w.nachKlemme);
                 if (va && nb) {
-                    const ax = va.x - t.x, ay = va.y - t.y;
-                    const bx = nb.x - t.x, by = nb.y - t.y;
-                    const rueck = w.richtung === 'rueck';
-                    const dx = rueck ? ax - bx : bx - ax;
-                    const dy = rueck ? ay - by : by - ay;
-                    const laenge = Math.hypot(dx, dy);
-                    if (laenge > 1) {
-                        const ux = dx / laenge, uy = dy / laenge;
-                        const weg = Math.abs(uy) * mass.w / 2 + Math.abs(ux) * mass.h / 2 + 12;
-                        const mx = (ax + bx) / 2 + uy * weg;
-                        const my = (ay + by) / 2 - ux * weg;
-                        const grad = Math.atan2(dy, dx) * 180 / Math.PI;
-                        const d = w.richtung === 'wechselnd'
-                            ? 'M-13,0 H13 M13,0 L6,-5 M13,0 L6,5 M-13,0 L-6,-5 M-13,0 L-6,5'
-                            : 'M-12,0 H7 M7,0 L0,-5 M7,0 L0,5';
-                        pfeil = `<g class="sp-richtung" transform="translate(${mx.toFixed(1)} ` +
-                            `${my.toFixed(1)}) rotate(${grad.toFixed(1)})">` +
-                            `<path d="${d}" fill="none"/>` +
-                            (w.richtungstext ? `<title>${esc(w.richtungstext)}</title>` : '') +
+                    const axisX = nb.x - va.x, axisY = nb.y - va.y;
+                    const length = Math.hypot(axisX, axisY);
+                    if (length > 1) {
+                        const alternating = w.richtung === 'wechselnd';
+                        const reverse = w.richtung === 'rueck';
+                        const from = reverse ? nb.anzeige : va.anzeige;
+                        const to = reverse ? va.anzeige : nb.anzeige;
+                        const label = `${from} ${alternating ? '↔' : '→'} ${to}`;
+                        const width = Math.max(48, Math.min(76, Math.ceil(Array.from(label).length * 6 + 14)));
+                        const height = 44;
+                        const frame = teilRahmen(t);
+                        const vertical = Math.abs(axisY) >= Math.abs(axisX);
+                        const normalX = vertical ? -1 : 0, normalY = vertical ? 0 : -1;
+                        const anchorX = (vertical ? frame.l : (frame.l + frame.r) / 2) - t.x;
+                        const anchorY = (vertical ? (frame.o + frame.u) / 2 : frame.o) - t.y;
+                        const gap = (Math.abs(normalX) * width + Math.abs(normalY) * height) / 2 + 8;
+                        const centerX = anchorX + normalX * gap;
+                        const centerY = anchorY + normalY * gap;
+                        const angle = Math.atan2(reverse ? -axisY : axisY, reverse ? -axisX : axisX) * 180 / Math.PI;
+                        const description = `${t.bmk || t.id}: ` + (alternating
+                            ? `Wechselstrom zwischen ${from} und ${to}. Bei 50 Hz kehrt der Strom hundertmal je Sekunde seine Richtung um. Zählrichtung: von ${from} nach ${to}.`
+                            : `Gleichstrom: Der Strom fliesst von ${from} nach ${to}.`);
+                        const path = alternating
+                            ? 'M-14,0 L-5,-7 V-2 H5 V-7 L14,0 L5,7 V2 H-5 V7 Z'
+                            : 'M-14,-2 H5 V-7 L14,0 L5,7 V2 H-14 Z';
+                        const fitText = Array.from(label).length * 6 > width - 10
+                            ? ` textLength="${width - 10}" lengthAdjust="spacingAndGlyphs"` : '';
+                        pfeil = `<g class="sp-richtung" role="img" aria-label="${esc(description)}" ` +
+                            `data-stromart="${alternating ? 'ac' : 'dc'}" data-richtung="${w.richtung}" ` +
+                            `data-anker-x="${anchorX.toFixed(3)}" data-anker-y="${anchorY.toFixed(3)}" ` +
+                            `data-normal-x="${normalX}" data-normal-y="${normalY}" ` +
+                            `data-breite="${width}" data-hoehe="${height}" ` +
+                            `data-rahmen-links="${(frame.l - t.x).toFixed(3)}" data-rahmen-oben="${(frame.o - t.y).toFixed(3)}" ` +
+                            `data-rahmen-rechts="${(frame.r - t.x).toFixed(3)}" data-rahmen-unten="${(frame.u - t.y).toFixed(3)}" ` +
+                            `transform="translate(${centerX.toFixed(3)} ${centerY.toFixed(3)})" ` +
+                            `color="var(--sp-strom, #b56b00)">` +
+                            `<title>${esc(description)}</title>` +
+                            `<rect class="sp-richtung-grund" x="${-width / 2}" y="${-height / 2}" ` +
+                            `width="${width}" height="${height}" rx="7" fill="var(--bg-card, #fff)" ` +
+                            `stroke="currentColor" stroke-width="1.5" aria-hidden="true"/>` +
+                            `<path class="sp-richtung-pfeil" d="${path}" transform="translate(0 -7) rotate(${angle.toFixed(3)})" ` +
+                            `fill="currentColor" stroke="none" aria-hidden="true"/>` +
+                            `<text class="sp-richtung-text" x="0" y="17" text-anchor="middle" font-size="11" ` +
+                            `fill="var(--text, #202020)" stroke="none"${fitText} aria-hidden="true">${esc(label)}</text>` +
                             `</g>`;
                     }
                 }

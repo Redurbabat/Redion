@@ -1,6 +1,6 @@
 # Elektro Studio – Ausbau und Abnahme
 
-Stand: 7. Dezember 2026. Basis: PR #288 (e0905ed), gemeinsame CAD-Ansichten inzwischen über PR #289 und #290 in `main` (67682fd). Ziel: ein einziger Elektro-Studio-Editor auf Basis der vorhandenen Planflaeche (Fachzeichnen). Die Werkstatt bleibt nur bis zur verifizierten Übernahme ihrer Funktionen und Bestandsprojekte verfügbar. Schweizer Lernmodell, keine Freigabe oder Messung realer Installationen.
+Stand: 8. Dezember 2026. Basis: PR #288 (e0905ed), gemeinsame CAD-Ansichten und mobile Korrekturen über PR #289, #290 und #291 in `main` (fba729b). Ziel: ein einziger Elektro-Studio-Editor auf Basis der vorhandenen Planflaeche (Fachzeichnen). Die Werkstatt bleibt nur bis zur verifizierten Übernahme ihrer Funktionen und Bestandsprojekte verfügbar. Schweizer Lernmodell, keine Freigabe oder Messung realer Installationen.
 
 ## Phase 1 – im Entwicklungszweig geändert
 
@@ -65,6 +65,32 @@ Physische Geräteansicht, Grundriss, vollständige Übernahme der Werkstatt-Mess
 - Graphify konnte in dieser Umgebung nicht aktualisiert werden: CLI und dokumentierte Installationsquelle fehlen. Der bestehende Bericht bleibt als älterer Orientierungsstand gekennzeichnet; kein neuer Graph-Nachweis wird behauptet.
 
 Die offene Bestandsmigration und die fehlenden Werkstattfunktionen werden durch diese Abnahme nicht als erledigt gezählt.
+
+## Sichtbare Stromrichtung · 8. Dezember 2026 (E833)
+
+- Die vorhandene technische Stromrichtung wird als grosser gefüllter Pfeil
+  mit Klemmenpaar dargestellt. Gleichstrom hat eine Pfeilspitze,
+  Wechselstrom zwei. Die Form, die Anschlussnamen und eine sichtbare
+  Legende erklären den Unterschied zusätzlich zur Farbe.
+- Deckender Hintergrund, horizontaler Text und in Bildschirmgrösse
+  gehaltene Marken verbessern die Lesbarkeit auf dem Handy und beim Zoomen.
+  Die Pfeile stehen ausserhalb des Symbols und bleiben beim Umpolen am
+  selben Ort. Beim Einpassen bleibt Platz für die zusätzlichen Anzeigen.
+  Bei Nachbarüberdeckung wird eine andere direkt angrenzende Symbolseite
+  geprüft; sehr dichte Zeichnungen können weiterhin Überdeckungen enthalten.
+- Die bisher entlang der Zeichenreihenfolge laufenden Striche werden durch
+  eine neutrale Opazitätspulsierung ersetzt. Ein Netzstromwert ist kein
+  gerichteter Strom eines einzelnen Leitungssegments. Systemruhe,
+  „Ruhige Darstellung“ und Pause erhalten eine statische Strichelung.
+- Ohne Stromfluss verschwinden die Pfeile. Ungültige und nicht konvergierte
+  Berechnungen zeigen keinen behaupteten Stromfluss; Pfeile, Leuchten,
+  Laborstatus, Fusszeile und Bauteilwerttabelle berücksichtigen diese Grenze.
+- Der neue Browserwächter wurde auf der unveränderten v1842-Einzeldatei
+  (Blob `221b182efe9debe584049f014f1ffd2863518dbc`) rot ausgeführt:
+  Die echte DC-Fixture rechnete gültig und konvergiert; danach fehlte genau
+  die neue Region „Stromrichtung“. Expliziter Laufabschluss: Exit 1.
+  Der erfolgreiche Lauf am neuen Build und die Originalbilder werden vor
+  der Integration ergänzt.
 
 ## Weiterer Ausbau (nicht als erledigt zählen)
 
