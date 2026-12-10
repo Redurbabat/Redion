@@ -178,6 +178,42 @@ body.zieht-seite .side-griff{background:var(--accent); opacity:.55}
 .pg-tools button{font-size:13px; color:var(--text-dim); padding:4px 8px; border-radius:5px}
 .pg-tools button:hover{background:var(--bg-hover); color:var(--text)}
 
+/* Drei Knopfarten der Schale; bestehende Gefahr-, Glas- und Zeichenknöpfe
+   sowie fachliche Hauptknöpfe behalten ihre eigenen Regeln. */
+:is(#topbar,#sidebar) .rb:not(.haupt,.leise,.gefahr,.glas,.zeichen),
+#page:not(.document-page,.flaeche-page,.produkt-welt) > .pg-tools .rb:not(.haupt,.leise,.gefahr,.glas,.zeichen){
+  background:var(--bg-card); color:var(--text); border-radius:var(--radius-pill);
+}
+:is(#topbar,#sidebar) :is(.rb.haupt,button.is-primary):not(.gefahr,.glas,.zeichen),
+#page:not(.document-page,.flaeche-page,.produkt-welt) > .pg-tools :is(.rb.haupt,button.is-primary):not(.gefahr,.glas,.zeichen){
+  background:var(--text); color:var(--bg); border-radius:var(--radius-pill);
+  border-color:transparent; box-shadow:none;
+}
+:is(#topbar,#sidebar) .rb.leise:not(.gefahr,.glas,.zeichen),
+#page:not(.document-page,.flaeche-page,.produkt-welt) > .pg-tools .rb.leise:not(.gefahr,.glas,.zeichen){
+  background:transparent; color:var(--text-dim); border-color:transparent;
+}
+:is(#topbar,#sidebar) :is(.rb,button.is-primary):not(.gefahr,.glas,.zeichen,.haupt,.is-primary):not(:disabled):hover,
+#page:not(.document-page,.flaeche-page,.produkt-welt) > .pg-tools .rb:not(.gefahr,.glas,.zeichen,.haupt,.is-primary):not(:disabled):hover{
+  background:var(--bg-hover); color:var(--text);
+}
+:is(#topbar,#sidebar) :is(.rb.haupt,button.is-primary):not(.gefahr,.glas,.zeichen):not(:disabled):hover,
+#page:not(.document-page,.flaeche-page,.produkt-welt) > .pg-tools :is(.rb.haupt,button.is-primary):not(.gefahr,.glas,.zeichen):not(:disabled):hover{
+  background:var(--text-dim); color:var(--bg);
+}
+:is(#topbar,#sidebar) :is(.rb,button.is-primary):not(.gefahr,.glas,.zeichen):not(:disabled):is(:active,[data-gedrueckt]),
+#page:not(.document-page,.flaeche-page,.produkt-welt) > .pg-tools :is(.rb,button.is-primary):not(.gefahr,.glas,.zeichen):not(:disabled):is(:active,[data-gedrueckt]){
+  opacity:.75;
+}
+:is(#topbar,#sidebar) :is(.rb,button.is-primary):not(.gefahr,.glas,.zeichen):not(:disabled):focus-visible,
+#page:not(.document-page,.flaeche-page,.produkt-welt) > .pg-tools :is(.rb,button.is-primary):not(.gefahr,.glas,.zeichen):not(:disabled):focus-visible{
+  outline:2px solid var(--text); outline-offset:2px;
+}
+@media(max-width:760px){
+  :is(#topbar,#sidebar) :is(.rb,button.is-primary):not(.gefahr,.glas,.zeichen),
+  #page:not(.document-page,.flaeche-page,.produkt-welt) > .pg-tools :is(.rb,button.is-primary):not(.gefahr,.glas,.zeichen){min-height:44px}
+}
+
 /* --- Blöcke --------------------------------------------------------------- */
 .blk{position:relative; display:flex; align-items:flex-start}
 .blk > .handles{
