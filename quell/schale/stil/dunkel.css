@@ -65,7 +65,7 @@
          #6D4AFF   Fläche 3,57   Weiss darauf 5,15   ✓
 
      Fläche 3,57 reicht: für ein Bedienelement verlangt WCAG 3,0. */
-  --accent:        #6d4aff;
+  --accent:        #2383e2;
   /* SCHRIFT AUF DER AKZENTFLÄCHE (E142). Beim Orange musste sie dunkel
      sein, weil Weiss darauf nur 2,80 zu 1 hatte. Auf dem Violett sind es
      5,15 — also Weiss, und die Regel dahinter bleibt dieselbe: nachmessen,
@@ -89,7 +89,7 @@
 
      122 Stellen im Stilblatt schrieben `color:var(--accent-text)`. Sie zeigen
      jetzt auf die Tinte. */
-  --accent-text:   #9b87ff;
+  --accent-text:   #69adf5;
   --accent-schwach: rgba(109,74,255,.16);
   --accent-warm:   #fb923c;
 
@@ -145,7 +145,7 @@
      Schatten mehr Deckkraft, um überhaupt eine Kante zu setzen. Wer hier
      eine Sprosse ergänzt und dort nicht, bekommt im Hellmodus den dunklen
      Wert — die Warnung oben in dieser Datei meint genau das. */
-  --shadow-1:      0 1px 2px rgba(0,0,0,.20), 0 2px 6px rgba(0,0,0,.14);
+  --shadow-1:      0 0.175px 1.041px rgba(0,0,0,.01), 0 0.8px 2.925px rgba(0,0,0,.02), 0 2.025px 7.847px rgba(0,0,0,.027), 0 4px 18px rgba(0,0,0,.04);
   --shadow-2:      0 2px 6px rgba(0,0,0,.24), 0 8px 20px rgba(0,0,0,.22);
   --shadow-3:      0 8px 28px rgba(0,0,0,.45);
   --shadow-4:      0 12px 40px rgba(0,0,0,.55);
