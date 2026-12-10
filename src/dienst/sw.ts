@@ -235,6 +235,9 @@ const GRUNDSTOCK = [
   './quell/bereiche/elektro/temperaturalarm-ton.js',
   './quell/bereiche/elektro/temperaturalarm.js',
   './quell/bereiche/elektro/start.js',
+  /* Das lokale Fachzeichnen-Heft: index.html lädt es gleich nach der
+     Startseite, also muss es auch offline da sein (§28). */
+  './quell/bereiche/elektro/fachzeichnen-labor.js',
   './quell/bereiche/pdf/document-mode.js',
   './quell/bereiche/spreadsheet/ansicht.js',
   './quell/bereiche/datenbanken/raster.js',

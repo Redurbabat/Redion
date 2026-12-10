@@ -1,4 +1,5 @@
 "use strict";
+/*! ERZEUGT — NICHT VON HAND ÄNDERN. Quelle: src/bereiche/elektro/fachzeichnen-labor.ts (npm run bauen:ts). */
 (() => {
     if (!document.currentScript?.hasAttribute('data-fachzeichnen-heft'))
         return;

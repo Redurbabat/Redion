@@ -1,3 +1,4 @@
+/*! ERZEUGT — NICHT VON HAND ÄNDERN. Quelle: src/bereiche/elektro/fachzeichnen-labor.ts (npm run bauen:ts). */
 /* Lokales Fachzeichnen-Heft auf dem Elektro-Startbildschirm.
    Die Installation kennzeichnet den Skripteintrag erst nach dem Ablegen
    des privaten Heftes. Das Register versorgt Kacheln und Werkzeugmenü. */
