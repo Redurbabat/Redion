@@ -19,7 +19,7 @@
      220–250, und der Grund steht in §68: auf 1366 × 768 arbeitet man
      nicht in der Seitenleiste, sondern daneben. Zwanzig Punkte sind
      dort keine Kosmetik — sie sind zwanzig Punkte Arbeitsfläche. */
-  width:240px; flex:0 0 240px; background:var(--bg-side);
+  width:240px; flex:0 0 240px; background:var(--bg-side); box-shadow:none;
   border-right:1px solid var(--line); display:flex; flex-direction:column;
   transition:margin-left .18s ease;
 }
@@ -54,6 +54,21 @@ body.zieht-seite .side-griff{background:var(--accent); opacity:.55}
   padding:5px 8px; border-radius:6px; font-size:14px; color:var(--text-dim);
   text-align:left;
 }
+/* Nur die Seitenleiste: andere Nutzer der gemeinsamen Klasse bleiben unverändert. */
+#sidebar .side-item, #sidebar #tree .row{
+  min-height:30px; font-size:var(--t-ui); font-weight:500;
+  border-radius:var(--radius-sm); color:var(--text-dim);
+}
+#sidebar .side-item{padding:var(--space-1) var(--space-3)}
+#sidebar .side-item:hover, #sidebar .side-item.on,
+#sidebar #tree .row:hover, #sidebar #tree .row.on{
+  background:var(--bg-hover); color:var(--text);
+}
+@media(max-width:760px){
+  /* Hauptwege nach §37; die mobile Vollbreite der Leiste bleibt erhalten. */
+  #sidebar .side-item, #sidebar #tree .row{min-height:44px}
+  #sidebar .side-item span:not(.k){font-size:inherit}
+}
 .side-item:hover{background:var(--bg-hover); color:var(--text)}
 .side-item.on{background:var(--bg-hover); color:var(--text)}
 /* DIESE STELLE TRÄGT ZWEIERLEI, und darum steigt sie mit (E230): in der
@@ -69,6 +84,10 @@ body.zieht-seite .side-griff{background:var(--accent); opacity:.55}
   display:flex; align-items:center; gap:4px;
   padding:14px 14px 4px; font-size:11.5px; font-weight:600;
   color:var(--text-dim); text-transform:none; letter-spacing:.3px;
+}
+#sidebar .side-section{
+  padding-top:var(--space-3); font-size:var(--space-4); font-weight:500;
+  color:var(--text-faint);
 }
 .side-section button{margin-left:auto; opacity:0; color:var(--text-faint); padding:2px 5px; border-radius:4px}
 .side-section:hover button{opacity:1}
