@@ -69,7 +69,7 @@ const Planflaeche = (() => {
     statistik(plan: any, r: any, spulen: Record<string, boolean>):
         { gueltig: boolean; lampen: number; relais: number; leitungen: number; strom: number } {
       const teile: any[] = Array.isArray(plan?.teile) ? plan.teile : [];
-      if (!r || !r.ok) return { gueltig: false, lampen: 0, relais: 0, leitungen: 0, strom: 0 };
+      if (!r || !r.ok || r.konvergiert === false) return { gueltig: false, lampen: 0, relais: 0, leitungen: 0, strom: 0 };
       const werte = r.werte || {};
       const lampen = teile.filter(t => /^(lampe|signalleuchte|ch-kontrolllampe)$/.test(t.zeichen) &&
         werte[t.id] && Number(werte[t.id].helligkeit) > 0.01).length;
@@ -500,6 +500,22 @@ const Planflaeche = (() => {
     labor.className = 'sp-live-labor';
     labor.setAttribute('aria-label', 'Live-Stromlabor – Strom, Relais und Zeit');
     labor.hidden = true;
+    const stromLegende = document.createElement('section');
+    stromLegende.className = 'sp-strom-legende';
+    stromLegende.setAttribute('role', 'region');
+    stromLegende.setAttribute('aria-label', 'Stromrichtung');
+    stromLegende.hidden = true;
+    const stromZeichen = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    stromZeichen.setAttribute('viewBox', '0 0 32 24');
+    stromZeichen.setAttribute('aria-hidden', 'true');
+    stromZeichen.setAttribute('focusable', 'false');
+    const stromZeichenPfad = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    stromZeichen.append(stromZeichenPfad);
+    const stromErklaerung = document.createElement('div');
+    const stromTitel = document.createElement('strong');
+    const stromHinweis = document.createElement('span');
+    stromErklaerung.append(stromTitel, stromHinweis);
+    stromLegende.append(stromZeichen, stromErklaerung);
     const messwertePanel = document.createElement('details');
     messwertePanel.className = 'sp-desktop-messwerte';
     messwertePanel.hidden = true;
@@ -1004,6 +1020,7 @@ const Planflaeche = (() => {
     wurzel.appendChild(messwertePanel);
     // Messgerät vor der Zeichenfläche, ausserhalb des schwebenden Docks.
     wurzel.appendChild(spannungsPanel);
+    wurzel.appendChild(stromLegende);
     // Die Zeichenfläche ist das Hauptwerkzeug. Übungs- und Prüffächer
     // bleiben echte Redion-Module, verdrängen aber nicht mehr den Plan.
     wurzel.appendChild(koerper);
@@ -1310,16 +1327,40 @@ const Planflaeche = (() => {
      * test630 §3), und die Uhr zeigt „—". */
     const laborZeit = (): string => zeitspulen().length
       ? (zeitStand.laufzeit / 1000).toFixed(1) + ' s' : '—';
+    const stromLegendeAktualisieren = (): void => {
+      stromLegende.hidden = !z.simulation;
+      if (!z.simulation) return;
+      const e = z.ergebnis;
+      const art = !e?.ok || e.konvergiert === false ? 'ungueltig'
+        : !(e.maxStrom > 1e-9) ? 'aus' : e.wechsel ? 'ac' : 'dc';
+      if (stromLegende.dataset.stromart === art) return;
+      stromLegende.dataset.stromart = art;
+      stromTitel.textContent = art === 'dc' ? 'Gleichstrom · technische Stromrichtung'
+        : art === 'ac' ? 'Wechselstrom · Richtung wechselt'
+        : art === 'aus' ? 'Kein Stromfluss · keine Richtungspfeile'
+        : 'Stromrichtung nicht bestimmbar';
+      stromHinweis.textContent = art === 'dc' || art === 'ac'
+        ? 'Pfeile am Bauteil · Klemmenpaar darunter'
+        : art === 'aus' ? 'Schalter und Versorgung prüfen.' : 'Berechnung oder Schaltzustand prüfen.';
+      stromZeichenPfad.setAttribute('d', art === 'dc' ? 'M3 12H28M20 4L28 12 20 20'
+        : art === 'ac' ? 'M3 12H29M11 4L3 12 11 20M21 4L29 12 21 20'
+        : art === 'aus' ? 'M4 12H12M20 12H28M13 7L19 17'
+        : 'M5 3L27 21M27 3L5 21');
+      stromLegende.title = art === 'dc' || art === 'ac'
+        ? 'Die Pfeile zeigen die Stromrichtung im Bauteil. Gestrichelte Linien markieren aktive Netze ohne eigene Richtungsaussage.'
+        : stromTitel.textContent;
+    };
     const messwerteAktualisieren = (): void => {
       if (!z.simulation || !messwertePanel.open) return;
       const e = z.ergebnis;
       const format = (wert: unknown, einheit: string): string =>
         typeof wert === 'number' && Number.isFinite(wert) ? messwertText(wert, einheit) : '—';
-      const zeilen = e?.ok ? (z.plan.teile as any[]).filter(t=>Object.hasOwn(e.werte || {},t.id))
+      const zeilen = e?.ok && e.konvergiert !== false ? (z.plan.teile as any[]).filter(t=>Object.hasOwn(e.werte || {},t.id))
         .map(t=>({id:String(t.id),name:String(t.bmk||t.id),symbol:String(Register.fachzeichen.holen(t.zeichen)?.name||t.zeichen),
           U:format(e.werte[t.id]?.U,'V'),I:format(e.werte[t.id]?.I,'A'),P:format(e.werte[t.id]?.P,'W')})) : [];
       const begrenzt = zeilen.slice(0,64);
       const hinweis = !e ? 'Keine Berechnung vorhanden.' : !e.ok ? 'Berechnung fehlgeschlagen: '+String(e.fehler||'Unbekannter Fehler') :
+        e.konvergiert === false ? 'Kein stabiler Schaltzustand. Keine gültigen Bauteilwerte verfügbar.' :
         zeilen.length ? 'Modellwerte, keine reale Messung. Mehrteilige Bauteile können weitere Teilwerte besitzen.' : 'Keine Bauteilwerte verfügbar.';
       const signatur = JSON.stringify([hinweis,zeilen.length,begrenzt]);
       if(signatur===messwerteSignatur)return;
@@ -1353,7 +1394,7 @@ const Planflaeche = (() => {
       const anzeige = labor.querySelector<HTMLElement>('[data-labor-status]');
       if (anzeige) anzeige.textContent = daten.gueltig
         ? `${daten.lampen} Lampen · ${daten.relais} Relais · ${daten.leitungen} durchflossene Leitungen`
-        : 'Noch kein gültiger Stromkreis';
+        : z.ergebnis?.konvergiert === false ? 'Kein stabiler Schaltzustand' : 'Noch kein gültiger Stromkreis';
       const strom = labor.querySelector<HTMLElement>('[data-labor-strom]');
       if (strom) strom.textContent = daten.gueltig ? stromText(daten.strom) : '—';
       const uhr = labor.querySelector<HTMLElement>('[data-labor-uhr]');
@@ -1426,17 +1467,19 @@ const Planflaeche = (() => {
     const fussMalen = (): void => {
       if (z.simulation) {
         const e = z.ergebnis;
-        const leuchtet = e && e.ok
+        const gueltig = !!e?.ok && e.konvergiert !== false;
+        const leuchtet = gueltig
           ? Object.keys(e.werte).filter(k => (e.werte[k].helligkeit || 0) > 0.01).length : 0;
         fussInhalt.innerHTML =
           `<span class="sp-simzahlen">` +
-          (e && e.ok
+          (gueltig
             ? `${leuchtet} ${leuchtet === 1 ? 'leuchtet' : 'leuchten'} · ` +
               `grösster Strom ${esc(stromText(e.maxStrom))}` +
               (e.durchgaenge > 1 ? ` · ${e.durchgaenge} Durchgänge` : '')
-            : 'Noch kein gültiger Stromkreis') + `</span>` +
-          `<span class="sp-sim-status ${e && e.ok && e.maxStrom > 0.000001 ? 'fliesst' : 'offen'}" role="status">` +
-          (e && e.ok && e.maxStrom > 0.000001 ? '● Strom fließt' : '○ Kein Stromfluss – Quelle, Leitungen und Schalter prüfen') + `</span>` +
+            : e?.konvergiert === false ? 'Kein stabiler Schaltzustand' : 'Noch kein gültiger Stromkreis') + `</span>` +
+          `<span class="sp-sim-status ${gueltig && e.maxStrom > 1e-9 ? 'fliesst' : 'offen'}" role="status">` +
+          (!gueltig ? '○ Stromfluss nicht bestimmbar'
+            : e.maxStrom > 1e-9 ? '● Strom fließt' : '○ Kein Stromfluss – Quelle, Leitungen und Schalter prüfen') + `</span>` +
           `<button type="button" class="sp-sim-back" data-a="zurueck-zeichnen" title="Simulation stoppen und zum Zeichnen zurückkehren">✎ Weiterzeichnen</button>` +
           meldungHtml() +
           `<span class="sp-simhinweis">${spannungsmodus ? "Zwei Klemmen für die Spannungsmessung wählen" : "Auf einen Schalter tippen zum Schalten"}` +
@@ -1616,6 +1659,8 @@ const Planflaeche = (() => {
       // Der Zeitrelais-Takt darf die Zeigeraufnahme eines Strichs nicht ersetzen.
       if (inkSession) return;
       const e = z.ergebnis;
+      stromLegendeAktualisieren();
+      const stromGueltig = !!e?.ok && e.konvergiert !== false;
       const opt: any = {
         raster: z.zeigeRaster,
         anschluesse: z.simulation ? spannungsmodus : z.zeigeAnschluesse,
@@ -1627,7 +1672,7 @@ const Planflaeche = (() => {
          anderes als ein fehlendes Feld, und der Unterschied ist hier auch
          inhaltlich richtig: „keine Simulation" und „Simulation ohne Ergebnis"
          sollen dasselbe Bild geben. */
-      if (e && e.ok) opt.strom = {
+      if (stromGueltig) opt.strom = {
         netzStrom: e.netzStrom, leitungNetz: e.leitungNetz,
         werte: e.werte, teilwerte: e.teilwerte, maxStrom: e.maxStrom
       };
@@ -1671,7 +1716,7 @@ const Planflaeche = (() => {
       /* Zustand wird nur bei einer echten Neuberechnung oder Schalteraktion
        * auf SVG-Gruppen übertragen, nicht 60× pro Sekunde. Die Normsymbole
        * behalten ihre Form; Farbe und Licht stehen zusätzlich am Element. */
-      if (e && e.ok) (z.plan.teile as any[]).forEach(t => {
+      if (stromGueltig) (z.plan.teile as any[]).forEach(t => {
         const grp = buehne.querySelector<SVGGElement>(`g[data-id="${CSS.escape(t.id)}"]`);
         if (!grp) return;
         const spule = /^(spule|spule-anzugsverzoegert|spule-abfallverzoegert)$/.test(t.zeichen);
@@ -1741,6 +1786,70 @@ const Planflaeche = (() => {
      * Zeichen das Bild von vor E762 (test625 §0). */
     const ZOOM_MIN = 0.25, ZOOM_MAX = 8;
     const svgJetzt = (): SVGSVGElement | null => leinwand.querySelector('svg.sp-flaeche');
+    /* Richtung und Klemmennamen bleiben auch im eingepassten Handyplan
+       lesbar. Nur die Anzeige erhält die inverse Bildschirm-Skalierung;
+       Symbolgeometrie, Klemmen und elektrische Verbindungen bleiben gleich. */
+    const stromRichtungenEinpassen = (svg: SVGSVGElement): void => {
+      const matrix = svg.getScreenCTM();
+      if (!matrix) return;
+      const mass = Math.hypot(matrix.a, matrix.b);
+      if (!Number.isFinite(mass) || mass <= 0) return;
+      const k = 1 / mass;
+      type ScreenBox = { left: number; top: number; right: number; bottom: number };
+      const overlap = (a: ScreenBox, b: ScreenBox): number =>
+        Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+        * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+      const svgBox = svg.getBoundingClientRect(), stageBox = buehne.getBoundingClientRect();
+      const viewport = { left: Math.max(svgBox.left, stageBox.left),
+        top: Math.max(svgBox.top, stageBox.top),
+        right: Math.min(svgBox.right, stageBox.right),
+        bottom: Math.min(svgBox.bottom, stageBox.bottom) };
+      if (viewport.right <= viewport.left || viewport.bottom <= viewport.top) return;
+      /* Nur die Anzeige weicht aus. Symbol-Trefferflächen und direkte
+         Beschriftungen werden vor allen Änderungen einmal vermessen. */
+      const obstacles: ScreenBox[] = [...svg.querySelectorAll<SVGGraphicsElement>(
+        '.sp-teil > rect[fill="transparent"], .sp-teil > text, :scope > text')]
+        .map(el => el.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
+      const marks = [...svg.querySelectorAll<SVGGElement>('.sp-richtung')].map(mark => ({
+        mark, parentMatrix: mark.closest<SVGGElement>('.sp-teil')?.getScreenCTM(),
+        ax: Number(mark.dataset.ankerX), ay: Number(mark.dataset.ankerY),
+        nx: Number(mark.dataset.normalX), ny: Number(mark.dataset.normalY),
+        width: Number(mark.dataset.breite), height: Number(mark.dataset.hoehe),
+        left: Number(mark.dataset.rahmenLinks), top: Number(mark.dataset.rahmenOben),
+        right: Number(mark.dataset.rahmenRechts), bottom: Number(mark.dataset.rahmenUnten)
+      }));
+      const placed: ScreenBox[] = [];
+      marks.forEach(item => {
+        const { mark, parentMatrix, ax, ay, nx, ny, width, height, left, top, right, bottom } = item;
+        if (!parentMatrix || ![ax, ay, nx, ny, width, height, left, top, right, bottom].every(Number.isFinite)
+            || width <= 0 || height <= 0 || right <= left || bottom <= top) return;
+        /* Bevorzugte Seite zuerst, dann vier unmittelbar angrenzende
+           Kanten. Keine Auswahl hängt vom Vorzeichen oder Pfeilwinkel ab. */
+        const candidates = [
+          { ax, ay, nx, ny },
+          { ax: (left + right) / 2, ay: top, nx: 0, ny: -1 },
+          { ax: left, ay: (top + bottom) / 2, nx: -1, ny: 0 },
+          { ax: (left + right) / 2, ay: bottom, nx: 0, ny: 1 },
+          { ax: right, ay: (top + bottom) / 2, nx: 1, ny: 0 }
+        ].map(side => {
+          const distance = (Math.abs(side.nx) * width / 2 + Math.abs(side.ny) * height / 2 + 8) * k;
+          const x = side.ax + side.nx * distance, y = side.ay + side.ny * distance;
+          const center = new DOMPoint(x, y).matrixTransform(parentMatrix);
+          // Ein Pixel Reserve für die Kontur; die Marke bleibt bildschirmfest.
+          const box = { left: center.x - width / 2 - 1, top: center.y - height / 2 - 1,
+            right: center.x + width / 2 + 1, bottom: center.y + height / 2 + 1 };
+          const clipped = (width + 2) * (height + 2) - overlap(box, viewport);
+          const covered = [...obstacles, ...placed].reduce((area, other) => area + overlap(box, other), 0);
+          return { x, y, box, clipped, covered };
+        });
+        const inside = candidates.filter(candidate => candidate.clipped < 0.01);
+        const choices = inside.length ? inside : candidates;
+        const best = choices.reduce((chosen, candidate) =>
+          candidate.covered + candidate.clipped < chosen.covered + chosen.clipped - 0.01 ? candidate : chosen);
+        mark.setAttribute('transform', `translate(${best.x} ${best.y}) scale(${k})`);
+        placed.push(best.box);
+      });
+    };
     const ansichtAnwenden = (): void => {
       const svg = svgJetzt();
       const { zoom, x, y } = z.ansicht;
@@ -1751,6 +1860,7 @@ const Planflaeche = (() => {
       const wert = zoomleiste.querySelector('.sp-zoomwert');
       if (wert) wert.textContent = Math.round(zoom * 100) + ' %';
       tischZiehen();
+      if (svg) stromRichtungenEinpassen(svg);
     };
     /* --- Der Tisch unter dem Blatt (E776) -----------------------------------
      * Das SVG füllt seit E776 die ganze Bühne; was ausserhalb des Blatts zu
@@ -1880,9 +1990,17 @@ const Planflaeche = (() => {
          sobald etwas gewählt ist — sonst läge sie auf dem obersten Teil, und
          der zweite Tipp eines Doppeltipps träfe sie statt des Teils
          (test630 §5). */
-      const oben = r.height > 300 ? 64 : 0;
+      const oben = !z.simulation && r.height > 300 ? 64 : 0;
       const r0 = r;
-      const r1 = { left: r0.left, top: r0.top + oben, width: r0.width, height: r0.height - oben };
+      /* Richtungsschilder haben Bildschirmmasse statt Planmasse. Der Rand
+         gilt während der ganzen Simulation, auch bei offenem Schalter:
+         Schliessen soll die Pfeile einblenden, nicht den Plan verschieben.
+         Links braucht ein Schild seine volle Breite, oben seine volle Höhe;
+         gegenüber genügt die halbe Ausdehnung. 8 px Abstand plus Randlinie. */
+      const richtungRand = z.simulation ? { l: 86, o: 54, r: 40, u: 24 } : { l: 0, o: 0, r: 0, u: 0 };
+      const r1 = { left: r0.left + richtungRand.l, top: r0.top + oben + richtungRand.o,
+        width: Math.max(40, r0.width - richtungRand.l - richtungRand.r),
+        height: Math.max(40, r0.height - oben - richtungRand.o - richtungRand.u) };
       /* Der Rand: ein Raster mehr als das Nötigste, auf grossen Plänen ein
          wenig mehr — damit ein Teil am Rand noch zu greifen ist. */
       const rand = Math.max(24, 0.04 * Math.max(kasten.x2 - kasten.x1, kasten.y2 - kasten.y1));
@@ -1924,7 +2042,11 @@ const Planflaeche = (() => {
         [{ transformOrigin: '0 0', transform: `translate(${tx}px, ${ty}px) scale(${r})` },
          { transformOrigin: '0 0', transform: 'none' }],
         { duration: 200, easing: kurve });
-      const fertig = (): void => buehne.classList.remove('sp-gleitet');
+      const fertig = (): void => {
+        buehne.classList.remove('sp-gleitet');
+        const aktuell = svgJetzt();
+        if (aktuell) stromRichtungenEinpassen(aktuell);
+      };
       a.onfinish = fertig; a.oncancel = fertig;
     };
     const allesZeigen = (): void => gleitend(einpassen);
@@ -4501,6 +4623,7 @@ const Planflaeche = (() => {
       zeitStarten();
       male();
       paletteMalen();
+      if (!ansichtVomNutzer) einpassen();
     };
 
     /* --- Kopf und Fuss bedienen ------------------------------------------ */

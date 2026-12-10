@@ -3,6 +3,9 @@
   "datum": "2026-10-31",
   "status": "In Entwicklung – noch nicht veröffentlicht",
   "aenderungen": [
+    "Elektro Studio: gut sichtbare Stromrichtung mit Klemmenpaar, auch auf dem Handy und beim Verkleinern des Plans.",
+    "Einzelpfeil für Gleichstrom, Doppelpfeil für Wechselstrom; ohne Stromfluss oder gültige Berechnung keine Richtungspfeile.",
+    "Leitungsmarkierungen ohne vorgetäuschte Laufrichtung; ruhige Anzeige bei weniger Bewegung.",
     "Elektro-Werkstatt: Zeichenfläche im Planfokus, passende Werkzeuge beim Messen und sichtbarer Versorgungszustand.",
     "Elektro-Werkstatt: Stromweg von Lampen und Motoren öffnen, zu einem offenen Versorgungskontakt springen und frühere Schaltzustände betrachten.",
     "Elektro-Werkstatt: Klemmen vor dem Einfügen ansehen, Bauteile und Aderknicke mit Pfeiltasten verschieben und benannte Schritte rückgängig machen.",

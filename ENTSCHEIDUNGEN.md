@@ -21,7 +21,7 @@ Notion. Die wichtigsten Ziele sind:
 
 ## Inhaltsverzeichnis
 
-803 Entscheidungen, E1 bis E832 (E781 blieb unvergeben; E794 bis E797 werden im Quelltext der Wolke zitiert und haben noch keinen Eintrag, E798 und E799 sind frei) (**E707** ist der Bitte vom 27. September noch vergeben und folgt, sobald es landet; E442 bis E455 sind den Gruppen der Phasen C–F vergeben und folgen, sobald sie landen; **E600** ist den Folienübergängen vergeben und folgt, sobald der Bogen landet — E601 kam vorher, weil Redur den Ordnerdeckel gesehen hat). Die Nummer ist die Ordnung: eine Entscheidung
+804 Entscheidungen, E1 bis E833 (E781 blieb unvergeben; E794 bis E797 werden im Quelltext der Wolke zitiert und haben noch keinen Eintrag, E798 und E799 sind frei) (**E707** ist der Bitte vom 27. September noch vergeben und folgt, sobald es landet; E442 bis E455 sind den Gruppen der Phasen C–F vergeben und folgen, sobald sie landen; **E600** ist den Folienübergängen vergeben und folgt, sobald der Bogen landet — E601 kam vorher, weil Redur den Ordnerdeckel gesehen hat). Die Nummer ist die Ordnung: eine Entscheidung
 wird nie gelöscht und nie umnummeriert — sie wird höchstens von einer
 späteren widerrufen, und dann steht das in beiden.
 
@@ -889,6 +889,7 @@ Entscheidung ergänzt, trägt sie hier mit einer Zeile nach.
 * **E830** — Neutrale Oberfläche ohne Bordeaux; gespeicherte Gruppen, Zeichenreihenfolge und Sperren auf der Seitenfläche, mit eigenem GFX-Kern und Sicherungsrundreisen.
 * **E831** — Gemeinsame Objektübersicht für Seite, Whiteboard und PDF; Ausrichten, verschachtelte Gruppen, Rahmenvortrag, Kommentare, Flächenarchive und dynamische Bibliothekssammlungen ergänzen PR #232.
 * **E832** — Fortlaufendes AFFiNE-Ziel: passende Elektro-Kontextdocks, direkte Drehgriffe, Rahmeninhalt/Vollbild/PDF, Objektantworten mit konfliktbewusstem Abgleich und Dokumentimport samt Originalexport. Batterie-Laufzeitdateien gelangen über den bestehenden Build nach `quell/`.
+* **E833** — Stromrichtung im Elektro Studio sichtbar unterscheiden: Einzelpfeil für Gleichstrom, Doppelpfeil für Wechselstrom, Legende; keine Richtung bei ungültiger oder nicht konvergierter Rechnung.
 
 ## E790 — Windows-Stiftstudio mit eigener Freihandebene
 
@@ -72230,3 +72231,42 @@ Fortschritt und die weiterhin offenen Kategorien stehen in `doku/AFFINE-ZIEL-PR2
 
 Der vollständige AFFiNE-Katalog ist damit noch nicht pauschal abgenommen.
 Prüfergebnisse, Bildartefakte und echte native Nachweise stehen beim laufenden Ziel.
+
+## E833 · Stromrichtung im Elektro Studio sichtbar unterscheiden
+
+8. Dezember 2026 · Redur: „Verbessere die strom richtung sollte sichtbar sein
+das man unterscheiden kann“.
+
+Die bestehende Richtung aus dem Stromfluss-Solver bleibt die einzige Quelle.
+Ein gefüllter Einzelpfeil zeigt die technische DC-Richtung, ein Doppelpfeil
+die wechselnde AC-Richtung. Das zugehörige Klemmenpaar steht sichtbar unter
+dem Pfeil. Form und Text unterscheiden die Zustände auch ohne Farbe. Eine
+Legende erklärt Gleichstrom, Wechselstrom, fehlenden Stromfluss oder eine
+ungültige beziehungsweise nicht konvergierte Berechnung. Bei den beiden
+letztgenannten Zuständen wird keine Richtung behauptet.
+
+Die Marke steht ausserhalb des Symbolrahmens: bevorzugt links bei vertikaler,
+oberhalb bei horizontaler Stromachse. Überdeckt sie ein Nachbarsymbol oder
+eine Beschriftung, prüft die Planfläche die anderen direkt angrenzenden
+Seiten. Bei dichtem Plan gewinnt die kleinste Überdeckung; eine beliebig
+dichte Zeichnung wird damit nicht pauschal kollisionsfrei. Umpolen verändert
+nur die Pfeilrichtung, nicht den Platz der Marke. Die Planfläche gleicht die tatsächliche SVG-Skalierung
+aus, damit Pfeil und Schrift beim Einpassen und Zoomen auf Desktop und Handy
+lesbar bleiben. Elektrische Klemmen, Leitungsgeometrie und gespeicherte Pläne
+ändern sich dadurch nicht.
+
+E733 bleibt gültig: die Netzstromwerte liefern keine gerichteten Ströme pro
+Leitungssegment. Die bisherigen wandernden Striche folgten nur der
+Zeichenreihenfolge und konnten eine falsche Richtung nahelegen. Stattdessen
+markiert eine neutrale, langsame Opazitätspulsierung aktive Netze. Bei
+Systemruhe, „Ruhige Darstellung“ und Pause bleibt das Muster statisch.
+Pfeile und Klemmenbeschriftung bewegen sich dabei nicht.
+
+Der neue Browserwächter muss gegen v1842 an der fehlenden Richtungslegende
+scheitern und den neuen Stand in vier Desktop-/Handy-/Theme-Kontexten prüfen.
+Er verwendet echte DC-/AC-Schaltungen, Umpolen, offene Kontakte, unlösbare
+Parallelquellen und einen nicht konvergierenden Selbstunterbrecher.
+Test604 hält die Modellrichtung, unterscheidbare Pfeilspitzen, Klemmentexte,
+zugängliche Namen und die Lage an gedrehten beziehungsweise gespiegelten
+FI- und Drehstromsymbolen. Bilder und aktuelle Prüfergebnisse werden im
+Ausbauprotokoll und im zugehörigen Pull Request festgehalten.
