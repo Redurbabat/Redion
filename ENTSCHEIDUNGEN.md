@@ -21,7 +21,7 @@ Notion. Die wichtigsten Ziele sind:
 
 ## Inhaltsverzeichnis
 
-803 Entscheidungen, E1 bis E832 (E781 blieb unvergeben; E794 bis E797 werden im Quelltext der Wolke zitiert und haben noch keinen Eintrag, E798 und E799 sind frei) (**E707** ist der Bitte vom 27. September noch vergeben und folgt, sobald es landet; E442 bis E455 sind den Gruppen der Phasen C–F vergeben und folgen, sobald sie landen; **E600** ist den Folienübergängen vergeben und folgt, sobald der Bogen landet — E601 kam vorher, weil Redur den Ordnerdeckel gesehen hat). Die Nummer ist die Ordnung: eine Entscheidung
+804 Entscheidungen, E1 bis E833 (E781 blieb unvergeben; E794 bis E797 werden im Quelltext der Wolke zitiert und haben noch keinen Eintrag, E798 und E799 sind frei) (**E707** ist der Bitte vom 27. September noch vergeben und folgt, sobald es landet; E442 bis E455 sind den Gruppen der Phasen C–F vergeben und folgen, sobald sie landen; **E600** ist den Folienübergängen vergeben und folgt, sobald der Bogen landet — E601 kam vorher, weil Redur den Ordnerdeckel gesehen hat). Die Nummer ist die Ordnung: eine Entscheidung
 wird nie gelöscht und nie umnummeriert — sie wird höchstens von einer
 späteren widerrufen, und dann steht das in beiden.
 
@@ -889,6 +889,7 @@ Entscheidung ergänzt, trägt sie hier mit einer Zeile nach.
 * **E830** — Neutrale Oberfläche ohne Bordeaux; gespeicherte Gruppen, Zeichenreihenfolge und Sperren auf der Seitenfläche, mit eigenem GFX-Kern und Sicherungsrundreisen.
 * **E831** — Gemeinsame Objektübersicht für Seite, Whiteboard und PDF; Ausrichten, verschachtelte Gruppen, Rahmenvortrag, Kommentare, Flächenarchive und dynamische Bibliothekssammlungen ergänzen PR #232.
 * **E832** — Fortlaufendes AFFiNE-Ziel: passende Elektro-Kontextdocks, direkte Drehgriffe, Rahmeninhalt/Vollbild/PDF, Objektantworten mit konfliktbewusstem Abgleich und Dokumentimport samt Originalexport. Batterie-Laufzeitdateien gelangen über den bestehenden Build nach `quell/`.
+* **E833** — Stromrichtung im Elektro Studio sichtbar unterscheiden: Einzelpfeil für Gleichstrom, Doppelpfeil für Wechselstrom, Legende; keine Richtung bei ungültiger oder nicht konvergierter Rechnung.
 
 ## E790 — Windows-Stiftstudio mit eigener Freihandebene
 
