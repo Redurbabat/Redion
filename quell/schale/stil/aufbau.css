@@ -86,7 +86,7 @@ body.zieht-seite .side-griff{background:var(--accent); opacity:.55}
   color:var(--text-dim); text-transform:none; letter-spacing:.3px;
 }
 #sidebar .side-section{
-  padding-top:var(--space-3); font-size:var(--space-4); font-weight:500;
+  padding-top:var(--space-3); font-size:var(--t-caption); font-weight:500;
   color:var(--text-faint);
 }
 .side-section button{margin-left:auto; opacity:0; color:var(--text-faint); padding:2px 5px; border-radius:4px}
