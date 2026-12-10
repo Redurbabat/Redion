@@ -139,17 +139,17 @@ body.zieht-seite .side-griff{background:var(--accent); opacity:.55}
    `grund.css` (#topbar, Akzent). Die Zeile hier war seit jeher tot (E340). */
 
 #scroll{flex:1; overflow-y:auto}
-#page{max-width:900px; margin:0 auto; padding:0 96px 40vh}
+#page{max-width:900px; margin:0 auto; padding:0 clamp(16px, 5vw, 96px) 40vh}
 #page.wide{max-width:100%; padding:0 60px 40vh}
 
-.cover{height:200px; margin:0 -96px 0; background-size:cover; background-position:center; position:relative}
+.cover{height:200px; margin:0 calc(-1 * clamp(16px, 5vw, 96px)) 0; background-size:cover; background-position:center; position:relative}
 #page.wide .cover{margin:0 -60px}
 
 .pg-icon{font-size:70px; line-height:1; margin:34px 0 0; cursor:pointer; display:inline-block}
 .pg-icon:hover{background:var(--bg-hover); border-radius:8px}
 
 #title{
-  font-size:40px; font-weight:700; letter-spacing:-.5px; line-height:1.2;
+  font-size:var(--t-title); font-weight:700; letter-spacing:-.5px; line-height:1.2;
   margin:6px 0 10px; outline:none; caret-color:var(--text);
 }
 #title:empty::before{content:"Ohne Titel"; color:var(--text-faint)}
@@ -175,7 +175,18 @@ body.zieht-seite .side-griff{background:var(--accent); opacity:.55}
 .ct{flex:1; min-width:0; outline:none; caret-color:var(--text); word-break:break-word}
 .ct:empty::before{content:attr(data-ph); color:var(--text-faint); pointer-events:none}
 
-.b-text .ct{padding:3px 2px; font-size:16px; line-height:1.55}
+.b-text .ct{padding:3px 2px; font-size:var(--t-body); line-height:1.6}
+/* Die normale Textseite gewinnt gegen die späteren Schalenregeln, ohne
+   Dokumentmodus, Leinwand oder individuelle Schriftgrössen zu verändern. */
+body[data-schale="premium"] #main #page:not(.flaeche-page,.document-page,.produkt-welt) > #title{
+  font-size:var(--t-title); font-weight:700;
+}
+body[data-schale="premium"] #main #page:not(.flaeche-page,.document-page,.produkt-welt) :is(.b-text,.b-bullet,.b-number,.b-todo,.b-toggle,.b-quote) .ct:not(.tg-klein,.tg-gross,.tg-sehrgross,.tg-riesig){
+  font-size:var(--t-body); line-height:1.6;
+}
+@media(max-width:760px){
+  body[data-schale="premium"] #main #page:not(.flaeche-page,.document-page,.produkt-welt) > #title{font-size:32px}
+}
 .b-h1 .ct{padding:24px 2px 2px; font-size:30px; font-weight:700; letter-spacing:-.3px}
 .b-h2 .ct{padding:19px 2px 1px; font-size:24px; font-weight:600; letter-spacing:-.2px}
 .b-h3 .ct{padding:15px 2px 1px; font-size:20px; font-weight:600}
