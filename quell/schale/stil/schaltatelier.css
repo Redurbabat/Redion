@@ -549,6 +549,17 @@
 .sp-wrap .sp-palette.sp-pal-kompakt .sp-pal-header-actions [data-p-compact]{min-width:45px}
 
 /* ── aus redion-live-labor.css ── */
+.sp-wrap .sp-strom-legende{display:flex; align-items:center; gap:10px; flex-shrink:0;
+  min-width:0; padding:7px 12px; color:var(--text); background:var(--bg-card);
+  border-bottom:1px solid var(--line); font-size:12px; line-height:1.4}
+.sp-wrap .sp-strom-legende[hidden]{display:none}
+.sp-strom-legende > svg{width:32px; height:24px; flex:none; fill:none;
+  stroke:var(--text-dim); stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round}
+.sp-strom-legende[data-stromart="dc"] > svg{stroke:var(--sp-richtung-dc)}
+.sp-strom-legende[data-stromart="ac"] > svg{stroke:var(--sp-richtung-ac)}
+.sp-strom-legende > div{display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 12px; min-width:0}
+.sp-strom-legende strong{font-weight:700}
+.sp-strom-legende span{color:var(--text-dim)}
 .sp-live-labor { --sp-labor-gelb: var(--sp-strom);
   border-block: 1px solid color-mix(in srgb, var(--sp-labor-gelb) 25%, var(--border, #777));
   background:linear-gradient(110deg, color-mix(in srgb, var(--sp-labor-gelb) 9%, var(--bg, #fff)), var(--bg, #fff));
@@ -586,7 +597,7 @@
   background:color-mix(in srgb,var(--text) 15%,transparent);overflow:hidden}
 .sp-labor-balken i {display:block; width:0%; height:100%; background:var(--sp-labor-gelb);
   border-radius:inherit; transition:width 110ms linear}
-.sp-wrap.sp-labor-pause .sp-fluss {animation-play-state:paused; opacity:.58}
+.sp-wrap.sp-labor-pause .sp-fluss {animation:none; opacity:.85}
 .sp-wrap.sp-labor-pause .sp-leuchtet {animation-play-state:paused}
 .sp-wrap.sp-labor-pause .sp-labor-balken i {transition:none}
 .sp-buehne g.sp-labor-relais-an:not(.sp-labor-lampe-an) {

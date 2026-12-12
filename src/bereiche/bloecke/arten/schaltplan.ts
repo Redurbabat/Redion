@@ -1325,6 +1325,7 @@ const Schaltplan = ((Register: { fachzeichen: typeof ElektroFachzeichen } | unde
     leitungNetz: Record<string, number>;
     werte: Record<string, { U: number; I: number; P: number;
                             fliesst: boolean; helligkeit?: number;
+                            ueberlast?: boolean; geladen?: boolean;
                             richtung?: 'vor' | 'rueck' | 'keine' | 'wechselnd';
                             richtungstext?: string;
                             vonKlemme?: string; nachKlemme?: string }>;
@@ -1424,6 +1425,12 @@ const Schaltplan = ((Register: { fachzeichen: typeof ElektroFachzeichen } | unde
      * Editor würde er das Ziehen stören.
      */
     tippbar?: boolean;
+    /**
+     * Die Leitungen sind nur ANGEBOTE (E834, „Zellen schalten"): was nicht
+     * in `auswahl` steht, wird blass und gestrichelt gezeichnet. So sieht man
+     * die gebaute Schaltung und daneben, was man noch verbinden könnte.
+     */
+    kandidaten?: boolean;
   } = {}): string => {
     const sichtbar = (ebene: string): boolean => {
       if (opt.nurEbenen) return opt.nurEbenen.includes(ebene);
@@ -1456,16 +1463,6 @@ const Schaltplan = ((Register: { fachzeichen: typeof ElektroFachzeichen } | unde
 
     const luecken = kreuzungen(plan);
 
-    /* Wie schnell die Striche laufen sollen. Der Strom spannt viele
-       Grössenordnungen — von der Meldeleuchte mit 10 mA bis zum Motor mit
-       10 A —, deshalb geht die Geschwindigkeit über den Logarithmus. Linear
-       stünde die Meldeleuchte still, während der Motor flimmert. */
-    const tempo = (strom: number, max: number): number => {
-      if (!(strom > 0) || !(max > 0)) return 0;
-      const anteil = Math.log10(1 + strom * 1000) / Math.log10(1 + max * 1000);
-      return 1.6 - 1.25 * Math.max(0, Math.min(1, anteil));   /* Sekunden je Runde */
-    };
-
     /* Leitungen zuerst — Symbole liegen darüber und decken die Enden sauber ab. */
     plan.leitungen.forEach(l => {
       if (!sichtbar(l.ebene)) return;
@@ -1475,28 +1472,31 @@ const Schaltplan = ((Register: { fachzeichen: typeof ElektroFachzeichen } | unde
       /* Eine selbst gezeichnete Schiene (E762) ist kräftiger — wie die
          Sammelschiene im Lehrmittel. Was sie ist, sagt ihre Beschriftung,
          nicht die Breite (§38). Pläne ohne Schiene zeichnen wie bisher. */
-      teile.push(`<path class="sp-leitung${l.schiene ? ' sp-schiene' : ''}${gewaehlt ? ' sp-gewaehlt' : ''}" data-id="${esc(l.id)}" ` +
+      const kandidat = opt.kandidaten && !gewaehlt;
+      teile.push(`<path class="sp-leitung${l.schiene ? ' sp-schiene' : ''}${gewaehlt ? ' sp-gewaehlt' : ''}${kandidat ? ' sp-kandidat' : ''}" data-id="${esc(l.id)}" ` +
         `d="${d}" fill="none" stroke="${farbeVon(l.ebene)}" stroke-width="${l.schiene ? 3.5 : 2}" ` +
         `stroke-linecap="round"/>`);
 
-      /* Und darüber, wenn die Simulation läuft, der fliessende Strich.
-         Er ersetzt die Leitung nicht, sondern legt sich darauf: bleibt die
-         Bewegung aus (Systemeinstellung „weniger Bewegung"), ist die Leitung
-         immer noch als stromführend zu erkennen — an der Strichelung, nicht
-         nur an der Farbe. §38 verlangt genau das. */
+      /* Das Netz wird richtungsneutral hervorgehoben. Sein Wert ist der
+         grösste angeschlossene Bauteilstrom, kein Strom dieser einzelnen
+         Leitung. Deshalb weder Laufrichtung noch stromabhängiges Tempo.
+         Die Strichelung bleibt bei „weniger Bewegung" sichtbar (§38). */
       if (!opt.strom) return;
       const netz = opt.strom.leitungNetz[l.id];
       if (typeof netz !== 'number') return;
       const i = opt.strom.netzStrom[netz] || 0;
       if (!(i > 1e-9)) return;
-      const s = tempo(i, opt.strom.maxStrom);
       teile.push(`<path class="sp-fluss" data-id="${esc(l.id)}" d="${d}" fill="none" ` +
         `stroke-width="3" stroke-linecap="butt" ` +
-        `style="animation-duration:${s.toFixed(2)}s"><title>${zeigeZahl(i, 'A')}</title></path>`);
+        `style="animation-duration:1.6s"><title>Stromführendes Netz. Grösster angeschlossener Bauteilstrom: ${zeigeZahl(i, 'A')}</title></path>`);
     });
 
-    /* Verbindungspunkte (Punkt 15) */
-    verbindungspunkte(plan).forEach(p => teile.push(
+    /* Verbindungspunkte (Punkt 15). Sind die Leitungen nur Angebote (E834),
+       zählen allein die gelegten — ein Punkt an einer Leitung, die gar nicht
+       liegt, behauptete eine Verbindung, die es nicht gibt. */
+    verbindungspunkte(opt.kandidaten
+      ? { ...plan, leitungen: plan.leitungen.filter(l => !!opt.auswahl && opt.auswahl.has(l.id)) }
+      : plan).forEach(p => teile.push(
       `<circle class="sp-knoten" cx="${p.x}" cy="${p.y}" r="4" fill="currentColor"/>`));
 
     /* Griffe zum Antippen (Punkt 59) — je Leitung EIN Punkt auf ihrer Mitte,
@@ -1681,15 +1681,14 @@ const Schaltplan = ((Register: { fachzeichen: typeof ElektroFachzeichen } | unde
          §38 [hart]. Ein einzelner Pfeil an 230 V wäre eine Behauptung, die
          nicht stimmt: dort kehrt der Strom hundertmal je Sekunde um (50 volle
          Perioden, zwei Nulldurchgänge je Periode). Der
-         Doppelpfeil sagt genau das, und der Text darunter sagt es in
-         Worten, für den, der ihn antippt.
+         Doppelpfeil sagt genau das. Das Klemmenpaar steht sichtbar darunter;
+         Titel und zugänglicher Name erklären die Bedeutung in Worten.
 
-         Der Pfeil steht NEBEN dem Bauteil. Wie weit, rechnet sich aus der
-         GRÖSSE des Symbols und steht nicht fest: mit festen 14 Einheiten lag
-         er beim ersten Bild mitten in der Lampe, weil deren Kreis 60 breit
-         ist. Gefunden auf dem Bild, nicht im Prüflauf — ein Pfeil war ja da.
-         Und er weicht nach der Seite aus, auf der die Messwerte NICHT
-         stehen; die hängen unter dem Symbol. */
+         Die Marke bleibt ausserhalb des SYMBOLRAHMENS, auch bei seitlich
+         angeordneten Klemmen und gedrehten Zeichen. Ihre Lage hängt nicht
+         vom Vorzeichen ab: beim Umpolen dreht nur der Pfeil. Die Planfläche
+         kann Anker, Aussenrichtung und Masse für bildschirmfeste Grösse
+         nutzen; ohne Editor ist die Marke bei Massstab 1 bereits lesbar. */
       let pfeil = '';
       if (w && w.fliesst && w.richtung && w.richtung !== 'keine'
           && w.vonKlemme && w.nachKlemme) {
@@ -1697,34 +1696,58 @@ const Schaltplan = ((Register: { fachzeichen: typeof ElektroFachzeichen } | unde
         const va = kl.find(k => k.nr === w.vonKlemme);
         const nb = kl.find(k => k.nr === w.nachKlemme);
         if (va && nb) {
-          const ax = va.x - t.x, ay = va.y - t.y;
-          const bx = nb.x - t.x, by = nb.y - t.y;
-          const rueck = w.richtung === 'rueck';
-          const dx = rueck ? ax - bx : bx - ax;
-          const dy = rueck ? ay - by : by - ay;
-          const laenge = Math.hypot(dx, dy);
+          const axisX = nb.x - va.x, axisY = nb.y - va.y;
+          const length = Math.hypot(axisX, axisY);
           /* Liegen beide Klemmen aufeinander, gibt es keine Achse und damit
              keine Richtung zu zeigen. Lieber nichts als einen Pfeil, der
              irgendwohin zeigt. */
-          if (laenge > 1) {
-            const ux = dx / laenge, uy = dy / laenge;
-            /* So weit hinaus, dass das Symbol frei bleibt — quer zur
-               Stromachse gemessen, plus ein Finger Luft. */
-            const weg = Math.abs(uy) * mass.w / 2 + Math.abs(ux) * mass.h / 2 + 12;
-            const mx = (ax + bx) / 2 + uy * weg;
-            const my = (ay + by) / 2 - ux * weg;
-            const grad = Math.atan2(dy, dx) * 180 / Math.PI;
-            /* Ein Pfeil bei Gleichstrom, zwei bei Wechselstrom. Die zwei
-               stehen mit Abstand auseinander und nicht Kopf an Kopf: als
-               Doppelspitze an einem Strich sahen sie am Bildschirm aus wie
-               ein dicker Pfeil, und damit wäre der Unterschied wieder weg. */
-            const d = w.richtung === 'wechselnd'
-              ? 'M-13,0 H13 M13,0 L6,-5 M13,0 L6,5 M-13,0 L-6,-5 M-13,0 L-6,5'
-              : 'M-12,0 H7 M7,0 L0,-5 M7,0 L0,5';
-            pfeil = `<g class="sp-richtung" transform="translate(${mx.toFixed(1)} ` +
-              `${my.toFixed(1)}) rotate(${grad.toFixed(1)})">` +
-              `<path d="${d}" fill="none"/>` +
-              (w.richtungstext ? `<title>${esc(w.richtungstext)}</title>` : '') +
+          if (length > 1) {
+            const alternating = w.richtung === 'wechselnd';
+            const reverse = w.richtung === 'rueck';
+            const from = reverse ? nb.anzeige : va.anzeige;
+            const to = reverse ? va.anzeige : nb.anzeige;
+            const label = `${from} ${alternating ? '↔' : '→'} ${to}`;
+            const width = Math.max(48, Math.min(76, Math.ceil(Array.from(label).length * 6 + 14)));
+            const height = 44;
+            const frame = teilRahmen(t);
+            /* Links bei senkrechter, oben bei waagrechter Stromachse: rechts
+               steht das BMK, unten stehen die Messwerte. Die Normale der
+               gewählten Rahmenkante ist unabhängig von der Stromrichtung. */
+            const vertical = Math.abs(axisY) >= Math.abs(axisX);
+            const normalX = vertical ? -1 : 0, normalY = vertical ? 0 : -1;
+            const anchorX = (vertical ? frame.l : (frame.l + frame.r) / 2) - t.x;
+            const anchorY = (vertical ? (frame.o + frame.u) / 2 : frame.o) - t.y;
+            const gap = (Math.abs(normalX) * width + Math.abs(normalY) * height) / 2 + 8;
+            const centerX = anchorX + normalX * gap;
+            const centerY = anchorY + normalY * gap;
+            const angle = Math.atan2(reverse ? -axisY : axisY, reverse ? -axisX : axisX) * 180 / Math.PI;
+            const description = `${t.bmk || t.id}: ` + (alternating
+              ? `Wechselstrom zwischen ${from} und ${to}. Bei 50 Hz kehrt der Strom hundertmal je Sekunde seine Richtung um. Zählrichtung: von ${from} nach ${to}.`
+              : `Gleichstrom: Der Strom fliesst von ${from} nach ${to}.`);
+            /* Gefüllte, getrennte Spitzen bleiben auch ohne Farbe erkennbar.
+               Nur die Pfeilgrafik dreht; Klemmentext und Grund bleiben gerade. */
+            const path = alternating
+              ? 'M-14,0 L-5,-7 V-2 H5 V-7 L14,0 L5,7 V2 H-5 V7 Z'
+              : 'M-14,-2 H5 V-7 L14,0 L5,7 V2 H-14 Z';
+            const fitText = Array.from(label).length * 6 > width - 10
+              ? ` textLength="${width - 10}" lengthAdjust="spacingAndGlyphs"` : '';
+            pfeil = `<g class="sp-richtung" role="img" aria-label="${esc(description)}" ` +
+              `data-stromart="${alternating ? 'ac' : 'dc'}" data-richtung="${w.richtung}" ` +
+              `data-anker-x="${anchorX.toFixed(3)}" data-anker-y="${anchorY.toFixed(3)}" ` +
+              `data-normal-x="${normalX}" data-normal-y="${normalY}" ` +
+              `data-breite="${width}" data-hoehe="${height}" ` +
+              `data-rahmen-links="${(frame.l - t.x).toFixed(3)}" data-rahmen-oben="${(frame.o - t.y).toFixed(3)}" ` +
+              `data-rahmen-rechts="${(frame.r - t.x).toFixed(3)}" data-rahmen-unten="${(frame.u - t.y).toFixed(3)}" ` +
+              `transform="translate(${centerX.toFixed(3)} ${centerY.toFixed(3)})" ` +
+              `color="var(--sp-strom, #b56b00)">` +
+              `<title>${esc(description)}</title>` +
+              `<rect class="sp-richtung-grund" x="${-width / 2}" y="${-height / 2}" ` +
+              `width="${width}" height="${height}" rx="7" fill="var(--bg-card, #fff)" ` +
+              `stroke="currentColor" stroke-width="1.5" aria-hidden="true"/>` +
+              `<path class="sp-richtung-pfeil" d="${path}" transform="translate(0 -7) rotate(${angle.toFixed(3)})" ` +
+              `fill="currentColor" stroke="none" aria-hidden="true"/>` +
+              `<text class="sp-richtung-text" x="0" y="17" text-anchor="middle" font-size="11" ` +
+              `fill="var(--text, #202020)" stroke="none"${fitText} aria-hidden="true">${esc(label)}</text>` +
               `</g>`;
           }
         }
@@ -1740,6 +1763,9 @@ const Schaltplan = ((Register: { fachzeichen: typeof ElektroFachzeichen } | unde
         `<g class="sp-teil${unbekannt ? ' sp-unbekannt' : ''}${gewaehlt ? ' sp-gewaehlt' : ''}` +
         `${mitStellung ? ' sp-stellbar' : ''}${opt.umgelegt && opt.umgelegt.has(t.id) ? ' sp-umgelegt' : ''}` +
         `${w && w.fliesst ? ' sp-fuehrt' : ''}` +
+        /* Zellen (E834): überlastet oder vom Ausgleichsstrom geladen. Die
+           Farbe ist nur ein Zusatz — was los ist, steht in den Warnungen. */
+        `${w && w.ueberlast ? ' sp-ueberlast' : ''}${w && w.geladen ? ' sp-geladen' : ''}` +
         `${opt.hervor === t.id ? ' sp-gesucht' : ''}" data-id="${esc(t.id)}" ` +
         (mitStellung ? `data-stellung="${stellungNr}" ` : '') +
         `transform="translate(${t.x} ${t.y})" fill="none" stroke="${farbe}" ` +

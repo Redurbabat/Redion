@@ -869,6 +869,11 @@ const Stromfluss = ((
     fliesst: boolean;
     /** Nur bei Verbrauchern: 0…1, wie hell im Verhältnis zur Nennleistung. */
     helligkeit?: number;
+    /** Nur bei Zellen mit Nennstrom `Imax`: liefert sie mehr als erlaubt? */
+    ueberlast?: boolean;
+    /** Nur bei Zellen mit Innenwiderstand: fliesst Strom HINEIN, wird sie
+        also geladen statt entladen? Das ist der Ausgleichsstrom. */
+    geladen?: boolean;
     /** Effektivwert der Spannung in Volt — das, was ein Messgerät anzeigt. */
     Ubetrag: number;
     /** Effektivwert des Stroms in Ampere. */
@@ -1010,6 +1015,19 @@ const Stromfluss = ((
     if (Number.isFinite(eigen)) return eigen;
     return typeof v.wert === 'number' ? v.wert : 230;
   };
+  /**
+   * Der Innenwiderstand einer Quelle in Ohm — nur wenn er AM BAUTEIL steht.
+   *
+   * Ohne ihn ist eine Quelle ideal, und zwei ideale Quellen parallel haben
+   * keine eindeutige Lösung. Echte Zellen haben ihn, und genau er macht die
+   * Parallelschaltung rechenbar: gleiche Zellen teilen sich den Strom,
+   * ungleiche treiben einen Ausgleichsstrom. Ein Plan ohne `Ri` rechnet
+   * Zahl für Zahl wie bisher.
+   */
+  const innenwiderstandVon = (t: any): number => {
+    const ri = t && t.werte && typeof t.werte.Ri === 'number' ? t.werte.Ri : NaN;
+    return Number.isFinite(ri) && ri > 0 ? ri : 0;
+  };
 
   /** Ein Durchgang: Matrix bauen, lösen, Messwerte ableiten. */
   const einDurchgang = (plan: any, stellung: Record<string, number>,
@@ -1070,6 +1088,8 @@ const Stromfluss = ((
       c?: number; d?: number;
       /** Phasenlage in Grad. Nur Quellen haben eine; alles andere ist 0. */
       phase: number;
+      /** Innenwiderstand einer Quelle in Ohm; 0 heisst ideal. */
+      ri?: number;
       /** Die beiden Klemmen, zwischen denen das Element liegt. Nur ein
           mehrteiliges Bauteil braucht sie: bei einem Motor sind die drei
           Stränge sonst nicht auseinanderzuhalten. */
@@ -1086,7 +1106,7 @@ const Stromfluss = ((
       if (v.annahme) annahmen.add(v.annahme);
 
       const paar = (von: string, nach: string, art: 'R' | 'U', wert: number,
-                    phase = 0) => {
+                    phase = 0, ri = 0) => {
         const a = netzFuer(t.id, von), b = netzFuer(t.id, nach);
         if (a < 0 || b < 0) return;
         if (a === b) {
@@ -1099,7 +1119,7 @@ const Stromfluss = ((
             `${t.bmk || t.zeichen}: beide Anschlüsse hängen am selben Netz — die Quelle ist kurzgeschlossen.`);
           return;
         }
-        eintraege.push({ t, v, a, b, art, wert, phase, von, nach });
+        eintraege.push({ t, v, a, b, art, wert, phase, von, nach, ...(ri > 0 ? { ri } : {}) });
       };
 
       /** Vier Klemmen — bisher braucht das nur der Übertrager. */
@@ -1122,7 +1142,7 @@ const Stromfluss = ((
 
       switch (v.art) {
         case 'quelle':
-          paar(v.von!, v.nach!, 'U', spannungVon(t, v), v.phase ?? 0);
+          paar(v.von!, v.nach!, 'U', spannungVon(t, v), v.phase ?? 0, innenwiderstandVon(t));
           break;
 
         /* Ein Symbol, mehrere Elemente: Drehstromquelle, Motorwicklungen.
@@ -1273,6 +1293,12 @@ const Stromfluss = ((
         const q = n + e.quelleNr!;
         if (ra >= 0) { A[ra]![q] = A[ra]![q]! + 1; A[q]![ra] = A[q]![ra]! + 1; }
         if (rb >= 0) { A[rb]![q] = A[rb]![q]! - 1; A[q]![rb] = A[q]![rb]! - 1; }
+        /* Der Innenwiderstand steht in der Zeile der Quelle selbst:
+               U(a) − U(b) − Ri · I = U0
+           I zählt durch die Quelle von + nach −. Gibt die Zelle Strom ab,
+           ist I negativ und die Klemmenspannung sinkt um Ri·|I| — genau das,
+           was man an einer belasteten Batterie misst. */
+        if (e.ri) A[q]![q] = A[q]![q]! - e.ri;
         /* Die Quelle als Zeiger. Bei Phase 0 ist der Kosinus genau 1 und der
            Sinus genau 0 — eine einphasige Schaltung rechnet damit Zahl für
            Zahl so wie vor dem Drehstrom. */
@@ -1484,6 +1510,33 @@ const Stromfluss = ((
       const uNenn = (t.werte && typeof t.werte.Un === 'number') ? t.werte.Un : 230;
       const pNenn = (uNenn * uNenn) / rNenn;
       w.helligkeit = pNenn > 0 ? Math.max(0, Math.min(1, w.P / pNenn)) : 0;
+    });
+
+    /* Zellen: Nennstrom und Ausgleichsstrom.
+       -----------------------------------------------------------------
+       Steht am Bauteil ein Nennstrom `Imax`, darf die Zelle nicht mehr
+       liefern — sonst ist sie überlastet. Und hat sie einen Innenwiderstand,
+       kann Strom auch HINEIN fliessen: dann lädt eine andere Zelle sie auf.
+       Das ist der Ausgleichsstrom zwischen ungleich geschalteten Zellen; er
+       fliesst auch ohne Verbraucher und leert beide Zellen für nichts.
+       Bei Gleichstrom ist die Richtung eindeutig (Ire > 0 heisst: durch die
+       Quelle von + nach −, also hinein). */
+    if (!wechsel) teile.forEach(t => {
+      const w = werte[t.id];
+      const v = verhalten(t.zeichen);
+      if (!w || !v || v.art !== 'quelle') return;
+      const name = t.bmk || t.zeichen;
+      /* Der Nennstrom heisst am Bauteil `Imax` — so legt ihn das Kapitel-12-
+         Batterielabor ab (batterie-aufgaben.js), und so liest ihn auch diese
+         Rechnung. Ein zweiter Name für dieselbe Zahl wäre eine zweite Wahrheit. */
+      const nenn = t.werte && typeof t.werte.Imax === 'number' && t.werte.Imax > 0 ? t.werte.Imax : NaN;
+      if (innenwiderstandVon(t) > 0 && w.Ire > 1e-6) {
+        w.geladen = true;
+        warnungen.push(`${name} wird geladen statt entladen — zwischen den Zellen fliesst ein Ausgleichsstrom.`);
+      } else if (Number.isFinite(nenn) && -w.Ire > nenn * 1.001) {
+        w.ueberlast = true;
+        warnungen.push(`${name} liefert ${(-w.Ire).toPrecision(3)} A und damit mehr als ihren Nennstrom von ${nenn} A.`);
+      }
     });
 
     const stromNetze: number[] = [];

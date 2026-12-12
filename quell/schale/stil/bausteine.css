@@ -7741,24 +7741,32 @@ body.hat-demo{ padding-top:var(--demo-hoehe, 42px) }
 .sp-teil.sp-gewaehlt rect[fill="transparent"]{fill:var(--accent); fill-opacity:.14;
   stroke:var(--accent); stroke-width:1.5; stroke-dasharray:4 3}
 .sp-leitung.sp-gewaehlt{stroke:var(--accent); stroke-width:3.5}
+/* „Zellen schalten" (E834): noch nicht gewählte Leitungen sind Angebote —
+   blass UND gestrichelt, nicht nur heller (§38). */
+.sp-leitung.sp-kandidat{stroke-opacity:.35; stroke-dasharray:5 5}
+/* Zellen in der Simulation (E834): überlastet rot, geladen orange. Die Zahl
+   und der Grund stehen in den Warnungen; die Farbe zeigt nur, WO. */
+.sp-teil.sp-ueberlast{stroke:#c62828}
+.sp-teil.sp-geladen{stroke:#e07b00}
 /* Ein gewählter Text (E762): Akzent UND unterstrichen — nicht nur die Farbe (§38). */
 .sp-text.sp-gewaehlt{fill:var(--accent-text); text-decoration:underline}
 .sp-knoten{pointer-events:none}
 
-/* ---- Die Simulation: der Strom fliesst -----------------------------------
-   Die laufenden Striche liegen als ZWEITER Pfad über der Leitung, nicht als
-   Ersatz. Wer „weniger Bewegung" eingestellt hat, sieht die Strichelung
-   trotzdem — die Information steckt im Muster, nicht bloss in der Bewegung.
-   Genau das verlangt §38: keine Aussage nur über die Farbe. */
-:root{--sp-strom:#e8a020; --sp-schein:#ffd54a}
+/* ---- Die Simulation: aktive Netze ----------------------------------------
+   Die Strichelung markiert ein Netz mit Stromfluss. Sie pulsiert ohne
+   Laufrichtung: die Zeichenreihenfolge einer Leitung ist keine berechnete
+   Stromrichtung. Diese steht ausschliesslich am Bauteil (E733, E833).
+   Bei weniger Bewegung bleibt das unterscheidbare Muster sichtbar. */
+:root{--sp-strom:#e8a020; --sp-schein:#ffd54a; --sp-richtung-dc:#6ecbff; --sp-richtung-ac:#ffbf54}
 :root:not([data-theme="light"]){--sp-strom:#ffb838; --sp-schein:#ffe07a}
-@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--sp-strom:#c47a00}}
-[data-theme="light"]{--sp-strom:#c47a00; --sp-schein:#ffd54a}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--sp-strom:#c47a00; --sp-richtung-dc:#075ea8; --sp-richtung-ac:#925100}}
+[data-theme="light"]{--sp-strom:#c47a00; --sp-schein:#ffd54a; --sp-richtung-dc:#075ea8; --sp-richtung-ac:#925100}
 
 .sp-fluss{stroke:var(--sp-strom); stroke-dasharray:7 9; pointer-events:none;
-  animation:sp-fliessen 1s linear infinite}
-@keyframes sp-fliessen{to{stroke-dashoffset:-16}}
+  animation:sp-strom-puls 1.6s linear infinite}
+@keyframes sp-strom-puls{0%,100%{opacity:.65}50%{opacity:1}}
 @media (prefers-reduced-motion: reduce){.sp-fluss{animation:none}}
+body[data-bewegung="ruhig"] .sp-fluss{animation:none}
 .sp-leuchtet{pointer-events:none}
 .sp-messwert{fill:var(--sp-strom); font-variant-numeric:tabular-nums;
   paint-order:stroke; stroke:var(--bg); stroke-width:3px; stroke-linejoin:round}
@@ -10520,15 +10528,22 @@ body[data-dokument="an"] .blatt-werk > .blatt-tafel > label.blatt-staerke.auf{
   .chr-platte{position:static; transform:none; width:auto; margin:0}
 }
 
-/* Die Stromrichtung am Bauteil (E733).
-   Ein Pfeil bei Gleichstrom, ZWEI bei Wechselstrom — der Unterschied steckt
-   in der Form und nicht in der Farbe, §38 [hart]. Wer die Farben nicht
-   unterscheidet, sieht trotzdem, dass der Strom dort umkehrt.
-   Er erbt die Stromfarbe der Leitungen, damit Pfeil und fliessender Strich
-   erkennbar dasselbe meinen. */
-.sp-richtung{stroke:var(--sp-strom); stroke-width:2; stroke-linecap:round;
-  stroke-linejoin:round; pointer-events:none}
+/* Stromrichtung am Bauteil (E733, E833): gefüllter Einzel-/Doppelpfeil,
+   Klemmenpaar und deckender Hintergrund. Die Planfläche hält die Anzeige
+   beim Zoomen in Bildschirmgrösse; die Symbolgeometrie bleibt unverändert. */
+.sp-richtung{color:var(--sp-richtung-dc); stroke:none; pointer-events:none}
+.sp-richtung[data-stromart="ac"]{color:var(--sp-richtung-ac)}
+.sp-richtung .sp-richtung-grund{fill:var(--bg-card); stroke:currentColor; stroke-width:1.5}
+.sp-richtung .sp-richtung-pfeil{fill:currentColor; stroke:none}
+.sp-richtung .sp-richtung-text{fill:var(--text); stroke:none; font-size:11px;
+  font-weight:700; font-variant-numeric:tabular-nums; text-anchor:middle}
 .sp-richtung title{pointer-events:auto}
+@media (forced-colors:active){
+  .sp-richtung{color:CanvasText}
+  .sp-richtung[data-stromart="ac"]{color:CanvasText}
+  .sp-richtung .sp-richtung-grund{fill:Canvas; stroke:CanvasText}
+  .sp-richtung .sp-richtung-text{fill:CanvasText}
+}
 
 
 /* Batterieanlagen (Kapitel 12): ein Fach IM Schaltplanblock, kein zweites Blatt.

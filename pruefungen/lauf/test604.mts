@@ -71,7 +71,7 @@ const pWinkel = (n: string, ist: number, soll: number, tol = 0.5): void => {
   p(n, d <= tol, `ist ${ist.toFixed(2)}°, soll ${soll.toFixed(2)}°`);
 };
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.REDION_CHROMIUM ? { executablePath: process.env.REDION_CHROMIUM } : {});
 const seite = await browser.newPage({ viewport: { width: 1320, height: 1000 } });
 const fehler: string[] = [];
 seite.on('pageerror', e => fehler.push('PAGEERROR: ' + e.message.slice(0, 140)));
@@ -409,25 +409,72 @@ const zeichne = (bauen: string, stellung: Record<string, number> = {}): Promise<
       werte: e.werte, maxStrom: e.maxStrom } : undefined });
   }, [bauen, stellung] as [string, any]);
 
+/* Nur die Richtungsmarke untersuchen, nicht das unterschiedliche Quellensymbol.
+   Die beiden Pfeilspitzen werden an ihrer gefüllten Form erkannt; eine neue
+   Reihenfolge der SVG-Pfadbefehle darf dieselbe Form weiterhin beschreiben. */
+const directionMarks = (svg: string) => seite.evaluate(markup => {
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:-10000px;top:0';
+  host.innerHTML = markup;
+  document.body.appendChild(host);
+  try {
+    return [...host.querySelectorAll<SVGGElement>('.sp-richtung')].flatMap(mark => {
+      const arrow = mark.querySelector<SVGPathElement>('.sp-richtung-pfeil');
+      const background = mark.querySelector<SVGRectElement>('.sp-richtung-grund');
+      const text = mark.querySelector<SVGTextElement>('.sp-richtung-text');
+      const matrix = mark.transform.baseVal.consolidate()?.matrix;
+      const arrowMatrix = arrow?.transform.baseVal.consolidate()?.matrix;
+      if (!arrow || !background || !text || !matrix || !arrowMatrix) return [];
+      const x = background.x.baseVal.value, y = background.y.baseVal.value;
+      const width = background.width.baseVal.value, height = background.height.baseVal.value;
+      const corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]]
+        .map(([px, py]) => new DOMPoint(px, py).matrixTransform(matrix));
+      return [{
+        id: mark.closest('.sp-teil')?.getAttribute('data-id'),
+        kind: mark.getAttribute('data-stromart'), direction: mark.getAttribute('data-richtung'),
+        text: text.textContent, role: mark.getAttribute('role'),
+        accessible: mark.getAttribute('aria-label'), title: mark.querySelector('title')?.textContent,
+        path: arrow.getAttribute('d'),
+        forwardHead: arrow.isPointInFill(new DOMPoint(8, 4)) && arrow.isPointInFill(new DOMPoint(8, -4)),
+        backwardHead: arrow.isPointInFill(new DOMPoint(-8, 4)) && arrow.isPointInFill(new DOMPoint(-8, -4)),
+        axis: { x: arrowMatrix.a, y: arrowMatrix.b },
+        center: { x: matrix.e, y: matrix.f },
+        anchor: { x: Number(mark.dataset.ankerX), y: Number(mark.dataset.ankerY) },
+        normal: { x: Number(mark.dataset.normalX), y: Number(mark.dataset.normalY) },
+        declaredWidth: Number(mark.dataset.breite), declaredHeight: Number(mark.dataset.hoehe), width, height,
+        straight: matrix.b === 0 && matrix.c === 0 && !text.hasAttribute('transform'),
+        bounds: { l: Math.min(...corners.map(c => c.x)), r: Math.max(...corners.map(c => c.x)),
+                  o: Math.min(...corners.map(c => c.y)), u: Math.max(...corners.map(c => c.y)) }
+      }];
+    });
+  } finally {
+    host.remove();
+  }
+}, svg);
+
 const svgGleich = await zeichne(`
   const q = teil('batterie', 'G1');
   const h = teil('lampe', 'E1');
   draht(q, '+', h, 'X1'); draht(h, 'X2', q, '−');
 `);
-p('Gleichstrom: ein Richtungspfeil steht im Bild',
-  svgGleich.includes('sp-richtung'));
-p('Gleichstrom: und zwar der EINFACHE', svgGleich.includes('M-12,0 H7'));
-p('Gleichstrom: nicht der doppelte', !svgGleich.includes('M-13,0 H13'));
+const dcMarks = await directionMarks(svgGleich);
+p('Gleichstrom: ein Richtungspfeil steht im Bild', dcMarks.length > 0);
+p('Gleichstrom: jede Marke hat genau eine kräftige Pfeilspitze',
+  dcMarks.length > 0 && dcMarks.every(mark => mark.forwardHead && !mark.backwardHead));
+p('Gleichstrom: die Marke nennt sichtbar das Klemmenpaar',
+  dcMarks.find(mark => mark.id === 't2')?.text === 'X1 → X2');
 
 const svgWechsel = await zeichne(`
   const q = teil('wechselspannung', 'G1');
   const h = teil('lampe', 'E1');
   draht(q, 'L', h, 'X1'); draht(h, 'X2', q, 'N');
 `);
-p('Wechselstrom: ein Richtungspfeil steht im Bild',
-  svgWechsel.includes('sp-richtung'));
-p('Wechselstrom: und zwar der DOPPELTE', svgWechsel.includes('M-13,0 H13'));
-p('Wechselstrom: nicht der einfache', !svgWechsel.includes('M-12,0 H7'));
+const acMarks = await directionMarks(svgWechsel);
+p('Wechselstrom: ein Richtungspfeil steht im Bild', acMarks.length > 0);
+p('Wechselstrom: jede Marke hat zwei entgegengesetzte Pfeilspitzen',
+  acMarks.length > 0 && acMarks.every(mark => mark.forwardHead && mark.backwardHead));
+p('Wechselstrom: das Klemmenpaar zeigt sichtbar beide Richtungen',
+  acMarks.find(mark => mark.id === 't2')?.text === 'X1 ↔ X2');
 p('Wechselstrom: der Pfeil trägt den Satz zur Zählrichtung',
   /Zählrichtung/.test(svgWechsel) && /hundertmal/.test(svgWechsel));
 
@@ -438,16 +485,81 @@ p('Wechselstrom: der Pfeil trägt den Satz zur Zählrichtung',
    Wechselspannungsquelle), also unterscheiden sie sich immer. Die Zusage
    konnte gar nicht rot werden, und §55.2 sagt, was das dann ist: keine
    Zusage. Verglichen wird jetzt der PFEIL, und nur er. */
-const pfeilForm = (svg: string): string => {
-  const i = svg.indexOf('class="sp-richtung"');
-  if (i < 0) return '';
-  const m = /d="([^"]+)"/.exec(svg.slice(i));
-  return m ? m[1]! : '';
-};
 p('Der Unterschied steckt in der Form des Pfeils, nicht in der Farbe (§38)',
-  !!pfeilForm(svgGleich) && !!pfeilForm(svgWechsel)
-  && pfeilForm(svgGleich) !== pfeilForm(svgWechsel),
-  `„${pfeilForm(svgGleich)}" gegen „${pfeilForm(svgWechsel)}"`);
+  !!dcMarks[0]?.path && !!acMarks[0]?.path && dcMarks[0].path !== acMarks[0].path);
+p('Jede Marke hat Hintergrund, waagrechten Text und ihre tatsächlichen Masse',
+  [...dcMarks, ...acMarks].every(mark => mark.straight && mark.width >= 48 && mark.width <= 76
+    && mark.height === 44 && mark.declaredWidth === mark.width && mark.declaredHeight === mark.height));
+p('Stromart und Richtung bleiben auch ohne Farbunterschied auslesbar',
+  dcMarks.every(mark => mark.kind === 'dc' && ['vor', 'rueck'].includes(mark.direction || ''))
+  && acMarks.every(mark => mark.kind === 'ac' && mark.direction === 'wechselnd'));
+p('Die Richtungsmarke hat denselben erklärenden Titel und zugänglichen Namen',
+  [...dcMarks, ...acMarks].every(mark => mark.role === 'img' && !!mark.accessible
+    && mark.accessible === mark.title));
+
+const reverseMarks = await directionMarks(await zeichne(`
+  const q = teil('batterie', 'G1');
+  const h = teil('lampe', 'E1');
+  draht(q, '−', h, 'X1'); draht(h, 'X2', q, '+');
+`));
+const forwardLamp = dcMarks.find(mark => mark.id === 't2');
+const reverseLamp = reverseMarks.find(mark => mark.id === 't2');
+p('Umpolen kehrt den gezeichneten Pfeil wirklich um',
+  !!forwardLamp && !!reverseLamp && forwardLamp.direction === 'vor' && reverseLamp.direction === 'rueck'
+  && Math.hypot(forwardLamp.axis.x + reverseLamp.axis.x, forwardLamp.axis.y + reverseLamp.axis.y) < 1e-6);
+p('Umpolen verschiebt die Marke nicht auf die andere Symbolseite',
+  !!forwardLamp && !!reverseLamp && forwardLamp.center.x === reverseLamp.center.x
+  && forwardLamp.center.y === reverseLamp.center.y
+  && forwardLamp.anchor.x === reverseLamp.anchor.x && forwardLamp.anchor.y === reverseLamp.anchor.y);
+p('Nach dem Umpolen steht das umgekehrte Klemmenpaar im Bild', reverseLamp?.text === 'X2 → X1');
+
+const namedMarks = await directionMarks(await zeichne(`
+  const q = teil('batterie', 'G1');
+  const h = teil('lampe', 'E1');
+  h.nummern.X1 = 'L <"'; h.nummern.X2 = 'N &>';
+  draht(q, '+', h, 'X1'); draht(h, 'X2', q, '−');
+`));
+const namedLamp = namedMarks.find(mark => mark.id === 't2');
+p('Eigene Anschlussanzeigen bleiben sichtbar und werden als Text escaped',
+  namedLamp?.text === 'L <" → N &>' && namedLamp.accessible === namedLamp.title
+  && !!namedLamp.accessible?.includes('von L <" nach N &>'));
+
+/* E733/L253: aussermittige Klemmen hatten die Pfeile IN FI und Quelle
+   geschoben. Die erwarteten Rahmen kommen aus den tatsächlichen Symbolmassen,
+   nicht aus derselben Platzierungsformel, die hier geprüft wird. */
+const directionCases = [
+  { name: 'FI', id: 't2', frame: { l: 0, o: 0, r: 60, u: 70 }, vertical: true, rotation: '', fi: true },
+  { name: 'FI gedreht und gespiegelt', id: 't2', frame: { l: -5, o: 5, r: 65, u: 65 },
+    vertical: false, rotation: 'f.drehung = 90; f.gespiegelt = true;', fi: true },
+  { name: 'Drehstromquelle', id: 't1', frame: { l: 0, o: 0, r: 160, u: 80 }, vertical: false, rotation: '', fi: false },
+  { name: 'Drehstromquelle gedreht und gespiegelt', id: 't1', frame: { l: 40, o: -40, r: 120, u: 120 },
+    vertical: true, rotation: 'q.drehung = 90; q.gespiegelt = true;', fi: false }
+];
+for (const item of directionCases) {
+  const source = item.fi ? `
+    const q = teil('wechselspannung', 'G1');
+    const f = teil('fi-schutzschalter', 'F1');
+    const h = teil('lampe', 'E1');
+    ${item.rotation}
+    draht(q, 'L', f, '1'); draht(f, '2', h, 'X1');
+    draht(h, 'X2', f, 'N2'); draht(f, 'N', q, 'N');
+  ` : `
+    const q = teil('drehstromquelle', 'G1');
+    const h = teil('lampe', 'E1');
+    ${item.rotation}
+    draht(q, 'L1', h, 'X1'); draht(h, 'X2', q, 'N');
+  `;
+  const marks = await directionMarks(await zeichne(source, item.fi ? { t2: 1 } : {}));
+  const mark = marks.find(value => value.id === item.id);
+  p(item.name + ': die ganze Marke bleibt mit Abstand ausserhalb des Symbols',
+    !!mark && (item.vertical ? mark.bounds.r <= item.frame.l - 7.99 : mark.bounds.u <= item.frame.o - 7.99));
+  p(item.name + ': der Skalierungsanker liegt auf der freien Symbolkante',
+    !!mark && (item.vertical
+      ? mark.anchor.x === item.frame.l && mark.anchor.y === (item.frame.o + item.frame.u) / 2
+        && mark.normal.x === -1 && mark.normal.y === 0
+      : mark.anchor.x === (item.frame.l + item.frame.r) / 2 && mark.anchor.y === item.frame.o
+        && mark.normal.x === 0 && mark.normal.y === -1));
+}
 
 /* --------------------------------------------------------------------------
  * DIE MESSWERTE AN MEHRTEILIGEN BAUTEILEN

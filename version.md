@@ -5,6 +5,14 @@ Dieses Dokument hält **ab jetzt jede neue Redion-Version** mit Versionsnummer, 
 ## 2026.8.4 – 31. Oktober 2026
 **Status:** In Entwicklung (noch nicht als Installer veröffentlicht)
 
+**Elektro Studio · sichtbare Stromrichtung (8. Dezember 2026)**
+- Grössere Richtungspfeile mit deckendem Hintergrund und lesbarem Klemmenpaar,
+  auch im eingepassten Handyplan. Beim Umpolen bleibt die Anzeige am selben Ort.
+- Einzelpfeil für Gleichstrom, Doppelpfeil für Wechselstrom und sichtbare
+  Erklärung. Ohne Stromfluss oder gültige Berechnung keine Richtungspfeile.
+- Leitungsmarkierungen pulsieren ohne vorgetäuschte Laufrichtung; beide
+  Einstellungen für weniger Bewegung erhalten eine ruhige, klare Anzeige.
+
 **Elektro-Werkstatt · Stromweg und Schaltfolge**
 - Planfokus klappt Bauteilpalette und Anschlüsse ein. Beim Messen stehen die
   Durchgangsprüfung und die Messspitzen direkt bereit.

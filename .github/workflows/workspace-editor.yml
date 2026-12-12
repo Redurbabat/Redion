@@ -10,6 +10,9 @@ on:
       - 'pruefungen/workspace-editor.mts'
       - 'pruefungen/elektro-kombinationen.browser.test.mts'
       - 'pruefungen/elektro-schaltplanuebernahme.browser.test.mts'
+      - 'pruefungen/elektro-stromrichtung.browser.test.mts'
+      - 'src/bereiche/bloecke/arten/schaltplan.ts'
+      - 'quell/schale/stil/bausteine.css'
       - 'src/bereiche/elektro/simulation.ts'
       - 'quell/schale/stil/schaltatelier.css'
       - 'pruefungen/redion-mcp-sheet.browser.mts'
@@ -70,6 +73,8 @@ jobs:
           npm run bauen
           mkdir -p bilder/elektro/studio
           REDION_SCREENSHOTS=bilder/elektro/studio node pruefungen/elektro-schaltplanuebernahme.browser.test.mts
+          REDION_SCREENSHOTS=bilder/elektro/studio node pruefungen/elektro-stromrichtung.browser.test.mts
+          node pruefungen/lauf/test604.mts
       - name: Nur Bilder synthetischer Testdaten
         if: always()
         uses: actions/upload-artifact@v4
