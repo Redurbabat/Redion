@@ -969,7 +969,8 @@ const Schaltplan = ((Register) => {
             if (!d)
                 return;
             const gewaehlt = opt.auswahl && opt.auswahl.has(l.id);
-            teile.push(`<path class="sp-leitung${l.schiene ? ' sp-schiene' : ''}${gewaehlt ? ' sp-gewaehlt' : ''}" data-id="${esc(l.id)}" ` +
+            const kandidat = opt.kandidaten && !gewaehlt;
+            teile.push(`<path class="sp-leitung${l.schiene ? ' sp-schiene' : ''}${gewaehlt ? ' sp-gewaehlt' : ''}${kandidat ? ' sp-kandidat' : ''}" data-id="${esc(l.id)}" ` +
                 `d="${d}" fill="none" stroke="${farbeVon(l.ebene)}" stroke-width="${l.schiene ? 3.5 : 2}" ` +
                 `stroke-linecap="round"/>`);
             if (!opt.strom)
@@ -984,7 +985,9 @@ const Schaltplan = ((Register) => {
                 `stroke-width="3" stroke-linecap="butt" ` +
                 `style="animation-duration:1.6s"><title>Stromführendes Netz. Grösster angeschlossener Bauteilstrom: ${zeigeZahl(i, 'A')}</title></path>`);
         });
-        verbindungspunkte(plan).forEach(p => teile.push(`<circle class="sp-knoten" cx="${p.x}" cy="${p.y}" r="4" fill="currentColor"/>`));
+        verbindungspunkte(opt.kandidaten
+            ? { ...plan, leitungen: plan.leitungen.filter(l => !!opt.auswahl && opt.auswahl.has(l.id)) }
+            : plan).forEach(p => teile.push(`<circle class="sp-knoten" cx="${p.x}" cy="${p.y}" r="4" fill="currentColor"/>`));
         if (opt.tippbar) {
             const gesetzt = [];
             plan.leitungen.forEach(l => {
@@ -1146,6 +1149,7 @@ const Schaltplan = ((Register) => {
             teile.push(`<g class="sp-teil${unbekannt ? ' sp-unbekannt' : ''}${gewaehlt ? ' sp-gewaehlt' : ''}` +
                 `${mitStellung ? ' sp-stellbar' : ''}${opt.umgelegt && opt.umgelegt.has(t.id) ? ' sp-umgelegt' : ''}` +
                 `${w && w.fliesst ? ' sp-fuehrt' : ''}` +
+                `${w && w.ueberlast ? ' sp-ueberlast' : ''}${w && w.geladen ? ' sp-geladen' : ''}` +
                 `${opt.hervor === t.id ? ' sp-gesucht' : ''}" data-id="${esc(t.id)}" ` +
                 (mitStellung ? `data-stellung="${stellungNr}" ` : '') +
                 `transform="translate(${t.x} ${t.y})" fill="none" stroke="${farbe}" ` +

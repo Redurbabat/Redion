@@ -135,6 +135,25 @@ type Antwortart = 'wahl' | 'text' | 'zahl' | 'zeichnen' | 'zeigen' | 'wege';
     stufe: number;
     /** Der Startwert, aus dem sie entstanden ist — macht sie wiederholbar. */
     saat: number;
+    /**
+     * Die Leitungen im Plan sind nur Angebote (E834): angetippte zählen, die
+     * anderen werden blass gezeichnet. Ohne das Feld ist jede Leitung echt.
+     */
+    kandidaten?: boolean;
+    /**
+     * Nur bei „Zellen schalten" (E834): was die gebaute Schaltung an ihren
+     * Klemmen liefern muss. Geprüft wird nicht gegen EINE Lösung, sondern
+     * mit der Rechnung — jede Schaltung, die das kann, ist richtig.
+     */
+    schaltung?: {
+      U: number; I: number;
+      /** Teil-Kennungen der beiden Ausgangsklemmen. */
+      plus: string; minus: string;
+      /** Die Kennwerte einer Zelle. */
+      zelle: { name: string; U: number; Ri: number; In: number; Q: number };
+      /** Wie viele Zellen es mindestens braucht. */
+      noetig: number;
+    };
   };
 
   /* Die Register geben `any` zurück, und aus `any[]` leitet `w.aus` ein
@@ -1660,6 +1679,193 @@ type Antwortart = 'wahl' | 'text' | 'zahl' | 'zeichnen' | 'zeigen' | 'wege';
     return null;
   };
 
+  /* ------------------------------------------------------------------------
+   * ZELLEN SCHALTEN (E834)
+   * ------------------------------------------------------------------------
+   * Gleiche Zellen liegen auf dem Blatt, dazu zwei Ausgangsklemmen. Gefragt
+   * ist eine Spannung und ein Strom; die Lernende tippt die Leitungen an,
+   * die sie legen will — in Reihe für die Spannung, parallel für den Strom.
+   *
+   * Die Leitungen sind ANGEBOTE, keine fertige Schaltung: je Zelle eine
+   * Reihenbrücke zur nächsten, eine Abnahme zur unteren Schiene, oben je
+   * Spalte ein Steiger zur oberen Schiene, und die Schienen in Stücken bis
+   * zu den Klemmen. Damit lässt sich jede Reihen-Parallel-Schaltung bauen —
+   * und auch jeder typische Fehler: eine Zelle kurzschliessen, ungleich
+   * lange Stränge parallel schalten, zu wenige Stränge nehmen.
+   *
+   * Geprüft wird mit der RECHNUNG, nicht gegen eine gespeicherte Lösung.
+   * Die Zellen haben einen Innenwiderstand, darum rechnet Stromfluss auch
+   * die Parallelschaltung. Zweimal wird gerechnet:
+   *   1  ohne Verbraucher — die Leerlaufspannung an den Klemmen, und ob
+   *      schon jetzt ein Ausgleichsstrom zwischen den Zellen fliesst;
+   *   2  mit dem geforderten Strom — ob dabei eine Zelle mehr liefert,
+   *      als sie darf.
+   * Die Zahlen der Zellen sind übliche Werte, keine Messung an einem
+   * bestimmten Produkt.
+   * ----------------------------------------------------------------------*/
+  const ZELLEN: Array<{ name: string; U: number; Ri: number; In: number; Q: number }> = [
+    { name: 'Alkali-Zelle', U: 1.5, Ri: 0.15, In: 0.5, Q: 2000 },
+    { name: 'NiMH-Akkuzelle', U: 1.2, Ri: 0.05, In: 1, Q: 2400 },
+    { name: 'Bleiakku-Zelle', U: 2, Ri: 0.01, In: 5, Q: 10000 },
+    { name: 'Lithium-Ionen-Zelle', U: 3.6, Ri: 0.05, In: 2, Q: 3000 }
+  ];
+  const zahlText = (x: number): string => String(Number(x.toPrecision(4))).replace('.', ',');
+
+  type Zellenplan = { plan: any; loesung: string[] };
+
+  /** Das Blatt: p Zeilen × m Spalten Zellen, Klemmen rechts, alle Angebote. */
+  const zellenBlatt = (p: number, m: number, zelle: { U: number; Ri: number; In: number; Q: number },
+                       s: number, q: number): Zellenplan | null => {
+    const SP = (typeof Schaltplan !== 'undefined') ? Schaltplan : null;
+    if (!SP) return null;
+    const plan = SP.neuerPlan('stromlauf-aufgeloest');
+    plan.teile = []; plan.leitungen = []; plan.texte = [];
+    const X = (c: number) => 60 + c * 200;          /* linke Kante der Zelle */
+    const Y = (r: number) => 140 + r * 130;         /* Pluspol */
+    const OBEN = 80, UNTEN = p * 130 + 110, RECHTS = 60 + m * 200 + 20;
+    const id = (r: number, c: number) => `g${c + 1}${r + 1}`;
+    let nr = 0;
+    for (let c = 0; c < m; c++) for (let r = 0; r < p; r++) {
+      nr++;
+      plan.teile.push({ id: id(r, c), zeichen: 'batterie', bmk: `G${nr}`,
+        x: X(c), y: Y(r), drehung: 0, gespiegelt: false, nummern: {}, gruppe: '', ebene: 'plan',
+        werte: { U: zelle.U, Ri: zelle.Ri, Imax: zelle.In, Q: zelle.Q / 1000 } });
+    }
+    plan.teile.push({ id: 'xplus', zeichen: 'klemme', bmk: 'X+', x: RECHTS - 20, y: OBEN,
+      drehung: 0, gespiegelt: false, nummern: {}, gruppe: '', ebene: 'plan' });
+    plan.teile.push({ id: 'xminus', zeichen: 'klemme', bmk: 'X−', x: RECHTS - 20, y: UNTEN - 40,
+      drehung: 0, gespiegelt: false, nummern: {}, gruppe: '', ebene: 'plan' });
+
+    const leitung = (lid: string, punkte: Array<[number, number]>, von?: [string, string], nach?: [string, string]) =>
+      plan.leitungen.push({ id: lid, ebene: 'plan', punkte: punkte.map(([x, y]) => ({ x, y })),
+        ...(von ? { vonTeil: von[0], vonNr: von[1] } : {}),
+        ...(nach ? { nachTeil: nach[0], nachNr: nach[1] } : {}) });
+
+    for (let c = 0; c < m; c++) {
+      const x = X(c) + 20;
+      /* Steiger: Pluspol der obersten Zelle zur oberen Schiene. */
+      leitung(`p${c + 1}`, [[x, Y(0)], [x, OBEN]], [id(0, c), '+']);
+      for (let r = 0; r < p; r++) {
+        /* Reihenbrücke: Minus dieser Zelle an Plus der nächsten. */
+        if (r + 1 < p) leitung(`s${c + 1}${r + 1}`, [[x, Y(r) + 60], [x, Y(r + 1)]],
+          [id(r, c), '−'], [id(r + 1, c), '+']);
+        /* Abnahme: Minus dieser Zelle zur unteren Schiene. Die unterste geht
+           gerade hinunter, die anderen seitlich versetzt daneben — so liegt
+           keine Leitung auf einer anderen, und Kreuzungen verbinden nicht. */
+        if (r + 1 === p) leitung(`b${c + 1}${r + 1}`, [[x, Y(r) + 60], [x, UNTEN]], [id(r, c), '−']);
+        else {
+          const xs = X(c) + 60 + r * 16;
+          leitung(`b${c + 1}${r + 1}`, [[x, Y(r) + 60], [xs, Y(r) + 60], [xs, UNTEN]], [id(r, c), '−']);
+        }
+      }
+      /* Die Schienen in Stücken: von dieser Spalte bis zur nächsten oder
+         zur Klemme. */
+      const bis = c + 1 < m ? X(c + 1) + 20 : RECHTS;
+      leitung(`o${c + 1}`, [[x, OBEN], [bis, OBEN]], undefined, c + 1 < m ? undefined : ['xplus', '1']);
+      leitung(`u${c + 1}`, [[x, UNTEN], [bis, UNTEN]], undefined, c + 1 < m ? undefined : ['xminus', '2']);
+    }
+    plan.breite = RECHTS + 80;
+    plan.hoehe = UNTEN + 40;
+
+    /* Eine Lösung: die rechten q Spalten, je s Zellen von oben. */
+    const loesung: string[] = [];
+    for (let c = m - q; c < m; c++) {
+      loesung.push(`p${c + 1}`, `o${c + 1}`, `u${c + 1}`, `b${c + 1}${s}`);
+      for (let r = 1; r < s; r++) loesung.push(`s${c + 1}${r}`);
+    }
+    return { plan, loesung: loesung.sort() };
+  };
+
+  /**
+   * Die gebaute Schaltung nachrechnen. `gewaehlt` sind die angetippten
+   * Leitungen. Liefert das Urteil und einen Satz, der sagt, WAS fehlt —
+   * nicht nur „falsch".
+   */
+  const zellenPruefen = (a: Aufgabe, gewaehlt: Set<string>): { richtig: boolean; hinweis: string } => {
+    const sf = SF();
+    const sch = a.schaltung;
+    if (!sf || !sch || !a.plan) return { richtig: false, hinweis: 'Die Rechnung ist nicht geladen.' };
+    const mitLast = (ohm: number): any => {
+      const p = JSON.parse(JSON.stringify(a.plan));
+      p.leitungen = (p.leitungen as any[]).filter(l => gewaehlt.has(String(l.id)));
+      /* Der Verbraucher wird nur über die gespeicherte Bindung angeschlossen
+         und weit ausserhalb des Blatts gezeichnet — so berührt er nichts,
+         was die Lernende gelegt hat. */
+      p.teile.push({ id: 'last', zeichen: 'widerstand', bmk: 'R', x: -5000, y: -5000,
+        drehung: 0, gespiegelt: false, nummern: {}, gruppe: '', ebene: 'plan', werte: { R: ohm } });
+      p.leitungen.push({ id: 'last-plus', ebene: 'plan', punkte: [{ x: -4000, y: -4000 }, { x: -4000, y: -4100 }],
+        vonTeil: sch.plus, vonNr: '1', nachTeil: 'last', nachNr: '1' });
+      p.leitungen.push({ id: 'last-minus', ebene: 'plan', punkte: [{ x: -4200, y: -4000 }, { x: -4200, y: -4100 }],
+        vonTeil: sch.minus, vonNr: '2', nachTeil: 'last', nachNr: '2' });
+      return p;
+    };
+    const zellen = (a.plan.teile as any[]).filter(t => t.zeichen === 'batterie');
+
+    /* 1 — Leerlauf: ein Verbraucher von 10 MΩ ist ein Messgerät. */
+    const leer = sf.rechne(mitLast(1e7), {});
+    if (!leer || !leer.ok) return { richtig: false,
+      hinweis: (leer && leer.fehler) || 'Die Schaltung lässt sich nicht rechnen.' };
+    const lw = leer.werte['last'];
+    const u = lw ? lw.U : 0;
+    if (Math.abs(u) < 0.01) return { richtig: false,
+      hinweis: 'An den Klemmen liegt keine Spannung — der Weg von X+ über die Zellen nach X− ist nicht geschlossen.' };
+    if (u < 0) return { richtig: false, hinweis: 'Die Klemmen sind verpolt: an X+ liegt der Minuspol.' };
+    const geladen = zellen.filter(t => leer.werte[t.id]?.geladen).map(t => t.bmk);
+    if (geladen.length) return { richtig: false,
+      hinweis: `Schon ohne Verbraucher fliesst ein Ausgleichsstrom: ${geladen.join(', ')} ` +
+        `${geladen.length === 1 ? 'wird' : 'werden'} geladen. Parallel dürfen nur Stränge mit gleicher Spannung liegen.` };
+    if (Math.abs(u - sch.U) > sch.U * 0.01) return { richtig: false,
+      hinweis: `Die Klemmen liefern ${zahlText(u)} V statt ${zahlText(sch.U)} V — ` +
+        (u < sch.U ? 'es liegen zu wenige Zellen in Reihe.' : 'es liegen zu viele Zellen in Reihe.') };
+
+    /* 2 — Belastet mit dem geforderten Strom. */
+    const voll = sf.rechne(mitLast(sch.U / sch.I), {});
+    if (!voll || !voll.ok) return { richtig: false, hinweis: (voll && voll.fehler) || 'Die Schaltung lässt sich nicht rechnen.' };
+    const ueber = zellen.filter(t => voll.werte[t.id]?.ueberlast || voll.werte[t.id]?.geladen).map(t => t.bmk);
+    if (ueber.length) return { richtig: false,
+      hinweis: `Die Spannung stimmt. Bei ${zahlText(sch.I)} A liefern aber ${ueber.join(', ')} mehr als ` +
+        `${zahlText(sch.zelle.In)} A — es braucht mehr Stränge parallel.` };
+    const benutzt = zellen.filter(t => voll.werte[t.id]?.fliesst).length;
+    return { richtig: true, hinweis: benutzt > sch.noetig
+      ? `Richtig — es würden aber schon ${sch.noetig} Zellen reichen.` : 'Richtig.' };
+  };
+
+  const zellenSchalten: Macher = (w, saat) => {
+    if (!SF()) return null;
+    const zelle = w.aus(ZELLEN);
+    const p = 2 + w.bis(2), m = 1 + w.bis(3);           /* 2–3 Zeilen, 1–3 Spalten */
+    const s = 1 + w.bis(p), q = 1 + w.bis(m);           /* geforderte Reihe × parallel */
+    if (s * q < 2) return null;
+    const blatt = zellenBlatt(p, m, zelle, s, q);
+    if (!blatt) return null;
+    const U = Number((s * zelle.U).toPrecision(6)), I = q * zelle.In;
+    const a: Aufgabe = {
+      art: 'zellen-schalten', antwortart: 'wege', kandidaten: true,
+      frage: `${p * m} gleiche ${zelle.name}n: je ${zahlText(zelle.U)} V, Nennstrom ${zahlText(zelle.In)} A, ` +
+        `Innenwiderstand ${zahlText(zelle.Ri)} Ω, Kapazität ${zahlText(zelle.Q)} mAh.\n` +
+        `Schalte sie so, dass an X+ und X− ${zahlText(U)} V anliegen und ${zahlText(I)} A entnommen werden dürfen.\n` +
+        `Tippe die Leitungen an, die du legen willst.`,
+      plan: blatt.plan, stellungen: {},
+      loesung: blatt.loesung.join(','),
+      erklaerung: `In Reihe addieren sich die Spannungen, parallel die Ströme. ` +
+        `${s} ${s === 1 ? 'Zelle' : 'Zellen'} in Reihe geben ${zahlText(U)} V; ` +
+        `${q} solche ${q === 1 ? 'Strang' : 'Stränge'} parallel dürfen ${q} × ${zahlText(zelle.In)} A = ${zahlText(I)} A liefern. ` +
+        `Parallel dürfen nur Stränge mit gleicher Spannung liegen, sonst lädt einer den anderen.`,
+      weg: [
+        `Reihe: n = U / U₀ = ${zahlText(U)} V / ${zahlText(zelle.U)} V = ${s}`,
+        `Parallel: m = I / I₀ = ${zahlText(I)} A / ${zahlText(zelle.In)} A = ${q}`,
+        `Innenwiderstand: Rᵢ = n · Rᵢ₀ / m = ${s} · ${zahlText(zelle.Ri)} Ω / ${q} = ${zahlText(s * zelle.Ri / q)} Ω`,
+        `Kapazität: Q = m · Q₀ = ${q} · ${zahlText(zelle.Q)} mAh = ${zahlText(q * zelle.Q)} mAh`
+      ],
+      stufe: s > 1 && q > 1 ? 3 : 2, saat,
+      schaltung: { U, I, plus: 'xplus', minus: 'xminus', zelle, noetig: s * q }
+    };
+    /* Die eigene Lösung muss die eigene Prüfung bestehen — sonst ist die
+       Aufgabe kaputt und wird nicht gestellt. */
+    if (!zellenPruefen(a, new Set(blatt.loesung)).richtig) return null;
+    return a;
+  };
+
   /** Alle Arten, die es gibt. Neue tragen sich hier ein (§8). */
   const ARTEN: Array<{ id: string; name: string; gruppe: string; mach: Macher }> = [
     { id: 'zeichen-name',   name: 'Zeichen benennen',      gruppe: 'Fachzeichen', mach: zeichenName },
@@ -1677,7 +1883,8 @@ type Antwortart = 'wahl' | 'text' | 'zahl' | 'zeichnen' | 'zeigen' | 'wege';
     { id: 'plan-leuchtet',  name: 'Leuchtet es?',          gruppe: 'Schaltungen', mach: planLeuchtet },
     { id: 'plan-stromweg',  name: 'Stromweg markieren',   gruppe: 'Schaltungen', mach: planStromweg },
     { id: 'kreis-zuordnen', name: 'Steuern oder arbeiten', gruppe: 'Schaltungen', mach: kreisZuordnen },
-    { id: 'messen-wo',      name: 'Richtig messen',        gruppe: 'Messen',      mach: messenWo }
+    { id: 'messen-wo',      name: 'Richtig messen',        gruppe: 'Messen',      mach: messenWo },
+    { id: 'zellen-schalten', name: 'Zellen schalten',      gruppe: 'Schaltungen', mach: zellenSchalten }
   ];
 
   const artVon = (id: string) => ARTEN.find(a => a.id === id) || null;
@@ -1774,6 +1981,9 @@ type Antwortart = 'wahl' | 'text' | 'zahl' | 'zeichnen' | 'zeigen' | 'wege';
     if (aufgabe.antwortart === 'wege') {
       const menge = (x: string) =>
         new Set(x.split(',').map(y => y.trim()).filter(Boolean));
+      /* Zellen schalten (E834): nicht gegen EINE Lösung vergleichen, sondern
+         nachrechnen — jede Schaltung, die das Verlangte liefert, ist richtig. */
+      if (aufgabe.schaltung) return zellenPruefen(aufgabe, menge(roh));
       const soll = menge(String(aufgabe.loesung));
       const ist = menge(roh);
       const fehlen = [...soll].filter(x => !ist.has(x)).length;

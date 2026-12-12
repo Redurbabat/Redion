@@ -63,15 +63,20 @@ const Elektroarbeitsplatz = (() => {
             const svg = Schaltplan.alsSvg(a.plan, {
                 raster: false, anschluesse: false, nummern: false,
                 ...(wege ? { auswahl: zeigen } : {}),
-                ...(tippbar ? { tippbar: true } : {})
+                ...(tippbar ? { tippbar: true } : {}),
+                ...(a.kandidaten ? { kandidaten: true } : {})
             });
             bild = `<div class="ea-bild ea-plan${tippbar ? ' ea-tippbar' : ''}"` +
                 (tippbar ? ` role="group" aria-label="Leitungen antippen"` : '') +
                 `>${svg}</div>` +
                 (wege ? `<p class="ea-planhinweis">` +
                     (opt.beantwortet
-                        ? 'Hervorgehoben: der Weg, den der Strom wirklich nimmt.'
-                        : 'Hervorgehoben: was du angetippt hast.') +
+                        ? (a.kandidaten
+                            ? 'Hervorgehoben: eine mögliche richtige Schaltung.'
+                            : 'Hervorgehoben: der Weg, den der Strom wirklich nimmt.')
+                        : (a.kandidaten
+                            ? 'Gestrichelt: Leitungen, die du legen kannst. Kräftig: was du gelegt hast.'
+                            : 'Hervorgehoben: was du angetippt hast.')) +
                     `</p>` : '');
         }
         const frage = String(a.frage).split('\n')

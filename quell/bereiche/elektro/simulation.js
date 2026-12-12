@@ -457,6 +457,10 @@ const Stromfluss = ((Register, schaltplanHolen) => {
             return eigen;
         return typeof v.wert === 'number' ? v.wert : 230;
     };
+    const innenwiderstandVon = (t) => {
+        const ri = t && t.werte && typeof t.werte.Ri === 'number' ? t.werte.Ri : NaN;
+        return Number.isFinite(ri) && ri > 0 ? ri : 0;
+    };
     const einDurchgang = (plan, stellung, netzInfo) => {
         const { netzVon, anzahl } = netzInfo;
         if (!anzahl)
@@ -514,7 +518,7 @@ const Stromfluss = ((Register, schaltplanHolen) => {
                 return;
             if (v.annahme)
                 annahmen.add(v.annahme);
-            const paar = (von, nach, art, wert, phase = 0) => {
+            const paar = (von, nach, art, wert, phase = 0, ri = 0) => {
                 const a = netzFuer(t.id, von), b = netzFuer(t.id, nach);
                 if (a < 0 || b < 0)
                     return;
@@ -523,7 +527,7 @@ const Stromfluss = ((Register, schaltplanHolen) => {
                         kurzschluss.push(`${t.bmk || t.zeichen}: beide Anschlüsse hängen am selben Netz — die Quelle ist kurzgeschlossen.`);
                     return;
                 }
-                eintraege.push({ t, v, a, b, art, wert, phase, von, nach });
+                eintraege.push({ t, v, a, b, art, wert, phase, von, nach, ...(ri > 0 ? { ri } : {}) });
             };
             const vier = (v1, v2, s1, s2, ue) => {
                 const a = netzFuer(t.id, v1), b = netzFuer(t.id, v2);
@@ -539,7 +543,7 @@ const Stromfluss = ((Register, schaltplanHolen) => {
             };
             switch (v.art) {
                 case 'quelle':
-                    paar(v.von, v.nach, 'U', spannungVon(t, v), v.phase ?? 0);
+                    paar(v.von, v.nach, 'U', spannungVon(t, v), v.phase ?? 0, innenwiderstandVon(t));
                     break;
                 case 'mehrteilig': {
                     (v.glieder || []).forEach(g => {
@@ -656,6 +660,8 @@ const Stromfluss = ((Register, schaltplanHolen) => {
                     A[rb][q] = A[rb][q] - 1;
                     A[q][rb] = A[q][rb] - 1;
                 }
+                if (e.ri)
+                    A[q][q] = A[q][q] - e.ri;
                 z[q] = e.wert * Math.cos(bogen(e.phase));
                 zim[q] = e.wert * Math.sin(bogen(e.phase));
             }
@@ -794,6 +800,23 @@ const Stromfluss = ((Register, schaltplanHolen) => {
             const pNenn = (uNenn * uNenn) / rNenn;
             w.helligkeit = pNenn > 0 ? Math.max(0, Math.min(1, w.P / pNenn)) : 0;
         });
+        if (!wechsel)
+            teile.forEach(t => {
+                const w = werte[t.id];
+                const v = verhalten(t.zeichen);
+                if (!w || !v || v.art !== 'quelle')
+                    return;
+                const name = t.bmk || t.zeichen;
+                const nenn = t.werte && typeof t.werte.Imax === 'number' && t.werte.Imax > 0 ? t.werte.Imax : NaN;
+                if (innenwiderstandVon(t) > 0 && w.Ire > 1e-6) {
+                    w.geladen = true;
+                    warnungen.push(`${name} wird geladen statt entladen — zwischen den Zellen fliesst ein Ausgleichsstrom.`);
+                }
+                else if (Number.isFinite(nenn) && -w.Ire > nenn * 1.001) {
+                    w.ueberlast = true;
+                    warnungen.push(`${name} liefert ${(-w.Ire).toPrecision(3)} A und damit mehr als ihren Nennstrom von ${nenn} A.`);
+                }
+            });
         const stromNetze = [];
         netzStrom.forEach((s, i) => { if (s > SCHWELLE)
             stromNetze.push(i); });

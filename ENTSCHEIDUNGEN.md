@@ -21,7 +21,7 @@ Notion. Die wichtigsten Ziele sind:
 
 ## Inhaltsverzeichnis
 
-804 Entscheidungen, E1 bis E833 (E781 blieb unvergeben; E794 bis E797 werden im Quelltext der Wolke zitiert und haben noch keinen Eintrag, E798 und E799 sind frei) (**E707** ist der Bitte vom 27. September noch vergeben und folgt, sobald es landet; E442 bis E455 sind den Gruppen der Phasen C–F vergeben und folgen, sobald sie landen; **E600** ist den Folienübergängen vergeben und folgt, sobald der Bogen landet — E601 kam vorher, weil Redur den Ordnerdeckel gesehen hat). Die Nummer ist die Ordnung: eine Entscheidung
+805 Entscheidungen, E1 bis E834 (E781 blieb unvergeben; E794 bis E797 werden im Quelltext der Wolke zitiert und haben noch keinen Eintrag, E798 und E799 sind frei) (**E707** ist der Bitte vom 27. September noch vergeben und folgt, sobald es landet; E442 bis E455 sind den Gruppen der Phasen C–F vergeben und folgen, sobald sie landen; **E600** ist den Folienübergängen vergeben und folgt, sobald der Bogen landet — E601 kam vorher, weil Redur den Ordnerdeckel gesehen hat). Die Nummer ist die Ordnung: eine Entscheidung
 wird nie gelöscht und nie umnummeriert — sie wird höchstens von einer
 späteren widerrufen, und dann steht das in beiden.
 
@@ -890,6 +890,7 @@ Entscheidung ergänzt, trägt sie hier mit einer Zeile nach.
 * **E831** — Gemeinsame Objektübersicht für Seite, Whiteboard und PDF; Ausrichten, verschachtelte Gruppen, Rahmenvortrag, Kommentare, Flächenarchive und dynamische Bibliothekssammlungen ergänzen PR #232.
 * **E832** — Fortlaufendes AFFiNE-Ziel: passende Elektro-Kontextdocks, direkte Drehgriffe, Rahmeninhalt/Vollbild/PDF, Objektantworten mit konfliktbewusstem Abgleich und Dokumentimport samt Originalexport. Batterie-Laufzeitdateien gelangen über den bestehenden Build nach `quell/`.
 * **E833** — Stromrichtung im Elektro Studio sichtbar unterscheiden: Einzelpfeil für Gleichstrom, Doppelpfeil für Wechselstrom, Legende; keine Richtung bei ungültiger oder nicht konvergierter Rechnung.
+* **E834** — Zellen mit Innenwiderstand: Stromfluss rechnet Reihen- und Parallelschaltungen echter Zellen, markiert Überlast über `Imax` und Ausgleichsstrom; neue Übung „Zellen schalten“, geprüft mit der Rechnung statt gegen eine Musterlösung.
 
 ## E790 — Windows-Stiftstudio mit eigener Freihandebene
 
@@ -72270,3 +72271,44 @@ Test604 hält die Modellrichtung, unterscheidbare Pfeilspitzen, Klemmentexte,
 zugängliche Namen und die Lage an gedrehten beziehungsweise gespiegelten
 FI- und Drehstromsymbolen. Bilder und aktuelle Prüfergebnisse werden im
 Ausbauprotokoll und im zugehörigen Pull Request festgehalten.
+
+## E834 · Zellen mit Innenwiderstand und die Übung „Zellen schalten“
+
+10. Dezember 2026 · Redur zeigte eine eigene interaktive Lernseite zu
+Fachzeichnen Blatt 12 (Zellen in Reihe und parallel, mit Prüfen, Überlast
+und Ausgleichsstrom) und wählte, die Idee in Redions eigenes Elektro Studio
+zu übernehmen: Rechnung und Aufgaben, Hinweise nur auf Deutsch.
+
+Stromfluss rechnete jede Quelle ideal. Zwei Zellen parallel hatten darum
+keine eindeutige Lösung, und das Kapitel-12-Labor (batterie-aufgaben.js,
+batterie-labor-kern.js) führt eine eigene Rechnung neben dem Löser. Jetzt
+liest der Löser den Innenwiderstand `Ri`, den das Labor schon am Bauteil
+ablegt, und schreibt ihn in die Zeile der Quelle:
+U(a) − U(b) − Ri · I = U0. Gleiche Zellen teilen sich den Strom, ungleiche
+treiben einen Ausgleichsstrom. Eine Quelle ohne `Ri` rechnet Zahl für Zahl
+wie bisher; auch die unlösbaren Parallelquellen aus E833 bleiben unlösbar.
+
+Der Nennstrom heisst wie im Labor `Imax`. Liefert eine Zelle mehr, trägt ihr
+Messwert `ueberlast` und die Rechnung eine Warnung. Fliesst bei Gleichstrom
+Strom in eine Zelle mit Innenwiderstand hinein, trägt sie `geladen`, und die
+Warnung nennt den Ausgleichsstrom. Der Plan färbt solche Zellen rot
+beziehungsweise orange; was los ist, steht im Text, nicht nur in der Farbe.
+
+Die Übung „Zellen schalten“ (Elektroaufgaben, Gruppe Schaltungen) wird
+erzeugt, nicht abgeschrieben: Zelltyp, Blattgrösse (2–3 × 1–3 Zellen) und
+geforderte Reihen-/Parallelzahl kommen aus dem gesäten Zufall. Die Zellwerte
+sind übliche Werte, keine Messung an einem Produkt. Die Leitungen sind
+Angebote (`kandidaten`): Reihenbrücken, Abnahmen, Steiger und Schienenstücke.
+Gelegte Leitungen sind kräftig, nicht gelegte blass und gestrichelt;
+Verbindungspunkte stehen nur an gelegten Leitungen. Geprüft wird mit zwei
+Rechnungen: Leerlauf (Spannung, Polung, Ausgleichsstrom) und Last mit dem
+geforderten Strom (Überlast). Jede Schaltung, die das Verlangte liefert, ist
+richtig; nach dem Antworten wird eine mögliche Lösung gezeigt und so benannt.
+Eine Aufgabe, deren eigene Lösung die eigene Prüfung nicht besteht, wird
+nicht gestellt.
+
+Nachgerechnet in Node, ohne Browser: zwei gleiche 1,5-V-Zellen mit 0,2 Ω an
+1,4 Ω liefern je 0,5 A bei 1,4 V Klemmenspannung; 1,5 V gegen 1,2 V parallel
+treiben 0,75 A Ausgleichsstrom; 300 Saaten ergeben lösbare Aufgaben, und
+keine Lösung mit einer Leitung weniger gilt als richtig. Ein Browserlauf der
+Übungsfläche steht noch aus.

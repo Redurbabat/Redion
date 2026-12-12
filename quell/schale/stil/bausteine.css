@@ -7741,6 +7741,13 @@ body.hat-demo{ padding-top:var(--demo-hoehe, 42px) }
 .sp-teil.sp-gewaehlt rect[fill="transparent"]{fill:var(--accent); fill-opacity:.14;
   stroke:var(--accent); stroke-width:1.5; stroke-dasharray:4 3}
 .sp-leitung.sp-gewaehlt{stroke:var(--accent); stroke-width:3.5}
+/* „Zellen schalten" (E834): noch nicht gewählte Leitungen sind Angebote —
+   blass UND gestrichelt, nicht nur heller (§38). */
+.sp-leitung.sp-kandidat{stroke-opacity:.35; stroke-dasharray:5 5}
+/* Zellen in der Simulation (E834): überlastet rot, geladen orange. Die Zahl
+   und der Grund stehen in den Warnungen; die Farbe zeigt nur, WO. */
+.sp-teil.sp-ueberlast{stroke:#c62828}
+.sp-teil.sp-geladen{stroke:#e07b00}
 /* Ein gewählter Text (E762): Akzent UND unterstrichen — nicht nur die Farbe (§38). */
 .sp-text.sp-gewaehlt{fill:var(--accent-text); text-decoration:underline}
 .sp-knoten{pointer-events:none}

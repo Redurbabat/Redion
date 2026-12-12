@@ -24273,6 +24273,13 @@ body.hat-demo{ padding-top:var(--demo-hoehe, 42px) }
 .sp-teil.sp-gewaehlt rect[fill="transparent"]{fill:var(--accent); fill-opacity:.14;
   stroke:var(--accent); stroke-width:1.5; stroke-dasharray:4 3}
 .sp-leitung.sp-gewaehlt{stroke:var(--accent); stroke-width:3.5}
+/* „Zellen schalten" (E834): noch nicht gewählte Leitungen sind Angebote —
+   blass UND gestrichelt, nicht nur heller (§38). */
+.sp-leitung.sp-kandidat{stroke-opacity:.35; stroke-dasharray:5 5}
+/* Zellen in der Simulation (E834): überlastet rot, geladen orange. Die Zahl
+   und der Grund stehen in den Warnungen; die Farbe zeigt nur, WO. */
+.sp-teil.sp-ueberlast{stroke:#c62828}
+.sp-teil.sp-geladen{stroke:#e07b00}
 /* Ein gewählter Text (E762): Akzent UND unterstrichen — nicht nur die Farbe (§38). */
 .sp-text.sp-gewaehlt{fill:var(--accent-text); text-decoration:underline}
 .sp-knoten{pointer-events:none}
@@ -33281,7 +33288,7 @@ window.artKennt = artKennt;
 /* ===== quell/kern/einstellung/stand.js ===== */
 "use strict";
 /*! ERZEUGT — NICHT VON HAND ÄNDERN. Quelle: src/kern/einstellung/stand.ts (npm run bauen:ts). */
-const Stand = { fassung: 1848, inhalt: 'eff625063f861b9f', gebaut: '2026-12-10T20:31:55.387Z' };
+const Stand = { fassung: 1851, inhalt: '5f64f02bb1d71979', gebaut: '2026-12-10T21:56:56.311Z' };
 window.Stand = Stand;
 
 </script>
@@ -75393,6 +75400,10 @@ const Stromfluss = ((Register, schaltplanHolen) => {
             return eigen;
         return typeof v.wert === 'number' ? v.wert : 230;
     };
+    const innenwiderstandVon = (t) => {
+        const ri = t && t.werte && typeof t.werte.Ri === 'number' ? t.werte.Ri : NaN;
+        return Number.isFinite(ri) && ri > 0 ? ri : 0;
+    };
     const einDurchgang = (plan, stellung, netzInfo) => {
         const { netzVon, anzahl } = netzInfo;
         if (!anzahl)
@@ -75450,7 +75461,7 @@ const Stromfluss = ((Register, schaltplanHolen) => {
                 return;
             if (v.annahme)
                 annahmen.add(v.annahme);
-            const paar = (von, nach, art, wert, phase = 0) => {
+            const paar = (von, nach, art, wert, phase = 0, ri = 0) => {
                 const a = netzFuer(t.id, von), b = netzFuer(t.id, nach);
                 if (a < 0 || b < 0)
                     return;
@@ -75459,7 +75470,7 @@ const Stromfluss = ((Register, schaltplanHolen) => {
                         kurzschluss.push(`${t.bmk || t.zeichen}: beide Anschlüsse hängen am selben Netz — die Quelle ist kurzgeschlossen.`);
                     return;
                 }
-                eintraege.push({ t, v, a, b, art, wert, phase, von, nach });
+                eintraege.push({ t, v, a, b, art, wert, phase, von, nach, ...(ri > 0 ? { ri } : {}) });
             };
             const vier = (v1, v2, s1, s2, ue) => {
                 const a = netzFuer(t.id, v1), b = netzFuer(t.id, v2);
@@ -75475,7 +75486,7 @@ const Stromfluss = ((Register, schaltplanHolen) => {
             };
             switch (v.art) {
                 case 'quelle':
-                    paar(v.von, v.nach, 'U', spannungVon(t, v), v.phase ?? 0);
+                    paar(v.von, v.nach, 'U', spannungVon(t, v), v.phase ?? 0, innenwiderstandVon(t));
                     break;
                 case 'mehrteilig': {
                     (v.glieder || []).forEach(g => {
@@ -75592,6 +75603,8 @@ const Stromfluss = ((Register, schaltplanHolen) => {
                     A[rb][q] = A[rb][q] - 1;
                     A[q][rb] = A[q][rb] - 1;
                 }
+                if (e.ri)
+                    A[q][q] = A[q][q] - e.ri;
                 z[q] = e.wert * Math.cos(bogen(e.phase));
                 zim[q] = e.wert * Math.sin(bogen(e.phase));
             }
@@ -75730,6 +75743,23 @@ const Stromfluss = ((Register, schaltplanHolen) => {
             const pNenn = (uNenn * uNenn) / rNenn;
             w.helligkeit = pNenn > 0 ? Math.max(0, Math.min(1, w.P / pNenn)) : 0;
         });
+        if (!wechsel)
+            teile.forEach(t => {
+                const w = werte[t.id];
+                const v = verhalten(t.zeichen);
+                if (!w || !v || v.art !== 'quelle')
+                    return;
+                const name = t.bmk || t.zeichen;
+                const nenn = t.werte && typeof t.werte.Imax === 'number' && t.werte.Imax > 0 ? t.werte.Imax : NaN;
+                if (innenwiderstandVon(t) > 0 && w.Ire > 1e-6) {
+                    w.geladen = true;
+                    warnungen.push(`${name} wird geladen statt entladen — zwischen den Zellen fliesst ein Ausgleichsstrom.`);
+                }
+                else if (Number.isFinite(nenn) && -w.Ire > nenn * 1.001) {
+                    w.ueberlast = true;
+                    warnungen.push(`${name} liefert ${(-w.Ire).toPrecision(3)} A und damit mehr als ihren Nennstrom von ${nenn} A.`);
+                }
+            });
         const stromNetze = [];
         netzStrom.forEach((s, i) => { if (s > SCHWELLE)
             stromNetze.push(i); });
@@ -77231,7 +77261,8 @@ const Schaltplan = ((Register) => {
             if (!d)
                 return;
             const gewaehlt = opt.auswahl && opt.auswahl.has(l.id);
-            teile.push(`<path class="sp-leitung${l.schiene ? ' sp-schiene' : ''}${gewaehlt ? ' sp-gewaehlt' : ''}" data-id="${esc(l.id)}" ` +
+            const kandidat = opt.kandidaten && !gewaehlt;
+            teile.push(`<path class="sp-leitung${l.schiene ? ' sp-schiene' : ''}${gewaehlt ? ' sp-gewaehlt' : ''}${kandidat ? ' sp-kandidat' : ''}" data-id="${esc(l.id)}" ` +
                 `d="${d}" fill="none" stroke="${farbeVon(l.ebene)}" stroke-width="${l.schiene ? 3.5 : 2}" ` +
                 `stroke-linecap="round"/>`);
             if (!opt.strom)
@@ -77246,7 +77277,9 @@ const Schaltplan = ((Register) => {
                 `stroke-width="3" stroke-linecap="butt" ` +
                 `style="animation-duration:1.6s"><title>Stromführendes Netz. Grösster angeschlossener Bauteilstrom: ${zeigeZahl(i, 'A')}</title></path>`);
         });
-        verbindungspunkte(plan).forEach(p => teile.push(`<circle class="sp-knoten" cx="${p.x}" cy="${p.y}" r="4" fill="currentColor"/>`));
+        verbindungspunkte(opt.kandidaten
+            ? { ...plan, leitungen: plan.leitungen.filter(l => !!opt.auswahl && opt.auswahl.has(l.id)) }
+            : plan).forEach(p => teile.push(`<circle class="sp-knoten" cx="${p.x}" cy="${p.y}" r="4" fill="currentColor"/>`));
         if (opt.tippbar) {
             const gesetzt = [];
             plan.leitungen.forEach(l => {
@@ -77408,6 +77441,7 @@ const Schaltplan = ((Register) => {
             teile.push(`<g class="sp-teil${unbekannt ? ' sp-unbekannt' : ''}${gewaehlt ? ' sp-gewaehlt' : ''}` +
                 `${mitStellung ? ' sp-stellbar' : ''}${opt.umgelegt && opt.umgelegt.has(t.id) ? ' sp-umgelegt' : ''}` +
                 `${w && w.fliesst ? ' sp-fuehrt' : ''}` +
+                `${w && w.ueberlast ? ' sp-ueberlast' : ''}${w && w.geladen ? ' sp-geladen' : ''}` +
                 `${opt.hervor === t.id ? ' sp-gesucht' : ''}" data-id="${esc(t.id)}" ` +
                 (mitStellung ? `data-stellung="${stellungNr}" ` : '') +
                 `transform="translate(${t.x} ${t.y})" fill="none" stroke="${farbe}" ` +
@@ -86439,6 +86473,153 @@ const Elektroaufgaben = (() => {
         }
         return null;
     };
+    const ZELLEN = [
+        { name: 'Alkali-Zelle', U: 1.5, Ri: 0.15, In: 0.5, Q: 2000 },
+        { name: 'NiMH-Akkuzelle', U: 1.2, Ri: 0.05, In: 1, Q: 2400 },
+        { name: 'Bleiakku-Zelle', U: 2, Ri: 0.01, In: 5, Q: 10000 },
+        { name: 'Lithium-Ionen-Zelle', U: 3.6, Ri: 0.05, In: 2, Q: 3000 }
+    ];
+    const zahlText = (x) => String(Number(x.toPrecision(4))).replace('.', ',');
+    const zellenBlatt = (p, m, zelle, s, q) => {
+        const SP = (typeof Schaltplan !== 'undefined') ? Schaltplan : null;
+        if (!SP)
+            return null;
+        const plan = SP.neuerPlan('stromlauf-aufgeloest');
+        plan.teile = [];
+        plan.leitungen = [];
+        plan.texte = [];
+        const X = (c) => 60 + c * 200;
+        const Y = (r) => 140 + r * 130;
+        const OBEN = 80, UNTEN = p * 130 + 110, RECHTS = 60 + m * 200 + 20;
+        const id = (r, c) => `g${c + 1}${r + 1}`;
+        let nr = 0;
+        for (let c = 0; c < m; c++)
+            for (let r = 0; r < p; r++) {
+                nr++;
+                plan.teile.push({ id: id(r, c), zeichen: 'batterie', bmk: `G${nr}`,
+                    x: X(c), y: Y(r), drehung: 0, gespiegelt: false, nummern: {}, gruppe: '', ebene: 'plan',
+                    werte: { U: zelle.U, Ri: zelle.Ri, Imax: zelle.In, Q: zelle.Q / 1000 } });
+            }
+        plan.teile.push({ id: 'xplus', zeichen: 'klemme', bmk: 'X+', x: RECHTS - 20, y: OBEN,
+            drehung: 0, gespiegelt: false, nummern: {}, gruppe: '', ebene: 'plan' });
+        plan.teile.push({ id: 'xminus', zeichen: 'klemme', bmk: 'X−', x: RECHTS - 20, y: UNTEN - 40,
+            drehung: 0, gespiegelt: false, nummern: {}, gruppe: '', ebene: 'plan' });
+        const leitung = (lid, punkte, von, nach) => plan.leitungen.push({ id: lid, ebene: 'plan', punkte: punkte.map(([x, y]) => ({ x, y })),
+            ...(von ? { vonTeil: von[0], vonNr: von[1] } : {}),
+            ...(nach ? { nachTeil: nach[0], nachNr: nach[1] } : {}) });
+        for (let c = 0; c < m; c++) {
+            const x = X(c) + 20;
+            leitung(`p${c + 1}`, [[x, Y(0)], [x, OBEN]], [id(0, c), '+']);
+            for (let r = 0; r < p; r++) {
+                if (r + 1 < p)
+                    leitung(`s${c + 1}${r + 1}`, [[x, Y(r) + 60], [x, Y(r + 1)]], [id(r, c), '−'], [id(r + 1, c), '+']);
+                if (r + 1 === p)
+                    leitung(`b${c + 1}${r + 1}`, [[x, Y(r) + 60], [x, UNTEN]], [id(r, c), '−']);
+                else {
+                    const xs = X(c) + 60 + r * 16;
+                    leitung(`b${c + 1}${r + 1}`, [[x, Y(r) + 60], [xs, Y(r) + 60], [xs, UNTEN]], [id(r, c), '−']);
+                }
+            }
+            const bis = c + 1 < m ? X(c + 1) + 20 : RECHTS;
+            leitung(`o${c + 1}`, [[x, OBEN], [bis, OBEN]], undefined, c + 1 < m ? undefined : ['xplus', '1']);
+            leitung(`u${c + 1}`, [[x, UNTEN], [bis, UNTEN]], undefined, c + 1 < m ? undefined : ['xminus', '2']);
+        }
+        plan.breite = RECHTS + 80;
+        plan.hoehe = UNTEN + 40;
+        const loesung = [];
+        for (let c = m - q; c < m; c++) {
+            loesung.push(`p${c + 1}`, `o${c + 1}`, `u${c + 1}`, `b${c + 1}${s}`);
+            for (let r = 1; r < s; r++)
+                loesung.push(`s${c + 1}${r}`);
+        }
+        return { plan, loesung: loesung.sort() };
+    };
+    const zellenPruefen = (a, gewaehlt) => {
+        const sf = SF();
+        const sch = a.schaltung;
+        if (!sf || !sch || !a.plan)
+            return { richtig: false, hinweis: 'Die Rechnung ist nicht geladen.' };
+        const mitLast = (ohm) => {
+            const p = JSON.parse(JSON.stringify(a.plan));
+            p.leitungen = p.leitungen.filter(l => gewaehlt.has(String(l.id)));
+            p.teile.push({ id: 'last', zeichen: 'widerstand', bmk: 'R', x: -5000, y: -5000,
+                drehung: 0, gespiegelt: false, nummern: {}, gruppe: '', ebene: 'plan', werte: { R: ohm } });
+            p.leitungen.push({ id: 'last-plus', ebene: 'plan', punkte: [{ x: -4000, y: -4000 }, { x: -4000, y: -4100 }],
+                vonTeil: sch.plus, vonNr: '1', nachTeil: 'last', nachNr: '1' });
+            p.leitungen.push({ id: 'last-minus', ebene: 'plan', punkte: [{ x: -4200, y: -4000 }, { x: -4200, y: -4100 }],
+                vonTeil: sch.minus, vonNr: '2', nachTeil: 'last', nachNr: '2' });
+            return p;
+        };
+        const zellen = a.plan.teile.filter(t => t.zeichen === 'batterie');
+        const leer = sf.rechne(mitLast(1e7), {});
+        if (!leer || !leer.ok)
+            return { richtig: false,
+                hinweis: (leer && leer.fehler) || 'Die Schaltung lässt sich nicht rechnen.' };
+        const lw = leer.werte['last'];
+        const u = lw ? lw.U : 0;
+        if (Math.abs(u) < 0.01)
+            return { richtig: false,
+                hinweis: 'An den Klemmen liegt keine Spannung — der Weg von X+ über die Zellen nach X− ist nicht geschlossen.' };
+        if (u < 0)
+            return { richtig: false, hinweis: 'Die Klemmen sind verpolt: an X+ liegt der Minuspol.' };
+        const geladen = zellen.filter(t => leer.werte[t.id]?.geladen).map(t => t.bmk);
+        if (geladen.length)
+            return { richtig: false,
+                hinweis: `Schon ohne Verbraucher fliesst ein Ausgleichsstrom: ${geladen.join(', ')} ` +
+                    `${geladen.length === 1 ? 'wird' : 'werden'} geladen. Parallel dürfen nur Stränge mit gleicher Spannung liegen.` };
+        if (Math.abs(u - sch.U) > sch.U * 0.01)
+            return { richtig: false,
+                hinweis: `Die Klemmen liefern ${zahlText(u)} V statt ${zahlText(sch.U)} V — ` +
+                    (u < sch.U ? 'es liegen zu wenige Zellen in Reihe.' : 'es liegen zu viele Zellen in Reihe.') };
+        const voll = sf.rechne(mitLast(sch.U / sch.I), {});
+        if (!voll || !voll.ok)
+            return { richtig: false, hinweis: (voll && voll.fehler) || 'Die Schaltung lässt sich nicht rechnen.' };
+        const ueber = zellen.filter(t => voll.werte[t.id]?.ueberlast || voll.werte[t.id]?.geladen).map(t => t.bmk);
+        if (ueber.length)
+            return { richtig: false,
+                hinweis: `Die Spannung stimmt. Bei ${zahlText(sch.I)} A liefern aber ${ueber.join(', ')} mehr als ` +
+                    `${zahlText(sch.zelle.In)} A — es braucht mehr Stränge parallel.` };
+        const benutzt = zellen.filter(t => voll.werte[t.id]?.fliesst).length;
+        return { richtig: true, hinweis: benutzt > sch.noetig
+                ? `Richtig — es würden aber schon ${sch.noetig} Zellen reichen.` : 'Richtig.' };
+    };
+    const zellenSchalten = (w, saat) => {
+        if (!SF())
+            return null;
+        const zelle = w.aus(ZELLEN);
+        const p = 2 + w.bis(2), m = 1 + w.bis(3);
+        const s = 1 + w.bis(p), q = 1 + w.bis(m);
+        if (s * q < 2)
+            return null;
+        const blatt = zellenBlatt(p, m, zelle, s, q);
+        if (!blatt)
+            return null;
+        const U = Number((s * zelle.U).toPrecision(6)), I = q * zelle.In;
+        const a = {
+            art: 'zellen-schalten', antwortart: 'wege', kandidaten: true,
+            frage: `${p * m} gleiche ${zelle.name}n: je ${zahlText(zelle.U)} V, Nennstrom ${zahlText(zelle.In)} A, ` +
+                `Innenwiderstand ${zahlText(zelle.Ri)} Ω, Kapazität ${zahlText(zelle.Q)} mAh.\n` +
+                `Schalte sie so, dass an X+ und X− ${zahlText(U)} V anliegen und ${zahlText(I)} A entnommen werden dürfen.\n` +
+                `Tippe die Leitungen an, die du legen willst.`,
+            plan: blatt.plan, stellungen: {},
+            loesung: blatt.loesung.join(','),
+            erklaerung: `In Reihe addieren sich die Spannungen, parallel die Ströme. ` +
+                `${s} ${s === 1 ? 'Zelle' : 'Zellen'} in Reihe geben ${zahlText(U)} V; ` +
+                `${q} solche ${q === 1 ? 'Strang' : 'Stränge'} parallel dürfen ${q} × ${zahlText(zelle.In)} A = ${zahlText(I)} A liefern. ` +
+                `Parallel dürfen nur Stränge mit gleicher Spannung liegen, sonst lädt einer den anderen.`,
+            weg: [
+                `Reihe: n = U / U₀ = ${zahlText(U)} V / ${zahlText(zelle.U)} V = ${s}`,
+                `Parallel: m = I / I₀ = ${zahlText(I)} A / ${zahlText(zelle.In)} A = ${q}`,
+                `Innenwiderstand: Rᵢ = n · Rᵢ₀ / m = ${s} · ${zahlText(zelle.Ri)} Ω / ${q} = ${zahlText(s * zelle.Ri / q)} Ω`,
+                `Kapazität: Q = m · Q₀ = ${q} · ${zahlText(zelle.Q)} mAh = ${zahlText(q * zelle.Q)} mAh`
+            ],
+            stufe: s > 1 && q > 1 ? 3 : 2, saat,
+            schaltung: { U, I, plus: 'xplus', minus: 'xminus', zelle, noetig: s * q }
+        };
+        if (!zellenPruefen(a, new Set(blatt.loesung)).richtig)
+            return null;
+        return a;
+    };
     const ARTEN = [
         { id: 'zeichen-name', name: 'Zeichen benennen', gruppe: 'Fachzeichen', mach: zeichenName },
         { id: 'name-zeichen', name: 'Zeichen erkennen', gruppe: 'Fachzeichen', mach: nameZeichen },
@@ -86455,7 +86636,8 @@ const Elektroaufgaben = (() => {
         { id: 'plan-leuchtet', name: 'Leuchtet es?', gruppe: 'Schaltungen', mach: planLeuchtet },
         { id: 'plan-stromweg', name: 'Stromweg markieren', gruppe: 'Schaltungen', mach: planStromweg },
         { id: 'kreis-zuordnen', name: 'Steuern oder arbeiten', gruppe: 'Schaltungen', mach: kreisZuordnen },
-        { id: 'messen-wo', name: 'Richtig messen', gruppe: 'Messen', mach: messenWo }
+        { id: 'messen-wo', name: 'Richtig messen', gruppe: 'Messen', mach: messenWo },
+        { id: 'zellen-schalten', name: 'Zellen schalten', gruppe: 'Schaltungen', mach: zellenSchalten }
     ];
     const artVon = (id) => ARTEN.find(a => a.id === id) || null;
     const gruppen = () => [...new Set(ARTEN.map(a => a.gruppe))];
@@ -86518,6 +86700,8 @@ const Elektroaufgaben = (() => {
             return { richtig: false, hinweis: 'Da steht noch nichts.' };
         if (aufgabe.antwortart === 'wege') {
             const menge = (x) => new Set(x.split(',').map(y => y.trim()).filter(Boolean));
+            if (aufgabe.schaltung)
+                return zellenPruefen(aufgabe, menge(roh));
             const soll = menge(String(aufgabe.loesung));
             const ist = menge(roh);
             const fehlen = [...soll].filter(x => !ist.has(x)).length;
@@ -86628,15 +86812,20 @@ const Elektroarbeitsplatz = (() => {
             const svg = Schaltplan.alsSvg(a.plan, {
                 raster: false, anschluesse: false, nummern: false,
                 ...(wege ? { auswahl: zeigen } : {}),
-                ...(tippbar ? { tippbar: true } : {})
+                ...(tippbar ? { tippbar: true } : {}),
+                ...(a.kandidaten ? { kandidaten: true } : {})
             });
             bild = `<div class="ea-bild ea-plan${tippbar ? ' ea-tippbar' : ''}"` +
                 (tippbar ? ` role="group" aria-label="Leitungen antippen"` : '') +
                 `>${svg}</div>` +
                 (wege ? `<p class="ea-planhinweis">` +
                     (opt.beantwortet
-                        ? 'Hervorgehoben: der Weg, den der Strom wirklich nimmt.'
-                        : 'Hervorgehoben: was du angetippt hast.') +
+                        ? (a.kandidaten
+                            ? 'Hervorgehoben: eine mögliche richtige Schaltung.'
+                            : 'Hervorgehoben: der Weg, den der Strom wirklich nimmt.')
+                        : (a.kandidaten
+                            ? 'Gestrichelt: Leitungen, die du legen kannst. Kräftig: was du gelegt hast.'
+                            : 'Hervorgehoben: was du angetippt hast.')) +
                     `</p>` : '');
         }
         const frage = String(a.frage).split('\n')

@@ -1325,6 +1325,7 @@ const Schaltplan = ((Register: { fachzeichen: typeof ElektroFachzeichen } | unde
     leitungNetz: Record<string, number>;
     werte: Record<string, { U: number; I: number; P: number;
                             fliesst: boolean; helligkeit?: number;
+                            ueberlast?: boolean; geladen?: boolean;
                             richtung?: 'vor' | 'rueck' | 'keine' | 'wechselnd';
                             richtungstext?: string;
                             vonKlemme?: string; nachKlemme?: string }>;
@@ -1424,6 +1425,12 @@ const Schaltplan = ((Register: { fachzeichen: typeof ElektroFachzeichen } | unde
      * Editor würde er das Ziehen stören.
      */
     tippbar?: boolean;
+    /**
+     * Die Leitungen sind nur ANGEBOTE (E834, „Zellen schalten"): was nicht
+     * in `auswahl` steht, wird blass und gestrichelt gezeichnet. So sieht man
+     * die gebaute Schaltung und daneben, was man noch verbinden könnte.
+     */
+    kandidaten?: boolean;
   } = {}): string => {
     const sichtbar = (ebene: string): boolean => {
       if (opt.nurEbenen) return opt.nurEbenen.includes(ebene);
@@ -1465,7 +1472,8 @@ const Schaltplan = ((Register: { fachzeichen: typeof ElektroFachzeichen } | unde
       /* Eine selbst gezeichnete Schiene (E762) ist kräftiger — wie die
          Sammelschiene im Lehrmittel. Was sie ist, sagt ihre Beschriftung,
          nicht die Breite (§38). Pläne ohne Schiene zeichnen wie bisher. */
-      teile.push(`<path class="sp-leitung${l.schiene ? ' sp-schiene' : ''}${gewaehlt ? ' sp-gewaehlt' : ''}" data-id="${esc(l.id)}" ` +
+      const kandidat = opt.kandidaten && !gewaehlt;
+      teile.push(`<path class="sp-leitung${l.schiene ? ' sp-schiene' : ''}${gewaehlt ? ' sp-gewaehlt' : ''}${kandidat ? ' sp-kandidat' : ''}" data-id="${esc(l.id)}" ` +
         `d="${d}" fill="none" stroke="${farbeVon(l.ebene)}" stroke-width="${l.schiene ? 3.5 : 2}" ` +
         `stroke-linecap="round"/>`);
 
@@ -1483,8 +1491,12 @@ const Schaltplan = ((Register: { fachzeichen: typeof ElektroFachzeichen } | unde
         `style="animation-duration:1.6s"><title>Stromführendes Netz. Grösster angeschlossener Bauteilstrom: ${zeigeZahl(i, 'A')}</title></path>`);
     });
 
-    /* Verbindungspunkte (Punkt 15) */
-    verbindungspunkte(plan).forEach(p => teile.push(
+    /* Verbindungspunkte (Punkt 15). Sind die Leitungen nur Angebote (E834),
+       zählen allein die gelegten — ein Punkt an einer Leitung, die gar nicht
+       liegt, behauptete eine Verbindung, die es nicht gibt. */
+    verbindungspunkte(opt.kandidaten
+      ? { ...plan, leitungen: plan.leitungen.filter(l => !!opt.auswahl && opt.auswahl.has(l.id)) }
+      : plan).forEach(p => teile.push(
       `<circle class="sp-knoten" cx="${p.x}" cy="${p.y}" r="4" fill="currentColor"/>`));
 
     /* Griffe zum Antippen (Punkt 59) — je Leitung EIN Punkt auf ihrer Mitte,
@@ -1751,6 +1763,9 @@ const Schaltplan = ((Register: { fachzeichen: typeof ElektroFachzeichen } | unde
         `<g class="sp-teil${unbekannt ? ' sp-unbekannt' : ''}${gewaehlt ? ' sp-gewaehlt' : ''}` +
         `${mitStellung ? ' sp-stellbar' : ''}${opt.umgelegt && opt.umgelegt.has(t.id) ? ' sp-umgelegt' : ''}` +
         `${w && w.fliesst ? ' sp-fuehrt' : ''}` +
+        /* Zellen (E834): überlastet oder vom Ausgleichsstrom geladen. Die
+           Farbe ist nur ein Zusatz — was los ist, steht in den Warnungen. */
+        `${w && w.ueberlast ? ' sp-ueberlast' : ''}${w && w.geladen ? ' sp-geladen' : ''}` +
         `${opt.hervor === t.id ? ' sp-gesucht' : ''}" data-id="${esc(t.id)}" ` +
         (mitStellung ? `data-stellung="${stellungNr}" ` : '') +
         `transform="translate(${t.x} ${t.y})" fill="none" stroke="${farbe}" ` +
