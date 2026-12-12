@@ -6,6 +6,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { stripTypeScriptTypes } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { IOS_LAYOUT_CSS, IOS_PHONE_POLISH_CSS, IOS_DOCUMENT_POLISH_CSS, IOS_DRAWING_POLISH_CSS } from './native-layout.mts';
@@ -165,6 +167,54 @@ test('iPhone settings and search stay within the visible keyboard viewport', asy
     assert.equal(result.searchMax,'404px');
     await context.close();
   } finally {await browser.close();}
+});
+
+test('native iPhone settings put REDHome and sync first without losing entries or search', async () => {
+  const browser = await chromium.launch({headless:true});
+  try {
+    const context = await browser.newContext({
+      viewport:{width:390,height:844}, isMobile:true, hasTouch:true, reducedMotion:'reduce'
+    });
+    const page = await context.newPage();
+    await page.goto(indexUrl, {waitUntil:'domcontentloaded'});
+    const nav = page.locator('.einst-nav');
+    const rows = nav.locator('button[data-b]');
+    const ids = () => rows.evaluateAll(nodes => nodes.map(node => (node as HTMLElement).dataset.b));
+    await page.evaluate('Einstellungen.oeffne()');
+    const original = await ids();
+    assert.ok(original.length >= 20);
+    assert.equal(await nav.getAttribute('data-ios-settings-organized'), null);
+    assert.equal(await nav.getByRole('button', { name:'iPhone und Windows' }).count(), 1);
+
+    const source = await readFile(new URL('./native-settings-navigation.mts', import.meta.url), 'utf8');
+    await page.addScriptTag({
+      type:'module',
+      content:stripTypeScriptTypes(source) + '\ninstallIosSettingsNavigation(document);'
+    });
+    await page.waitForSelector('[data-ios-settings-organized="true"]');
+    const organized = await ids();
+    assert.deepEqual(organized.slice(0,3), ['konto','geraete','home-server']);
+    assert.deepEqual([...organized].sort(), [...original].sort());
+    assert.equal(await nav.locator('.einst-grp').first().textContent(), 'Geräte und Abgleich');
+
+    const search = nav.getByRole('searchbox');
+    await search.fill('Abgleich');
+    assert.equal(await nav.getByRole('button').count(), 1);
+    await nav.getByRole('button', { name:'Geräte, Abgleich und Backups' }).click();
+    await page.waitForSelector('.einst-fenster[data-blick="bereich"]');
+    assert.match(await page.locator('#ei').innerText(), /Geräte, Sicherungen und freiwilliger Abgleich/);
+    await page.getByRole('button', { name:'Zurück zu den Einstellungen' }).click();
+    await search.fill('RED Home');
+    await nav.getByRole('button', { name:'RED Home Server' }).click();
+    assert.equal(await page.getByRole('button', { name:'Serverstatus abrufen' }).count(), 1);
+    await page.getByRole('button', { name:'Schliessen', exact:true }).click();
+    await nav.waitFor({state:'detached'});
+
+    await page.evaluate('Einstellungen.oeffne()');
+    await page.waitForSelector('[data-ios-settings-organized="true"]');
+    assert.deepEqual(await ids(), organized);
+    await context.close();
+  } finally { await browser.close(); }
 });
 
 for (const viewport of [{width:390,height:844},{width:844,height:390}]) {

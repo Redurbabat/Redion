@@ -20,6 +20,7 @@ import { createNativeFileExporter } from './native-file-export.mjs';
 import { withNativeExportFeedback } from './native-export-feedback.mjs';
 import { startIosNativeFeel } from './native-feel.mjs';
 import { installIosNativeLayout } from './native-layout.mts';
+import { installIosSettingsNavigation } from './native-settings-navigation.mts';
 import { createHomeShortcutRouter } from './home-shortcuts.mjs';
 import { enableIosSafariLinks } from './native-safari-links.mjs';
 import { createIosShareInbox } from './incoming-share.mjs';
@@ -196,6 +197,7 @@ if (Capacitor.getPlatform() === 'ios' && Capacitor.isNativePlatform()) {
   // touch selection and the existing theme change.
   const prepare = () => {
     installIosNativeLayout(document);
+    installIosSettingsNavigation(document);
     registerRedHomeInhalte();
     integriereRedHomeEinstellungen();
     return startIosNativeFeel({
